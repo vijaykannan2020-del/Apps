@@ -191,6 +191,9 @@ function GuideOverlay({ run, path, onNext, onBack, onSkip }: { run: Run; path: R
       tryAt(0);
     };
     later(() => look(0, false), wait);
+    // Same safety as the screen tips: if iOS never answers a measure (screen still opening, or gone), the
+    // dimmed card would never appear while every tap is swallowed — show it centred after 4 s instead.
+    later(() => setRect((r) => (r === undefined ? null : r)), wait + 4000);
     return () => { alive = false; timers.forEach(clearTimeout); };
   }, [run.i, run.stops]); // eslint-disable-line react-hooks/exhaustive-deps
 

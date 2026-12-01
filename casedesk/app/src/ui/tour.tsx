@@ -216,7 +216,8 @@ function TourOverlay({ tour, i, onNext, onBack, onSkip, onHelp }: { tour: Tour; 
   useEffect(() => {
     let alive = true;
     const target = step.target ? tour.refs.get(step.target)?.current : null;
-    const done = (r: Rect | null) => { if (alive) setRect(r); };
+    let settled = false;
+    const done = (r: Rect | null) => { if (alive && !settled) { settled = true; setRect(r); } };
     if (!target?.measureInWindow) { done(null); return; }
     const root = rootRef.current as unknown as Measurable | null;
     const scroller = step.target ? tour.scrolls?.get(step.target) : undefined;
@@ -233,7 +234,11 @@ function TourOverlay({ tour, i, onNext, onBack, onSkip, onHelp }: { tour: Tour; 
       else done({ x, y, width: w, height: h });
     });
     measure(false);
-    return () => { alive = false; };
+    // iOS doesn't answer a measure for a view that's off screen or being torn down (a screen pushed or popped
+    // while the tip opened). Without an answer the tip stayed invisible and the screen ignored taps, so after
+    // 1.5 s show the tip centred instead.
+    const safety = setTimeout(() => done(null), 1500);
+    return () => { alive = false; clearTimeout(safety); };
   }, [step, tour, win.width, win.height]);
 
   useEffect(() => {
@@ -251,7 +256,7 @@ function TourOverlay({ tour, i, onNext, onBack, onSkip, onHelp }: { tour: Tour; 
 
   return (
     <View ref={rootRef} style={[StyleSheet.absoluteFill, { zIndex: 80, elevation: 80 }]} collapsable={false}>
-      <Animated.View style={[StyleSheet.absoluteFill, { opacity: rect === undefined ? 0 : fade }]}>
+      <Animated.View pointerEvents={rect === undefined ? 'none' : 'auto'} style={[StyleSheet.absoluteFill, { opacity: rect === undefined ? 0 : fade }]}>
         {/* dim everything except the target */}
         {hole ? (
           <>
