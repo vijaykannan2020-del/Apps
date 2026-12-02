@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, memo } from 'react';
-import { View, Text, TextInput, Pressable, FlatList, StyleSheet, KeyboardAvoidingView, Platform, Linking, Modal, Alert,
+import { View, Text, TextInput, Pressable, FlatList, Keyboard, StyleSheet, KeyboardAvoidingView, Platform, Linking, Modal, Alert,
   ActivityIndicator, useWindowDimensions, NativeSyntheticEvent, NativeScrollEvent } from 'react-native';
 import { router } from 'expo-router';
 import { Image } from 'expo-image';
@@ -250,13 +250,26 @@ export function ChatView({ id, onBack, embedded, nativeActions }: { id: string; 
   useEffect(() => {
     setText(S.drafts[id] || ''); setReplyTo(null); setEditing(null); setPeople(null); setMentionQ(null); mentions.current = []; unreadAtOpen.current = r ? r.unread : 0; lastCount.current = r ? r.events.length : 0;
     S.current = id; if (r) markRead(r);
-    return () => { if (S.current === id) S.current = null; };
+    setUp(false); setNewCount(0);
+    // open at the newest message (twice: once now, once after messages fetched on open have landed)
+    const j1 = setTimeout(() => listRef.current?.scrollToOffset({ offset: 0, animated: false }), 50);
+    const j2 = setTimeout(() => listRef.current?.scrollToOffset({ offset: 0, animated: false }), 700);
+    return () => { clearTimeout(j1); clearTimeout(j2); if (S.current === id) S.current = null; };
   }, [id]);
+  // keyboard up: drop the home-bar gap under the composer so it sits right on the keyboard
+  const [kbUp, setKbUp] = useState(false);
+  useEffect(() => {
+    const a = Keyboard.addListener('keyboardWillShow', () => setKbUp(true));
+    const b = Keyboard.addListener('keyboardWillHide', () => setKbUp(false));
+    return () => { a.remove(); b.remove(); };
+  }, []);
   useEffect(() => {
     if (!r) return;
     if (r.unread || r.markedUnread) markRead(r);
     const n = r.events.length;
     if (up && n > lastCount.current) setNewCount(c => c + (n - lastCount.current));
+    // At the bottom (e.g. just opened from a notification): follow new messages so the latest is always on screen
+    else if (!up && n > lastCount.current) requestAnimationFrame(() => listRef.current?.scrollToOffset({ offset: 0, animated: true }));
     lastCount.current = n;
   }, [v]);
 
@@ -381,7 +394,7 @@ export function ChatView({ id, onBack, embedded, nativeActions }: { id: string; 
           ListFooterComponent={r.loadingOlder ? <ActivityIndicator style={{ margin: 12 }} /> : undefined}
           keyboardDismissMode="interactive"
           keyboardShouldPersistTaps="handled"
-          maintainVisibleContentPosition={{ minIndexForVisible: 1 }}
+          maintainVisibleContentPosition={{ minIndexForVisible: 1, autoscrollToTopThreshold: 160 }}
         />
         {up && (
           <Pressable onPress={() => { listRef.current?.scrollToOffset({ offset: 0, animated: true }); setNewCount(0); }} style={[styles.jump, { backgroundColor: t.surface, borderColor: t.line }]}>
@@ -390,7 +403,7 @@ export function ChatView({ id, onBack, embedded, nativeActions }: { id: string; 
           </Pressable>
         )}
         {/* composer */}
-        <View style={[styles.composerWrap, { marginBottom: Math.max(ins.bottom, 8), backgroundColor: t.surface, borderColor: t.line }]}>
+        <View style={[styles.composerWrap, { marginBottom: kbUp ? 8 : Math.max(ins.bottom, 8), backgroundColor: t.surface, borderColor: t.line }]}>
           {mentionQ !== null && people && people.filter(p => p.name.toLowerCase().includes(mentionQ)).length > 0 && (
             <View style={[styles.mentions, { backgroundColor: t.surface }]}>
               {people.filter(p => p.name.toLowerCase().includes(mentionQ)).slice(0, 6).map(p => (

@@ -23,3 +23,4 @@
 - v50: Duo All chats fix — solid rows (swipe buttons no longer show through), list clipped below switch, no duplicate title
 - v51: Home card scrolls through all new messages; links and Instagram posts tappable on the card
 - v52: card shows Instagram reels/posts as a clean label + Open in Instagram button
+- v53: chats open at the newest message (incl. from notifications) and follow new ones; composer sits on the keyboard
