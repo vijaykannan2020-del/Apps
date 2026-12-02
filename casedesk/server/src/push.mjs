@@ -21,7 +21,9 @@ export function subscribe(body) {
   const { token, platform, news = {}, bulletin = {} } = body || {};
   if (!TOKEN_RE.test(token || '')) throw err(400, 'Invalid push token');
   if (!subs[token] && Object.keys(subs).length >= MAX_SUBS) throw err(503, 'Subscriber limit reached');
+  const prev = subs[token];
   subs[token] = {
+    ...(prev?.newsDay ? { newsDay: prev.newsDay, newsCount: prev.newsCount } : {}), // keep today's count across launches
     platform: platform === 'android' ? 'android' : 'ios',
     news: { enabled: !!news.enabled, tags: (news.tags || []).filter((t) => TAGS.has(t)).slice(0, 12), importantOnly: !!news.importantOnly, webNews: !!news.webNews },
     bulletin: { enabled: !!bulletin.enabled, country: COUNTRIES.has(bulletin.country) ? bulletin.country : 'all', categories: (bulletin.categories || []).filter((c) => CATS.has(c)).slice(0, 5) },
@@ -75,26 +77,45 @@ async function send(messages) {
   write(SUBS, subs);
 }
 
-// New items since last run → one push per subscriber per item that matches their topics
-export async function notifyNews(items) {
+// New items since last run → at most ONE news push per phone per run, and at most 2 a day, picked from the
+// stories that match the family's visa topics: official notices first, then stories several outlets cover
+// (2+ sources; any story when "Every news update" is on). Nothing between 9 PM and 8 AM US Central —
+// those items wait for the morning run instead of being dropped.
+const centralHour = (d = new Date()) => +new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hour: 'numeric', hourCycle: 'h23' }).format(d);
+const centralDay = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(d);
+export function pickNews(s, fresh, today) {
+  if (!s.news?.enabled) return null;
+  if (s.newsDay === today && (s.newsCount || 0) >= 2) return null;
+  const ok = fresh.filter((it) => {
+    const official = it.kind !== 'news';
+    if (official && s.news.importantOnly && it.impact !== 'high') return false;
+    if (!official && (it.sources?.length || 1) < (s.news.importantOnly ? 2 : 1)) return false;
+    return !s.news.tags.length || (it.tags || []).some((t) => s.news.tags.includes(t));
+  });
+  ok.sort((a, b) => (a.kind === 'news') - (b.kind === 'news') || (b.sources?.length || 1) - (a.sources?.length || 1) || String(b.date || '').localeCompare(String(a.date || '')));
+  return ok[0] || null;
+}
+export async function notifyNews(items, now = new Date()) {
   const sent = read(SENT, null);
   if (!sent) { write(SENT, items.map((i) => i.id)); return; } // first run: remember, don't blast old news
+  const h = centralHour(now);
+  if (h < 8 || h >= 21) return; // quiet hours: keep them unseen for the morning
   const seen = new Set(sent);
   const fresh = items.filter((i) => !seen.has(i.id));
   if (!fresh.length) return;
+  const today = centralDay(now);
   const msgs = [];
   for (const [token, s] of Object.entries(subs)) {
-    if (!s.news.enabled) continue;
-    for (const it of fresh) {
-      const official = it.kind !== 'news';
-      if (!official && !(s.news.webNews && (it.sources?.length || 1) >= 3)) continue;
-      if (official && s.news.importantOnly && it.impact !== 'high') continue;
-      if (s.news.tags.length && !it.tags.some((t) => s.news.tags.includes(t))) continue;
-      msgs.push({ to: token, title: official ? `${it.agency}: ${it.title}`.slice(0, 120) : it.title.slice(0, 120), body: it.summary.slice(0, 180), data: { url: `/news/${it.id}` }, channelId: 'news', sound: null });
-    }
+    const it = pickNews(s, fresh, today);
+    if (!it) continue;
+    const official = it.kind !== 'news';
+    s.newsCount = s.newsDay === today ? (s.newsCount || 0) + 1 : 1;
+    s.newsDay = today;
+    msgs.push({ to: token, title: (official ? `${it.agency}: ${it.title}` : it.title).slice(0, 120), body: String(it.summary || it.source || '').slice(0, 180), data: { url: `/news/${it.id}` }, channelId: 'news', sound: 'default' });
   }
   write(SENT, [...seen, ...fresh.map((i) => i.id)].slice(-2000));
-  if (msgs.length) await send(msgs.slice(0, 50_000));
+  write(SUBS, subs);
+  if (msgs.length) await send(msgs);
 }
 
 const fmt = (c) => (c === 'C' ? 'Current' : c === 'U' ? 'Unavailable' : c ? new Date(c + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—');
