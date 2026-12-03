@@ -294,6 +294,7 @@ export type Settings = {
   devTools?: boolean; // v3.0: Developer section in Settings (tap the version 7 times)
   openDays?: string[]; // launch: the last few days the app was opened (for the rating prompt)
   ratingAskedAt?: string; // launch: when the App Store rating prompt was shown
+  ratingAsked2At?: string; // second App Store rating ask (a month after the first)
   helpSeen?: string[]; // first-time help cards dismissed (home, family, cases, tools, settings)
   updatesDismissed?: string[]; // update alerts dismissed or opened (news ids)
   icloudAsk?: boolean; // after a restore: ask "Turn on iCloud backup on this phone?"

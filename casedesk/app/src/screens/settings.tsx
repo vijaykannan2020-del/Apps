@@ -83,6 +83,8 @@ export function SettingsScreen() {
         </Group></TourTarget>
         <TourTarget id="helpsec" style={{ marginTop: 22 }}><Group>
           <TourTarget id="taketour"><Row icon="help" iconPastel="blush" title="Help &amp; tips" subtitle={`${HELP_MAIN.length} guides, the tour, run setup again`} onPress={() => go('/settings-page/help')} /></TourTarget>
+          <Row icon="star" iconPastel="butter" title="Rate &amp; review Immigration Wallet" subtitle={Platform.OS === 'android' ? 'Tell others what you think on Google Play' : 'Tell others what you think on the App Store'}
+            onPress={() => Linking.openURL(Platform.OS === 'android' ? `market://details?id=${require('expo-constants').default?.expoConfig?.android?.package ?? ''}` : 'itms-apps://apps.apple.com/app/id6836097003?action=write-review').catch(() => Linking.openURL('https://apps.apple.com/app/id6836097003?action=write-review').catch(() => {}))} />
           <Row icon="info" iconPastel="mint" title="About" subtitle={`Version ${version} · diagnostics, HR tools`} onPress={() => go('/settings-page/about')} />
         </Group></TourTarget>
         <Group style={{ marginTop: 22 }}>
