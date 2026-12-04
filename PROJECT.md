@@ -152,6 +152,8 @@ the top right and cover part of the page.
 
 ## Change log
 
+- 2026-12-04, Claude: Added `.github/workflows/sun-hours-ios.yml`. Sun Hours (iPhone puzzle game) lives in the private repo `sun-hours`; this workflow checks it out with secret `SUNHOURS_REPO_TOKEN` and builds on the xcode-27 runner with the shared Apple/Expo secrets and Inbox certificate, then uploads to TestFlight when variable `SUNHOURS_ASC_APP_ID` is set. Manual start only (Run workflow). Build log is hidden unless it fails, so no game code shows in public logs.
+
 - 2026-11-20, Claude: Forge Version 19: composer buttons fire on touchend (keyboard stays open, no double tap needed to send); sending aborts voice recognition and drops its handlers so late results can't refill the cleared box (tapping the mic again still finishes and keeps the words); unfolded sidebar no longer squashes 'Start from' into one letter per line.
 
 - 2026-11-20, Claude: Forge Version 18 (server 17): optional Auto-send (composer chip 'Send: manual' / 'Auto-send ✓'). When on, after each finished Agent-mode turn the server commits, fetches the base branch, rebases onto it and pushes straight to it (like a merged PR); if the rebase conflicts it aborts and says to use Create pull request. Ask mode never sends.

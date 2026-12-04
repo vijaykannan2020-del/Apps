@@ -1,0 +1,97 @@
+# Builds Sun Hours (code in the PRIVATE repo vijaykannan2020-del/sun-hours) and sends it to TestFlight.
+# Runs here so it can use the same Mac runner (Xcode 27, needed for iPhone Duo layouts), Apple key and
+# Inbox signing certificate as CaseDesk. The game's code is checked out with a read/write token and is
+# never copied into this public repo. Start it from Actions -> "Sun Hours iPhone build" -> Run workflow.
+# Needs: secret SUNHOURS_REPO_TOKEN (fine-grained token, sun-hours repo, Contents: read and write)
+#        variable SUNHOURS_ASC_APP_ID (the app's Apple ID from App Store Connect; without it the build is made but not uploaded)
+name: Sun Hours iPhone build
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: { group: sun-hours-ios, cancel-in-progress: false }
+jobs:
+  ios:
+    runs-on: xcode-27
+    timeout-minutes: 120
+    defaults: { run: { working-directory: game } }
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      EXPO_ASC_API_KEY_PATH: ${{ github.workspace }}/game/asc.p8
+      EXPO_ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      EXPO_ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      EXPO_APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      EXPO_APPLE_TEAM_TYPE: INDIVIDUAL
+      INBOX_CRED: ${{ github.workspace }}/inbox-app/credentials/ios.enc
+      ASC_APP_ID: ${{ vars.SUNHOURS_ASC_APP_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: inbox-app/credentials }
+      - name: Get the game code (private repo)
+        uses: actions/checkout@v4
+        with:
+          repository: vijaykannan2020-del/sun-hours
+          token: ${{ secrets.SUNHOURS_REPO_TOKEN }}
+          path: game
+      - name: Check secrets
+        run: |
+          for v in EXPO_TOKEN ASC_KEY_P8 EXPO_ASC_KEY_ID EXPO_ASC_ISSUER_ID EXPO_APPLE_TEAM_ID; do
+            if [ -z "${!v}" ]; then echo "::error::Missing secret for $v"; missing=1; else echo "$v ✓"; fi
+          done
+          [ -z "$missing" ]
+      - name: Write App Store Connect key
+        run: |
+          python3 - <<'PY'
+          import os, re
+          raw = os.environ['ASC_KEY_P8'].strip()
+          body = re.sub(r'\s+', '', re.sub(r'-----(BEGIN|END) PRIVATE KEY-----', '', raw))
+          open('asc.p8', 'w').write('-----BEGIN PRIVATE KEY-----\n' + '\n'.join(body[i:i+64] for i in range(0, len(body), 64)) + '\n-----END PRIVATE KEY-----\n')
+          PY
+          openssl pkey -in asc.p8 -noout && echo "Key file looks valid ✓"
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Newest released Xcode on the runner
+        run: |
+          X=$(ls -d /Applications/Xcode_*.app | grep -viE 'beta|release_candidate|_rc' | sort -V | tail -1); echo "Using $X"; sudo xcode-select -s "$X"; xcodebuild -version
+          xcodebuild -version | head -1 | grep -qE 'Xcode (2[7-9]|[3-9][0-9])' || { echo '::error::Needs Xcode 27 or newer (iPhone Duo layouts)'; exit 1; }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: game/package-lock.json }
+      - run: npm ci
+      - name: Check the game before building
+        run: |
+          npx tsc --noEmit
+          node --experimental-strip-types tools/verify.ts
+      - name: Link or create the Expo project
+        run: |
+          git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
+          if jq -e '.expo.extra.eas.projectId' app.json >/dev/null; then
+            npx -y eas-cli@latest init --non-interactive --force --id "$(jq -r '.expo.extra.eas.projectId' app.json)"
+          else
+            npx -y eas-cli@latest init --non-interactive --force
+            git add app.json && git commit -q -m "Link Expo project" && git pull --rebase -q && git push -q
+            echo "Linked a new Expo project ✓"
+          fi
+      - name: Signing (Inbox certificate; App ID + profile made with Apple's API)
+        run: |
+          pip install --quiet pyjwt cryptography
+          set -o pipefail
+          python3 scripts/ios-credentials.py | tee /tmp/cred.log
+          jq '.build.production.ios.credentialsSource = "local"' eas.json > e.json && mv e.json eas.json
+          if grep -q NEW_CREDENTIALS=1 /tmp/cred.log; then
+            git add -f credentials/ios.enc && git commit -q -m "Save encrypted iPhone signing" && git stash -q && git pull --rebase -q && git push -q && git stash pop -q
+          fi
+      - name: Build (on this Mac, 20–40 min)
+        run: |
+          npx -y eas-cli@latest build --platform ios --profile production --non-interactive --local --output "$GITHUB_WORKSPACE/build.ipa" > /tmp/build.log 2>&1 || { tail -80 /tmp/build.log; exit 1; }
+          tail -5 /tmp/build.log; ls -la "$GITHUB_WORKSPACE/build.ipa"
+        env: { EAS_BUILD_NO_EXPO_GO_WARNING: 'true' }
+      - name: Send to TestFlight
+        if: env.ASC_APP_ID != ''
+        run: |
+          jq --arg k "$EXPO_ASC_KEY_ID" --arg i "$EXPO_ASC_ISSUER_ID" --arg t "$EXPO_APPLE_TEAM_ID" --arg a "$ASC_APP_ID" \
+            '.submit.production.ios = {ascApiKeyPath: "./asc.p8", ascApiKeyId: $k, ascApiKeyIssuerId: $i, appleTeamId: $t, ascAppId: $a}' eas.json > e.json && mv e.json eas.json
+          npx -y eas-cli@latest submit --platform ios --profile production --path "$GITHUB_WORKSPACE/build.ipa" --non-interactive --wait
+      - name: Next step
+        if: env.ASC_APP_ID == ''
+        run: echo "::notice::Build done. Add the app's Apple ID as repo variable SUNHOURS_ASC_APP_ID, then run again to upload to TestFlight."
