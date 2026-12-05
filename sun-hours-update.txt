@@ -8,3 +8,4 @@ update 5: home fits the screen
 update 6: guided first levels, animated How to Play
 update 7: guide messages stay visible
 update 8: hand and instruction together, no extra taps
+update 9: guide explains what each tree's shade covered
