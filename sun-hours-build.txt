@@ -1,2 +1,2 @@
 Sun Hours / Sunpot Puzzle iPhone build counter (changing this starts a TestFlight build, like casedesk/app/ios-build.txt)
-build 5: each-sun-counts-once card, flower tap shows which suns shade it
+build 6: over-the-air updates built in
