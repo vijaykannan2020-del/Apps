@@ -13,3 +13,4 @@ update 10: clearer 'fits but blocks the rest' message
 update 11: level 3 guide explains the smiley pot
 update 12: opening animation and garden grow-in
 update 13: flowers pop up in the Home garden, no separate opening screen
+update 14: tool bar at bottom, smiley pots calm on win
