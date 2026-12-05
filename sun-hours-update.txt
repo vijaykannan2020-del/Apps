@@ -3,3 +3,4 @@ update 0: set up
 update 1: plus-shape rule, no suns, smiley pots, new tutorials, new levels
 update 2: centered garden, clearer wrong-tree messages and instructions
 update 3: version label on Home and Settings
+update 4: reset shows How to Play again
