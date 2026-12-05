@@ -1,11 +1,15 @@
 # Builds Sun Hours (code in the PRIVATE repo vijaykannan2020-del/sun-hours) and sends it to TestFlight.
 # Runs here so it can use the same Mac runner (Xcode 27, needed for iPhone Duo layouts), Apple key and
 # Inbox signing certificate as CaseDesk. The game's code is checked out with a read/write token and is
-# never copied into this public repo. Start it from Actions -> "Sun Hours iPhone build" -> Run workflow.
+# never copied into this public repo. Starts by itself when sun-hours-build.txt (a build counter, no game code)
+# changes on main, same as CaseDesk's ios-build.txt; or from Actions -> "Sun Hours iPhone build" -> Run workflow.
 # Needs: secret SUNHOURS_REPO_TOKEN (fine-grained token, sun-hours repo, Contents: read and write)
 #        variable SUNHOURS_ASC_APP_ID (the app's Apple ID from App Store Connect; without it the build is made but not uploaded)
 name: Sun Hours iPhone build
 on:
+  push:
+    branches: [main]
+    paths: ['sun-hours-build.txt']
   workflow_dispatch:
 permissions:
   contents: read

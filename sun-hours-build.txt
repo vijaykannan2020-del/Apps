@@ -1,0 +1,2 @@
+Sun Hours / Sunpot Puzzle iPhone build counter (changing this starts a TestFlight build, like casedesk/app/ios-build.txt)
+build 4: clearer sun rule, same-time message
