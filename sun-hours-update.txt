@@ -18,3 +18,4 @@ update 15: every puzzle solvable by logic
 update 16: clear last-tree message
 update 17: picture guide instead of sentences
 update 18: pictures plus short plain words
+update 19: clearer blocked-rest message, rings stay
