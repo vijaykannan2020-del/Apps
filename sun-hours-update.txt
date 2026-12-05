@@ -1,3 +1,4 @@
 Sun Hours / Sunpot Puzzle over-the-air update counter (changing this sends the latest game code to installed builds)
 update 0: set up
 update 1: plus-shape rule, no suns, smiley pots, new tutorials, new levels
+update 2: centered garden, clearer wrong-tree messages and instructions
