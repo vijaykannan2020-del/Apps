@@ -5,3 +5,4 @@ update 2: centered garden, clearer wrong-tree messages and instructions
 update 3: version label on Home and Settings
 update 4: reset shows How to Play again
 update 5: home fits the screen
+update 6: guided first levels, animated How to Play
