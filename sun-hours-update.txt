@@ -1,0 +1,2 @@
+Sun Hours / Sunpot Puzzle over-the-air update counter (changing this sends the latest game code to installed builds)
+update 0: set up

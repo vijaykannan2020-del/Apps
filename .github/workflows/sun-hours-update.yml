@@ -1,0 +1,38 @@
+# Sends small Sun Hours / Sunpot Puzzle changes (code, art, levels) to installed TestFlight builds over the air,
+# so they show up the next time the app opens, with no new build. Starts when sun-hours-update.txt changes on main
+# (like CaseDesk's app update), or from Actions -> Run workflow. The game code stays in the private sun-hours repo.
+# Changes that add native modules or edit app.json still need the "Sun Hours iPhone build" workflow.
+name: Sun Hours app update
+on:
+  push:
+    branches: [main]
+    paths: ['sun-hours-update.txt']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: { group: sun-hours-update, cancel-in-progress: true }
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: game } }
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - name: Get the game code (private repo)
+        uses: actions/checkout@v4
+        with:
+          repository: vijaykannan2020-del/sun-hours
+          token: ${{ secrets.SUNHOURS_REPO_TOKEN }}
+          path: game
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: game/package-lock.json }
+      - run: npm ci
+      - name: Check the game before sending it
+        run: |
+          npx tsc --noEmit
+          node --experimental-strip-types tools/verify.ts
+      - run: npx -y eas-cli@latest init --non-interactive --force --id "$(jq -r '.expo.extra.eas.projectId' app.json)"
+      - name: Publish update
+        env:
+          MSG: ${{ github.event.head_commit.message || 'manual' }}
+        run: npx -y eas-cli@latest update --channel main --platform ios --message "$(printf '%s' "$MSG" | head -n 1 | cut -c1-200)" --non-interactive
