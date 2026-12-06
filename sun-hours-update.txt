@@ -25,3 +25,4 @@ update 22: no second heart for the same mistake
 update 23: gentler difficulty climb
 update 24: leaves, lasting mistake marks, restart keeps leaves
 update 25: chapters, stars, ponds, fences, twin pots 2026-12-06T04:12:03Z
+update 26: preview, sparkle, chapters every 10 2026-12-06T06:20:16Z
