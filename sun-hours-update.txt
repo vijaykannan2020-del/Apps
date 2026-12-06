@@ -20,3 +20,4 @@ update 17: picture guide instead of sentences
 update 18: pictures plus short plain words
 update 19: clearer blocked-rest message, rings stay
 update 20: picture-first How to Play
+update 21: hearts only for rule mistakes, tap a tree to move it
