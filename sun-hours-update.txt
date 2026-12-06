@@ -22,3 +22,4 @@ update 19: clearer blocked-rest message, rings stay
 update 20: picture-first How to Play
 update 21: hearts only for rule mistakes, tap a tree to move it
 update 22: no second heart for the same mistake
+update 23: gentler difficulty climb
