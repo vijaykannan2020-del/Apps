@@ -50,3 +50,4 @@ update 38: icons v2, sky 2026-12-07T05:21:01Z
 2026-12-07T19:42:51Z update 49: big clay garden, slide and zoom
 2026-12-07T20:17:17Z update 50: full boards, win moment, chapter prize, daily win
 2026-12-07T20:32:15Z update 51: resume fix
+2026-12-07T20:52:17Z update 52: open-land garden, garden news
