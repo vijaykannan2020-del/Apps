@@ -40,3 +40,4 @@ update 37: opening + moments 2026-12-07T04:24:18Z
 update 38: icons v2, sky 2026-12-07T05:21:01Z
 2026-12-07T06:51:38Z update 39: clay look across the game
 2026-12-07T07:00:27Z update 40: cream clay menu
+2026-12-07T07:34:37Z update 41: new Home landing page
