@@ -7,7 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getCache, isReady, setCache, useSettings } from '../src/store';
 import { portalFor, type Category, type Channel, type Movie } from '../src/portal';
 import { C } from '../src/theme';
-import { clearQueue } from '../src/queue';
+import { clearQueue, setQueue } from '../src/queue';
 import { lookup, type Hit } from '../src/tmdb';
 import { CategoryButton, CategoryPicker } from '../src/CategoryPicker';
 import release from '../src/release.json';
@@ -177,6 +177,13 @@ export default function Home() {
   useEffect(() => { if (vodCats.length && !vodCats.some(c => c.id === vodCat)) { setVodErr(''); setVodCat(vodCats[0].id); } }, [vodCats]);
 
   const play = (cmd: string, name: string, kind: 'live' | 'movie', id = '', category = '') => { clearQueue(); router.push({ pathname: '/player', params: { cmd, name, kind, id, category } }); };
+  // Live channel: remember the list you're in, so the player can surf to the next/previous channel.
+  const playChannel = (ch: Channel) => {
+    const list = shown.map(c => ({ cmd: c.cmd, name: c.name, opts: {} }));
+    const at = shown.findIndex(c => c.id === ch.id);
+    setQueue(list, at < 0 ? 0 : at, 'channel');
+    router.push({ pathname: '/player', params: { cmd: ch.cmd, name: ch.name, kind: 'live', q: '1' } });
+  };
   const cols = width > 700 ? 5 : 3;
   const tile = (width - 32 - (cols - 1) * 10) / cols;
   const movies = vodCat && vodCats.some(c => c.id === vodCat) ? mem.vod[vodCat] : undefined;
@@ -227,7 +234,7 @@ export default function Home() {
                 contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: insets.bottom + 24 }}
                 ListEmptyComponent={liveBusy || !warm ? <View style={{ alignItems: 'center', marginTop: 40 }}><ActivityIndicator color={C.accent} /><Text style={{ color: C.dim, marginTop: 12, textAlign: 'center', paddingHorizontal: 20 }}>{status}</Text></View> : liveErr ? <Message text={liveErr} action="Try again" onAction={() => loadLive()} /> : mem.live ? <Message text="No channels here." /> : undefined}
                 renderItem={({ item }) => (
-                  <Pressable onPress={() => play(item.cmd, item.name, 'live')} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', padding: 10, marginBottom: 8, borderRadius: 14, backgroundColor: pressed ? C.cardHi : C.card })}>
+                  <Pressable onPress={() => playChannel(item)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', padding: 10, marginBottom: 8, borderRadius: 14, backgroundColor: pressed ? C.cardHi : C.card })}>
                     <View style={{ width: 52, height: 38, borderRadius: 8, backgroundColor: '#100e1d', marginRight: 12, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
                       {item.logo ? <Image source={item.logo} style={{ width: 52, height: 38 }} contentFit="contain" /> : <Text style={{ color: C.dim, fontSize: 11 }}>{item.number}</Text>}
                     </View>

@@ -22,7 +22,7 @@ export default function Cast() {
   const [curName, setCurName] = useState(String(name));
   const [hasNext, setHasNext] = useState(false);
   const [switching, setSwitching] = useState(false);
-  useEffect(() => { setHasNext(!live && Q.hasNext()); }, []);
+  useEffect(() => { setHasNext(Q.hasNext()); }, []);
 
   const canPlay = (!live || tryLive) && !!src;
   const player = useVideoPlayer(canPlay ? { uri: String(src), headers: { 'User-Agent': 'Mozilla/5.0 (QtEmbedded; U; Linux; C) AppleWebKit/533.3 (KHTML, like Gecko) MAG200 stbapp ver: 4 rev: 2721 Safari/533.3' } } : null, p => {
@@ -49,7 +49,7 @@ export default function Cast() {
   useEffect(() => {
     if (!player) return;
     const sub = player.addListener('statusChange', ({ status, error }) => { if (status === 'error') setErr(error?.message || 'This video cannot be cast this way.'); });
-    const end = player.addListener('playToEnd', () => { if (!live && Q.hasNext()) nextEpisode(); });
+    const end = player.addListener('playToEnd', () => { if (!live && Q.hasNext()) nextEpisode(); }); // live never ends
     return () => { sub.remove(); end.remove(); };
   }, [player]);
 
@@ -60,7 +60,7 @@ export default function Cast() {
     setSwitching(true); setErr('');
     try {
       const p = portalFor(await loadSettings());
-      const link = await p.link(String(n.cmd), 'movie', n.opts);
+      const link = await p.link(String(n.cmd), live ? 'live' : 'movie', n.opts);
       await player.replaceAsync({ uri: link, headers: { 'User-Agent': MAG_UA } });
       player.currentTime = 0;
       player.play();
@@ -79,7 +79,7 @@ export default function Cast() {
         <Text numberOfLines={1} style={{ color: '#fff', marginLeft: 12, flex: 1, fontWeight: '600' }}>{curName}</Text>
         {hasNext && canPlay ? (
           <Pressable onPress={nextEpisode} disabled={switching} hitSlop={10} style={{ backgroundColor: C.accent, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 8, marginLeft: 10, opacity: switching ? 0.6 : 1 }}>
-            <Text style={{ color: '#fff', fontWeight: '700' }}>{switching ? 'Loading…' : 'Next ▸▸'}</Text>
+            <Text style={{ color: '#fff', fontWeight: '700' }}>{switching ? 'Loading…' : live ? 'Next ch. ▸▸' : 'Next ▸▸'}</Text>
           </Pressable>
         ) : null}
       </View>

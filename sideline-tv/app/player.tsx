@@ -151,6 +151,7 @@ export default function Player() {
   const jumpTo = (frac: number) => { const f = Math.min(0.999, Math.max(0, frac)); setSeek(f + Math.random() * 1e-6); setPos(f); setChrome(true); };
   const skip = (sec: number) => { if (seekable) jumpTo((time + sec * 1000) / dur); };
   const playNext = () => { const n = Q.next(); if (n) { setItem(n); tries.current = 0; open(n); } };
+  const playPrev = () => { const p = Q.prev(); if (p) { setItem(p); tries.current = 0; open(p); } };
   async function openQuality() {
     setSheet('quality');
     if (variants !== null || !/\.m3u8/i.test(uri)) return;
@@ -257,7 +258,8 @@ export default function Player() {
                   {cues ? <Btn label="Subs +0.5s" onPress={() => { setSubDelay(d => d + 500); setMsgToast('Subtitle timing ' + ((subDelay + 500) / 1000).toFixed(1) + 's'); }} /> : null}
                   <Btn label={qualityUrl && variants ? 'Quality: ' + (variants.find(v => v.url === qualityUrl)?.label || 'set') : 'Quality'} onPress={openQuality} />
                   <Btn label={'Screen: ' + ASPECTS[aspect].label} onPress={() => setAspect(a => (a + 1) % ASPECTS.length)} />
-                  {Q.hasNext() ? <Btn label="Next episode ▸▸" onPress={playNext} /> : null}
+                  {Q.hasPrev() && kind === 'live' ? <Btn label="◂◂ Prev ch." onPress={playPrev} /> : null}
+                  {Q.hasNext() ? <Btn label={kind === 'live' ? 'Next ch. ▸▸' : 'Next episode ▸▸'} onPress={playNext} /> : null}
                   <Btn label="📺 Cast" onPress={() => router.replace({ pathname: '/cast', params: { uri, name: item.name, live: kind === 'live' ? '1' : '', cmd: item.cmd, opts: JSON.stringify(item.opts || {}), at: String(Math.floor(time / 1000)) } })} />
                 </View>
               </View>
