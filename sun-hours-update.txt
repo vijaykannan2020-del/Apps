@@ -56,3 +56,4 @@ update 38: icons v2, sky 2026-12-07T05:21:01Z
 2026-12-07T21:49:43Z update 55: village
 2026-12-07T21:57:23Z update 56: varied village, next-piece shape
 2026-12-07T22:14:30Z update 57: windmill upright
+2026-12-07T23:03:45Z update 58: restart only after a loss
