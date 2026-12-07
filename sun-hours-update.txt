@@ -29,3 +29,4 @@ update 26: preview, sparkle, chapters every 10 2026-12-06T06:20:16Z
 update 27: tap twice to plant 2026-12-06T14:56:46Z
 update 28: seed preview 2026-12-06T15:05:52Z
 update 29: gates, stars, pieces matter 2026-12-06T17:55:03Z
+update 30: rewards 2026-12-07T00:58:23Z
