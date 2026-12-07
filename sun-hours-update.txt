@@ -46,3 +46,4 @@ update 38: icons v2, sky 2026-12-07T05:21:01Z
 2026-12-07T14:01:21Z update 44: butterflies, orange buttons, faster opening
 2026-12-07T15:14:04Z update 45: hint logic, clay numbers, growing opening
 2026-12-07T15:47:35Z update 46: step 1 fixes
+2026-12-07T16:01:56Z update 47: first five minutes
