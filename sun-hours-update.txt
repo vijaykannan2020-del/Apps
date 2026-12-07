@@ -44,3 +44,4 @@ update 38: icons v2, sky 2026-12-07T05:21:01Z
 2026-12-07T13:29:28Z update 42: fix Home cards
 2026-12-07T13:50:24Z update 43: spotlights and garden opening
 2026-12-07T14:01:21Z update 44: butterflies, orange buttons, faster opening
+2026-12-07T15:14:04Z update 45: hint logic, clay numbers, growing opening
