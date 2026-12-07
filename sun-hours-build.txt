@@ -1,2 +1,3 @@
 Sun Hours / Sunpot Puzzle iPhone build counter (changing this starts a TestFlight build, like casedesk/app/ios-build.txt)
 build 6: over-the-air updates built in
+build 7: 1.1.0 daily reminder, newest Xcode (iPhone Duo full screen) 2026-12-07
