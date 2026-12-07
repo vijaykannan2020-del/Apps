@@ -7,6 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getCache, isReady, setCache, useSettings } from '../src/store';
 import { portalFor, type Category, type Channel, type Movie } from '../src/portal';
 import { C } from '../src/theme';
+import { clearQueue } from '../src/queue';
 import { lookup, type Hit } from '../src/tmdb';
 import { CategoryButton, CategoryPicker } from '../src/CategoryPicker';
 import release from '../src/release.json';
@@ -175,7 +176,7 @@ export default function Home() {
   const vodCats = useMemo(() => (mem.vodCats || []).filter(c => matchLang(lang, c.title)), [mem.vodCats, lang]);
   useEffect(() => { if (vodCats.length && !vodCats.some(c => c.id === vodCat)) { setVodErr(''); setVodCat(vodCats[0].id); } }, [vodCats]);
 
-  const play = (cmd: string, name: string, kind: 'live' | 'movie', id = '', category = '') => router.push({ pathname: '/player', params: { cmd, name, kind, id, category } });
+  const play = (cmd: string, name: string, kind: 'live' | 'movie', id = '', category = '') => { clearQueue(); router.push({ pathname: '/player', params: { cmd, name, kind, id, category } }); };
   const cols = width > 700 ? 5 : 3;
   const tile = (width - 32 - (cols - 1) * 10) / cols;
   const movies = vodCat && vodCats.some(c => c.id === vodCat) ? mem.vod[vodCat] : undefined;
