@@ -2,7 +2,7 @@
 // or a Fire TV running an AirPlay receiver app (e.g. AirScreen). Only the TV then pulls the stream,
 // so it counts as one device on your subscription.
 import { useEffect, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useKeepAwake } from 'expo-keep-awake';
@@ -11,6 +11,9 @@ import { C } from '../src/theme';
 import { loadSettings } from '../src/store';
 import { portalFor, MAG_UA } from '../src/portal';
 import * as Q from '../src/queue';
+import { lookup } from '../src/tmdb';
+import { findSubtitles, type WebSub } from '../src/subs';
+import { wrapWithSubtitle } from '../src/subwrap';
 
 export default function Cast() {
   const [tryLive, setTryLive] = useState(false);
@@ -18,42 +21,52 @@ export default function Cast() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ uri: string; name: string; live?: string; cmd?: string; opts?: string; at?: string }>();
   const { uri, name, live } = params;
-  const [src, setSrc] = useState<string | null>(null);
+  const [src, setSrc] = useState<string | null>(null);  // what the player loads (plain video, or subtitle-wrapped)
+  const [plain, setPlain] = useState('');               // the plain video link (no subtitles)
   const [curName, setCurName] = useState(String(name));
   const [hasNext, setHasNext] = useState(false);
   const [switching, setSwitching] = useState(false);
+  const [err, setErr] = useState('');
+  const [step, setStep] = useState('Getting a fresh link for the TV…');
+
+  // Subtitles
+  const [sheet, setSheet] = useState(false);
+  const [subs, setSubs] = useState<WebSub[] | null>(null);
+  const [subBusy, setSubBusy] = useState(false);
+  const [subMsg, setSubMsg] = useState('');
+  const [activeSub, setActiveSub] = useState('');       // url of the subtitle now on the TV
+
   useEffect(() => { setHasNext(Q.hasNext()); }, []);
 
   const canPlay = (!live || tryLive) && !!src;
-  const player = useVideoPlayer(canPlay ? { uri: String(src), headers: { 'User-Agent': 'Mozilla/5.0 (QtEmbedded; U; Linux; C) AppleWebKit/533.3 (KHTML, like Gecko) MAG200 stbapp ver: 4 rev: 2721 Safari/533.3' } } : null, p => {
+  const player = useVideoPlayer(canPlay ? { uri: String(src), contentType: 'hls', headers: { 'User-Agent': MAG_UA } } : null, p => {
     p.allowsExternalPlayback = true;
-    p.staysActiveInBackground = true;        // keep sending to the TV when the app is in the background
-    p.showNowPlayingNotification = true;     // lock-screen play/pause while casting
+    p.staysActiveInBackground = true;
+    p.showNowPlayingNotification = true;
     const at = Number(params.at || 0);
     if (at > 5) p.currentTime = at;
     p.play();
   });
-  const [err, setErr] = useState('');
-  // A fresh link just for the TV: provider links are often single-use, and the phone's player already used its link.
-  const [step, setStep] = useState('Getting a fresh link for the TV…');
+
+  // First load: a fresh link just for the TV (provider links are often single-use).
   useEffect(() => {
     (async () => {
       try {
         const p = portalFor(await loadSettings());
         const opts = (() => { try { return JSON.parse(String(params.opts || '{}')); } catch { return {}; } })();
         const fresh = params.cmd !== undefined && !live ? await p.link(String(params.cmd), 'movie', opts) : String(uri);
-        setSrc(fresh); setStep('');
-      } catch (e: any) { setSrc(String(uri)); setStep(''); }
+        setPlain(fresh); setSrc(fresh); setStep('');
+      } catch (e: any) { setPlain(String(uri)); setSrc(String(uri)); setStep(''); }
     })();
   }, []);
+
   useEffect(() => {
     if (!player) return;
     const sub = player.addListener('statusChange', ({ status, error }) => { if (status === 'error') setErr(error?.message || 'This video cannot be cast this way.'); });
-    const end = player.addListener('playToEnd', () => { if (!live && Q.hasNext()) nextEpisode(); }); // live never ends
+    const end = player.addListener('playToEnd', () => { if (!live && Q.hasNext()) nextEpisode(); });
     return () => { sub.remove(); end.remove(); };
   }, [player]);
 
-  // Move to the next episode on the TV without leaving this screen (fresh link each time).
   async function nextEpisode() {
     const n = Q.next();
     if (!n) { setHasNext(false); return; }
@@ -61,12 +74,48 @@ export default function Cast() {
     try {
       const p = portalFor(await loadSettings());
       const link = await p.link(String(n.cmd), live ? 'live' : 'movie', n.opts);
-      await player.replaceAsync({ uri: link, headers: { 'User-Agent': MAG_UA } });
-      player.currentTime = 0;
-      player.play();
-      setCurName(n.name);
-      setHasNext(Q.hasNext());
+      setPlain(link); setActiveSub('');  // subtitles reset on a new episode
+      await player.replaceAsync({ uri: link, contentType: 'hls', headers: { 'User-Agent': MAG_UA } });
+      player.currentTime = 0; player.play();
+      setCurName(n.name); setHasNext(Q.hasNext());
     } catch (e: any) { setErr('Could not load the next episode. ' + (e?.message || '')); }
+    finally { setSwitching(false); }
+  }
+
+  async function searchSubs() {
+    setSheet(true);
+    if (subs !== null) return;
+    setSubBusy(true); setSubMsg('');
+    try {
+      const parts = String(name).split(' · ');
+      const show = parts[0];
+      const season = Number((String(name).match(/season\s*(\d+)/i) || [])[1] || 0);
+      const ep = Number((parts.slice(2).join(' ').match(/episode\s*(\d+)/i) || [])[1] || 0);
+      const isEp = !live && season > 0 && ep > 0;
+      const hit = await lookup(show, isEp ? 'tv' : 'movie');
+      if (!hit) throw new Error('Could not find this title on TMDB. Add your TMDB key in Settings if you haven\'t.');
+      const list = await findSubtitles(hit.id, ['en', 'ta', 'hi'], isEp ? season : undefined, isEp ? ep : undefined);
+      setSubs(list);
+      if (!list.length) setSubMsg('No subtitles found online for ' + hit.title + '.');
+    } catch (e: any) { setSubMsg(e.message || String(e)); }
+    finally { setSubBusy(false); }
+  }
+
+  async function applySub(url: string, lang: string) {
+    setSheet(false); setSwitching(true); setErr('');
+    const pos = player ? player.currentTime : 0;
+    try {
+      if (!url) {
+        await player.replaceAsync({ uri: plain, contentType: 'hls', headers: { 'User-Agent': MAG_UA } });
+        setActiveSub('');
+      } else {
+        const master = await wrapWithSubtitle(plain, url, lang);
+        await player.replaceAsync({ uri: master, contentType: 'hls', headers: { 'User-Agent': MAG_UA } });
+        setActiveSub(url);
+      }
+      if (pos > 5) player.currentTime = pos;
+      player.play();
+    } catch (e: any) { setErr('Could not add that subtitle. ' + (e?.message || '')); }
     finally { setSwitching(false); }
   }
 
@@ -77,17 +126,23 @@ export default function Cast() {
           <Text style={{ color: '#fff', fontWeight: '600' }}>✕  Close</Text>
         </Pressable>
         <Text numberOfLines={1} style={{ color: '#fff', marginLeft: 12, flex: 1, fontWeight: '600' }}>{curName}</Text>
+        {canPlay && !live ? (
+          <Pressable onPress={searchSubs} disabled={switching} hitSlop={10} style={{ backgroundColor: activeSub ? C.accent : 'rgba(255,255,255,0.12)', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, marginLeft: 8 }}>
+            <Text style={{ color: '#fff', fontWeight: '600' }}>{activeSub ? 'Subtitles ✓' : 'Subtitles'}</Text>
+          </Pressable>
+        ) : null}
         {hasNext && canPlay ? (
-          <Pressable onPress={nextEpisode} disabled={switching} hitSlop={10} style={{ backgroundColor: C.accent, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 8, marginLeft: 10, opacity: switching ? 0.6 : 1 }}>
-            <Text style={{ color: '#fff', fontWeight: '700' }}>{switching ? 'Loading…' : live ? 'Next ch. ▸▸' : 'Next ▸▸'}</Text>
+          <Pressable onPress={nextEpisode} disabled={switching} hitSlop={10} style={{ backgroundColor: C.accent, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 8, marginLeft: 8, opacity: switching ? 0.6 : 1 }}>
+            <Text style={{ color: '#fff', fontWeight: '700' }}>{switching ? '…' : live ? 'Next ch. ▸▸' : 'Next ▸▸'}</Text>
           </Pressable>
         ) : null}
       </View>
+
       {canPlay ? (
         <>
           <VideoView player={player} style={{ flex: 1 }} nativeControls allowsPictureInPicture contentFit="contain" />
           <Text style={{ color: '#bbb', textAlign: 'center', padding: 16, paddingBottom: insets.bottom + 16 }}>
-            {err ? err + '\n\n' : ''}{step ? step + '\n\n' : ''}Tap the video, then the AirPlay icon (▭ with a triangle) and pick your TV.{'\n'}Fire TV: install the free "AirScreen" app on it first.
+            {err ? err + '\n\n' : ''}{switching ? 'Loading…\n\n' : ''}{step ? step + '\n\n' : ''}Tap the video, then the AirPlay icon (▭ with a triangle) and pick your TV.{'\n'}Subtitles show on the TV once you pick one. Fire TV needs the free "AirScreen" app.
           </Text>
         </>
       ) : (
@@ -103,6 +158,25 @@ export default function Cast() {
           </Pressable>
         </View>
       )}
+
+      <Modal visible={sheet} transparent animationType="slide" onRequestClose={() => setSheet(false)} supportedOrientations={['portrait', 'landscape']}>
+        <Pressable style={{ flex: 1, backgroundColor: '#0008' }} onPress={() => setSheet(false)} />
+        <View style={{ backgroundColor: C.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 18, paddingBottom: insets.bottom + 18, maxHeight: '60%' }}>
+          <Text style={{ color: C.text, fontSize: 18, fontWeight: '800', marginBottom: 10 }}>Subtitles on TV</Text>
+          <ScrollView>
+            <Pressable onPress={() => applySub('', 'en')} style={{ paddingVertical: 12 }}>
+              <Text style={{ color: activeSub === '' ? C.accent : C.text, fontSize: 16 }}>Off</Text>
+            </Pressable>
+            {subBusy ? <ActivityIndicator color={C.accent} style={{ marginVertical: 16 }} /> : null}
+            {subMsg ? <Text style={{ color: C.dim, paddingVertical: 8 }}>{subMsg}</Text> : null}
+            {(subs || []).map((s, i) => (
+              <Pressable key={s.url} onPress={() => applySub(s.url, s.lang)} style={{ paddingVertical: 12 }}>
+                <Text style={{ color: activeSub === s.url ? C.accent : C.text, fontSize: 15 }}>{s.name} #{i + 1}</Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
+      </Modal>
     </View>
   );
 }

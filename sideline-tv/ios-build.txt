@@ -1,1 +1,1 @@
-3 — AirPlay cast, TMDB posters in rows, online subtitles
+4 — subtitles on TV over AirPlay (expo-file-system)

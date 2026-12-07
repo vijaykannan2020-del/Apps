@@ -49,7 +49,7 @@
       }
     },
     "owner": "vijayakannankrishnans-team",
-    "runtimeVersion": "2",
+    "runtimeVersion": "4",
     "updates": {
       "url": "https://u.expo.dev/55063128-add5-42af-a074-fd30dde687d0",
       "checkAutomatically": "ON_LOAD",
