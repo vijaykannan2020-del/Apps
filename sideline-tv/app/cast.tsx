@@ -62,10 +62,15 @@ export default function Cast() {
 
   useEffect(() => {
     if (!player) return;
-    const sub = player.addListener('statusChange', ({ status, error }) => { if (status === 'error') setErr(error?.message || 'This video cannot be cast this way.'); });
+    const sub = player.addListener('statusChange', ({ status, error }) => {
+      if (status !== 'error') return;
+      // If a subtitle-wrapped stream fails, fall back to plain video so playback doesn't die.
+      if (activeSub && plain) { setActiveSub(''); setErr('That subtitle stopped the video, so it was turned off.'); player.replaceAsync({ uri: plain, contentType: 'hls', headers: { 'User-Agent': MAG_UA } }).then(() => player.play()).catch(() => {}); return; }
+      setErr(error?.message || 'This video cannot be cast this way.');
+    });
     const end = player.addListener('playToEnd', () => { if (!live && Q.hasNext()) nextEpisode(); });
     return () => { sub.remove(); end.remove(); };
-  }, [player]);
+  }, [player, activeSub, plain]);
 
   async function nextEpisode() {
     const n = Q.next();
@@ -115,7 +120,10 @@ export default function Cast() {
       }
       if (pos > 5) player.currentTime = pos;
       player.play();
-    } catch (e: any) { setErr('Could not add that subtitle. ' + (e?.message || '')); }
+    } catch (e: any) {
+      setErr('Could not add that subtitle, so the video is playing without it. ' + (e?.message || ''));
+      try { await player.replaceAsync({ uri: plain, contentType: 'hls', headers: { 'User-Agent': MAG_UA } }); if (pos > 5) player.currentTime = pos; player.play(); setActiveSub(''); } catch {}
+    }
     finally { setSwitching(false); }
   }
 
