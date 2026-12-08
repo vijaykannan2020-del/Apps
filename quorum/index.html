@@ -8,7 +8,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#06070b">
+<meta name="theme-color" content="#050506">
 <meta name="claude:search" content="Quorum is a playable phone game set in a dark debate room. You join a random room of up to 25 players, answer two-option questions on news and history against a timer, and stay in only if you picked with the majority; in the final three, the odd one out wins. It has a 3D spotlight room, a leaderboard, a short news feed, a profile with strength points and settings. A crowd-prediction, last-one-standing party quiz.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&display=swap" rel="stylesheet">
@@ -17,9 +17,9 @@
    "white", and the two sides of the house as the only colours (azure left, ember right).
    Display type is Bricolage Grotesque; everything else is the iPhone system face. Glass surfaces float over the room. */
 :root{
-  --ink:#06070b; --room:#0d1019; --raise:#141826; --glass:rgba(255,255,255,.07); --glass2:rgba(255,255,255,.11);
-  --line:rgba(255,255,255,.13); --text:#f2f3f7; --mute:#959bab; --faint:#5d6373;
-  --a:#62a8ff; --b:#ff7f5c; --lamp:#ffe6bf; --ok:#63d6a0; --out:#ff5d6c;
+  --ink:#050506; --room:#0c0c0e; --raise:#151518; --glass:rgba(255,255,255,.07); --glass2:rgba(255,255,255,.11);
+  --line:rgba(255,255,255,.13); --text:#f2f3f7; --mute:#a3a1b5; --faint:#68667c;
+  --a:#b9a4ff; --b:#ffd84d; --lamp:#ffd84d; --ok:#b9a4ff; --out:#ff5d6c;
   --display:"Bricolage Grotesque","Avenir Next Condensed","Helvetica Neue",sans-serif;
   --body:-apple-system,"SF Pro Text",system-ui,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;
   --st:env(safe-area-inset-top,0px); --sb:env(safe-area-inset-bottom,0px);
@@ -45,10 +45,10 @@ button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulati
 <style>
 #login{padding:calc(var(--st) + 24px) 24px calc(var(--sb) + 24px);justify-content:flex-end;gap:18px;overflow:hidden}
 .beam{position:absolute;left:50%;top:-6%;width:150%;height:74%;transform:translateX(-50%);pointer-events:none;
-  background:linear-gradient(180deg,rgba(255,230,191,.34),rgba(255,230,191,.05) 78%,transparent);
+  background:linear-gradient(180deg,rgba(255,216,77,.34),rgba(255,216,77,.05) 78%,transparent);
   clip-path:polygon(46% 0,54% 0,82% 100%,18% 100%);filter:blur(14px)}
 .pool{position:absolute;left:50%;top:60%;width:120%;height:22%;transform:translate(-50%,-50%);pointer-events:none;
-  background:radial-gradient(ellipse at center,rgba(255,230,191,.2),transparent 62%)}
+  background:radial-gradient(ellipse at center,rgba(255,216,77,.2),transparent 62%)}
 .mark{position:relative;font-family:var(--display);font-weight:800;font-size:68px;line-height:.9;letter-spacing:-.045em;margin:0}
 .tag{position:relative;margin:0;color:var(--lamp);font-size:18px;font-weight:500}
 .field{position:relative;display:flex;flex-direction:column;gap:8px}
@@ -58,7 +58,7 @@ button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulati
 .seg{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:4px;border-radius:14px;background:var(--glass);border:1px solid var(--line)}
 .seg button{height:40px;border-radius:10px;font-size:15px;color:var(--mute);font-weight:600}
 .seg button[aria-pressed="true"]{background:var(--glass2);color:var(--text);box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
-.cta{position:relative;height:58px;border-radius:29px;background:var(--lamp);color:#14100a;font-weight:700;font-size:18px;letter-spacing:-.01em;box-shadow:0 0 44px rgba(255,230,191,.28)}
+.cta{position:relative;height:58px;border-radius:29px;background:var(--lamp);color:#14100a;font-weight:700;font-size:18px;letter-spacing:-.01em;box-shadow:0 0 44px rgba(255,216,77,.28)}
 .cta:active{transform:scale(.98)}
 .ghost{height:52px;border-radius:26px;border:1px solid var(--line);color:var(--mute);font-weight:600}
 .ghost[disabled]{opacity:.55;cursor:default}
@@ -98,7 +98,7 @@ button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulati
 .rank .pos{color:var(--faint);font-weight:700}
 .rank .wr{font-weight:700}
 .rank .rm{color:var(--mute);font-size:13px;width:74px;text-align:right}
-.rank.me{margin:0 -12px;padding:13px 12px;border-radius:16px;background:rgba(255,230,191,.1);border:1px solid rgba(255,230,191,.35)}
+.rank.me{margin:0 -12px;padding:13px 12px;border-radius:16px;background:rgba(255,216,77,.1);border:1px solid rgba(255,216,77,.35)}
 .rank.me .pos,.rank.me .nm{color:var(--lamp)}
 .rank.top .pos{color:var(--text)}
 /* Feed */
@@ -112,7 +112,7 @@ button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulati
 .chips button[aria-pressed="true"]{background:var(--text);color:#0b0c12}
 /* Profile */
 .who{display:flex;align-items:center;gap:14px;margin-bottom:6px}
-.ava{width:62px;height:62px;border-radius:50%;display:grid;place-items:center;font-family:var(--display);font-weight:800;font-size:28px;background:radial-gradient(circle at 50% 20%,var(--lamp),#8b7250 70%);color:#14100a}
+.ava{width:62px;height:62px;border-radius:50%;display:grid;place-items:center;font-family:var(--display);font-weight:800;font-size:28px;background:radial-gradient(circle at 50% 20%,var(--lamp),#a8861c 70%);color:#14100a}
 .who h2{margin:0;font-size:22px;font-weight:700;letter-spacing:-.02em}
 .who p{margin:2px 0 0;color:var(--lamp);font-size:14px;font-weight:600}
 .gear{margin-left:auto;width:44px;height:44px;border-radius:22px;display:grid;place-items:center}
@@ -159,8 +159,8 @@ button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulati
 .opt .lab2{font-family:var(--display);font-weight:700;font-size:22px;line-height:1.05;letter-spacing:-.02em;position:relative;z-index:1}
 .opt .cnt{font-size:14px;font-weight:700;position:relative;z-index:1;min-height:20px;color:var(--mute)}
 .opt .bar{position:absolute;left:0;bottom:0;top:0;width:0;opacity:.22;transition:width .8s cubic-bezier(.2,.8,.2,1)}
-.opt.a{border-color:rgba(98,168,255,.55)}.opt.a .bar{background:var(--a)}.opt.a .lab2{color:var(--a)}
-.opt.b{border-color:rgba(255,127,92,.55)}.opt.b .bar{background:var(--b)}.opt.b .lab2{color:var(--b)}
+.opt.a{border-color:rgba(185,164,255,.55)}.opt.a .bar{background:var(--a)}.opt.a .lab2{color:var(--a)}
+.opt.b{border-color:rgba(255,216,77,.55)}.opt.b .bar{background:var(--b)}.opt.b .lab2{color:var(--b)}
 .opt:active:not([disabled]){transform:scale(.97)}
 .opt.picked.a{background:var(--a)}.opt.picked.b{background:var(--b)}
 .opt.picked .lab2{color:#0b0c12}.opt.picked .cnt{color:rgba(11,12,18,.75)}
@@ -174,9 +174,9 @@ button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulati
 .joined span.me{color:#14100a;background:var(--lamp);font-weight:700}
 @keyframes pop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 /* Sheets */
-.scrim{position:absolute;inset:0;background:rgba(3,4,8,.62);opacity:0;pointer-events:none;transition:opacity .3s;z-index:20}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.66);opacity:0;pointer-events:none;transition:opacity .3s;z-index:20}
 .scrim.on{opacity:1;pointer-events:auto}
-.sheet{position:absolute;left:8px;right:8px;bottom:calc(var(--sb) + 8px);border-radius:32px;padding:24px 22px 20px;z-index:21;transform:translateY(calc(100% + 40px));transition:transform .45s cubic-bezier(.2,.9,.2,1);background:rgba(22,25,38,.92);max-height:calc(100% - var(--st) - 30px);overflow-y:auto}
+.sheet{position:absolute;left:8px;right:8px;bottom:calc(var(--sb) + 8px);border-radius:32px;padding:24px 22px 20px;z-index:21;transform:translateY(calc(100% + 40px));transition:transform .45s cubic-bezier(.2,.9,.2,1);background:rgba(16,16,20,.94);max-height:calc(100% - var(--st) - 30px);overflow-y:auto}
 .sheet.on{transform:none}
 .sheet h3{font-family:var(--display);font-weight:800;font-size:34px;letter-spacing:-.035em;line-height:1;margin:0 0 6px}
 .sheet .who2{color:var(--lamp);font-weight:600;margin:0 0 14px}
@@ -205,7 +205,7 @@ button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulati
 .how{font-size:15px;color:var(--mute);padding:12px 16px;display:none;border-bottom:1px solid rgba(255,255,255,.07)}
 .how.on{display:block}.how p{margin:0 0 8px}.how b{color:var(--text)}
 /* Alerts */
-.toast{position:absolute;left:12px;right:12px;top:calc(var(--st) + 8px);z-index:40;border-radius:22px;padding:12px 16px;display:flex;gap:12px;align-items:center;transform:translateY(-140%);transition:transform .45s cubic-bezier(.2,.9,.2,1);background:rgba(30,34,50,.9)}
+.toast{position:absolute;left:12px;right:12px;top:calc(var(--st) + 8px);z-index:40;border-radius:22px;padding:12px 16px;display:flex;gap:12px;align-items:center;transform:translateY(-140%);transition:transform .45s cubic-bezier(.2,.9,.2,1);background:rgba(22,22,28,.94)}
 .toast.on{transform:none}
 .toast i{flex:none;width:34px;height:34px;border-radius:10px;background:var(--lamp);display:grid;place-items:center;font-style:normal;font-family:var(--display);font-weight:800;color:#14100a}
 .toast b{display:block;font-size:14.5px}.toast span{font-size:13.5px;color:var(--mute)}
@@ -228,8 +228,8 @@ button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulati
 .rline{margin:0 0 14px;text-align:center;font-size:14px;color:var(--mute);font-weight:600}
 .rline b{color:var(--lamp);font-weight:700}
 .enterWrap{display:grid;place-items:center;margin-bottom:10px}
-.enter{position:relative;width:132px;height:132px;border-radius:50%;background:radial-gradient(circle at 50% 28%,#fff3dc,var(--lamp) 55%,#d9b987);color:#14100a;font-family:var(--display);font-weight:800;font-size:23px;line-height:1.02;letter-spacing:-.03em;box-shadow:0 0 70px rgba(255,230,191,.38),inset 0 -8px 18px rgba(120,80,20,.25)}
-.enter::before,.enter::after{content:"";position:absolute;inset:-12px;border-radius:50%;border:1.5px solid rgba(255,230,191,.5);animation:ring 2.6s ease-out infinite}
+.enter{position:relative;width:132px;height:132px;border-radius:50%;background:radial-gradient(circle at 50% 28%,#fff6c9,var(--lamp) 55%,#e2b822);color:#14100a;font-family:var(--display);font-weight:800;font-size:23px;line-height:1.02;letter-spacing:-.03em;box-shadow:0 0 70px rgba(255,216,77,.38),inset 0 -8px 18px rgba(120,90,0,.28)}
+.enter::before,.enter::after{content:"";position:absolute;inset:-12px;border-radius:50%;border:1.5px solid rgba(255,216,77,.5);animation:ring 2.6s ease-out infinite}
 .enter::after{animation-delay:1.3s}
 @keyframes ring{from{transform:scale(.92);opacity:.9}to{transform:scale(1.45);opacity:0}}
 .enter:active{transform:scale(.95)}
@@ -256,7 +256,7 @@ button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulati
 .status li.done{color:var(--mute)}.status li.done::before{background:var(--ok);border-color:var(--ok)}
 /* Walkthrough */
 #coach .panel{justify-content:flex-end}
-.ccard{border-radius:28px;padding:22px 22px 18px;background:rgba(22,25,38,.9)}
+.ccard{border-radius:28px;padding:22px 22px 18px;background:rgba(16,16,20,.92)}
 .cdots{display:flex;gap:6px;margin-bottom:14px}
 .cdots i{width:22px;height:4px;border-radius:2px;background:rgba(255,255,255,.16)}.cdots i.on{background:var(--lamp)}
 .ccard h2{margin:0 0 8px;font-family:var(--display);font-weight:800;font-size:30px;letter-spacing:-.035em;line-height:1.02;text-wrap:balance}
@@ -267,13 +267,35 @@ button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulati
 .tgl button{height:34px;padding:0 14px;border-radius:17px;background:transparent;border:1px solid var(--line);font-size:14px;font-weight:600;color:var(--faint)}
 .tgl button[aria-pressed="true"]{background:var(--text);color:#0b0c12;border-color:var(--text)}
 .mode{font-size:12px;color:var(--faint);text-align:center;margin:10px 0 0}
-#setup{background:var(--ink);overflow-y:auto;padding:calc(var(--st) + 26px) 20px calc(var(--sb) + 28px)}
-#setup .tgl{padding:0}
-#setup .tgl button{height:42px;padding:0 18px;border-radius:21px;font-size:15.5px;color:var(--mute);background:var(--glass)}
-#setup .tgl button[aria-pressed="true"]{background:var(--text);color:#0b0c12}
-.pickrow{display:flex;align-items:center;justify-content:space-between;min-height:54px;border-radius:16px;padding:0 16px;background:var(--glass);border:1px solid var(--line);font-size:16px}
-.pickrow select{background:none;border:0;color:var(--text);font-size:16px;outline:none;-webkit-appearance:none;appearance:none;text-align:right;direction:rtl;max-width:62%}
-#setupGo{width:100%;margin-top:26px}#setupGo[disabled]{opacity:.4}
+#setup{background:var(--ink);padding:calc(var(--st) + 14px) 24px calc(var(--sb) + 22px);overflow:hidden}
+.obTop{display:flex;align-items:center;gap:14px;height:44px;flex:none}
+.obBack{width:40px;height:40px;border-radius:20px;display:grid;place-items:center;margin-left:-8px}
+.obBack svg,.obNext svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.obBack[disabled]{opacity:0}
+.obBar{flex:1;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px}
+.obBar i{height:4px;border-radius:2px;background:rgba(255,255,255,.14);transition:background .3s}.obBar i.on{background:var(--lamp)}
+.obBody{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;padding-top:30px;animation:obIn .38s cubic-bezier(.2,.8,.2,1)}
+.obBody.back{animation-name:obInBack}
+@keyframes obIn{from{opacity:0;transform:translateX(36px)}to{opacity:1;transform:none}}
+@keyframes obInBack{from{opacity:0;transform:translateX(-36px)}to{opacity:1;transform:none}}
+.obQ{margin:0;font-family:var(--display);font-weight:800;font-size:42px;line-height:.98;letter-spacing:-.04em;text-wrap:balance}
+.obHint{margin:12px 0 26px;font-size:16px;line-height:1.4;color:var(--mute)}
+.obInput{width:100%;background:none;border:0;border-bottom:2px solid var(--line);padding:10px 0 12px;font-family:var(--display);font-weight:700;font-size:30px;letter-spacing:-.02em;color:var(--text);outline:none;border-radius:0}
+.obInput:focus{border-color:var(--lamp)}.obInput::placeholder{color:var(--faint)}
+.obSearch{font-size:18px;font-family:var(--body);font-weight:500;margin-bottom:10px}
+.obList{flex:1 1 auto;min-height:0;overflow-y:auto;margin:0 -8px;padding-bottom:10px}
+.obList small{display:block;padding:14px 8px 6px;font-size:12px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--faint)}
+.obList button{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:52px;padding:0 14px;border-radius:14px;font-size:18px;text-align:left;color:var(--mute)}
+.obList button[aria-pressed="true"]{background:rgba(255,216,77,.12);color:var(--text);font-weight:600}
+.obList button[aria-pressed="true"]::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--lamp)}
+.obChips{display:flex;flex-wrap:wrap;gap:10px}
+.obChips button{height:52px;padding:0 22px;border-radius:26px;border:1.5px solid var(--line);font-size:18px;font-weight:600;color:var(--mute);transition:all .2s}
+.obChips button[aria-pressed="true"]{background:var(--a);border-color:var(--a);color:#0b0a12}
+.obFoot{flex:none;display:flex;align-items:center;justify-content:space-between;padding-top:12px}
+.obSkip{height:48px;padding:0 6px;font-size:16px;font-weight:600;color:var(--mute)}
+.obNext{width:64px;height:64px;border-radius:50%;background:var(--lamp);color:#0b0a12;display:grid;place-items:center;box-shadow:0 0 36px rgba(255,216,77,.3);transition:opacity .2s,transform .15s}
+.obNext:active{transform:scale(.94)}.obNext[disabled]{opacity:.25;box-shadow:none}
+.pickrow{display:none}
 .qctx{margin:-4px 0 0;font-size:14.5px;color:var(--mute);min-height:0}
 </style>
 
@@ -362,17 +384,11 @@ button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulati
   </div>
 </section>
 
-<!-- ============ First-time form: three quick answers ============ -->
+<!-- ============ First-time questions: one per screen ============ -->
 <section id="setup" class="screen">
-  <h1 class="h1">Three quick things</h1>
-  <p class="sub">So your rooms ask about what you know. You can change these later.</p>
-  <p class="lab" style="margin-top:6px">Where you live</p>
-  <div class="pickrow"><label for="suCountry">Country</label><select id="suCountry"></select></div>
-  <p class="lab">Community you belong to</p>
-  <div class="pickrow"><label for="suCommunity">Home state</label><select id="suCommunity"></select></div>
-  <p class="lab">What you follow <span id="suCount" style="text-transform:none;letter-spacing:0;font-weight:500"></span></p>
-  <div class="tgl" id="suTopics"></div>
-  <button class="cta" id="setupGo">Enter my first room</button>
+  <header class="obTop"><button id="obBack" class="obBack" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><div class="obBar" id="obBar"></div></header>
+  <div class="obBody" id="obBody"></div>
+  <footer class="obFoot"><button class="obSkip" id="obSkip">Skip</button><button class="obNext" id="obNext" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></footer>
 </section>
 
 <div class="scrim" id="scrim"></div>
@@ -682,11 +698,11 @@ const Room = (() => {
 
   function buildScene() {
     scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x06070b);
-    scene.fog = new THREE.Fog(0x06070b, 11, 24);
+    scene.background = new THREE.Color(0x030304);
+    scene.fog = new THREE.Fog(0x030304, 11, 24);
     camera = new THREE.PerspectiveCamera(46, 1, 0.1, 60);
 
-    const floor = new THREE.Mesh(new THREE.CircleGeometry(16, 64), new THREE.MeshStandardMaterial({ color: 0x151823, roughness: .78, metalness: .15 }));
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(16, 64), new THREE.MeshStandardMaterial({ color: 0x121214, roughness: .78, metalness: .15 }));
     floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
 
     // Floor markings: a centre circle and the two sides of the house.
@@ -694,32 +710,32 @@ const Room = (() => {
       const m = new THREE.Mesh(new THREE.RingGeometry(r - 0.025, r + 0.025, 72), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op }));
       m.rotation.x = -Math.PI / 2; m.position.set(x, 0.012, 0); scene.add(m); return m;
     };
-    ring(0, 2.0, 0xffe6bf, .16);
-    ring(-SIDE_X, 1.6, 0x62a8ff, .3);
-    ring(SIDE_X, 1.6, 0xff7f5c, .3);
+    ring(0, 2.0, 0xfff0b0, .16);
+    ring(-SIDE_X, 1.6, 0xb9a4ff, .3);
+    ring(SIDE_X, 1.6, 0xffd84d, .3);
     const aisle = new THREE.Mesh(new THREE.PlaneGeometry(0.03, 9), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .07 }));
     aisle.rotation.x = -Math.PI / 2; aisle.position.set(0, 0.011, 0); scene.add(aisle);
 
     // Back of the chamber: tall panels that catch a little light, for depth.
-    const panelMat = new THREE.MeshStandardMaterial({ color: 0x1a1d2b, roughness: .9 });
+    const panelMat = new THREE.MeshStandardMaterial({ color: 0x161618, roughness: .9 });
     for (let i = -6; i <= 6; i++) {
       const p = new THREE.Mesh(new THREE.BoxGeometry(0.9, 9, 0.3), panelMat);
       p.position.set(i * 1.25, 4.5, -6.2 - Math.abs(i) * 0.12); scene.add(p);
     }
     // Two benches, one behind each side.
-    const benchMat = new THREE.MeshStandardMaterial({ color: 0x20243a, roughness: .7 });
+    const benchMat = new THREE.MeshStandardMaterial({ color: 0x1f1f24, roughness: .7 });
     [-SIDE_X, SIDE_X].forEach(x => { const b = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.5, 0.5), benchMat); b.position.set(x, 0.25, -2.6); b.castShadow = true; b.receiveShadow = true; scene.add(b); });
 
-    scene.add(new THREE.HemisphereLight(0x8494ff, 0x05060a, 0.22));
-    lights.c = makeSpot(0xffe6bf, 0, 0, 0.36);
-    lights.a = makeSpot(0x62a8ff, -SIDE_X, 0, 0.3);
-    lights.b = makeSpot(0xff7f5c, SIDE_X, 0, 0.3);
+    scene.add(new THREE.HemisphereLight(0x9a8cff, 0x05060a, 0.22));
+    lights.c = makeSpot(0xfff0b0, 0, 0, 0.36);
+    lights.a = makeSpot(0xb9a4ff, -SIDE_X, 0, 0.3);
+    lights.b = makeSpot(0xffd84d, SIDE_X, 0, 0.3);
     lights.w = makeSpot(0xffffff, 0, 0, 0.13);
     winnerSpot = lights.w;
     const tex = beamTexture();
-    cones.c = makeCone(0xffe6bf, 0, 0, 2.4, tex);
-    cones.a = makeCone(0x62a8ff, -SIDE_X, 0, 1.9, tex);
-    cones.b = makeCone(0xff7f5c, SIDE_X, 0, 1.9, tex);
+    cones.c = makeCone(0xfff0b0, 0, 0, 2.4, tex);
+    cones.a = makeCone(0xb9a4ff, -SIDE_X, 0, 1.9, tex);
+    cones.b = makeCone(0xffd84d, SIDE_X, 0, 1.9, tex);
     cones.w = makeCone(0xffffff, 0, 0, 0.8, tex);
   }
 
@@ -856,10 +872,10 @@ const Room = (() => {
 
   /* Simple flat drawing, used only if the device cannot do 3D. */
   function draw2d() {
-    const g = ctx2d; g.fillStyle = '#06070b'; g.fillRect(0, 0, W, H);
+    const g = ctx2d; g.fillStyle = '#030304'; g.fillRect(0, 0, W, H);
     const sx = W / 11, cx = W / 2, cy = H * 0.56;
     const pool = (x, color, v, r) => { if (v < 0.03) return; const gr = g.createRadialGradient(cx + x * sx, cy, 0, cx + x * sx, cy, r * sx); gr.addColorStop(0, color.replace('ALPHA', Math.min(.55, v * .28))); gr.addColorStop(1, color.replace('ALPHA', 0)); g.fillStyle = gr; g.beginPath(); g.ellipse(cx + x * sx, cy, r * sx, r * sx * .55, 0, 0, 7); g.fill(); };
-    pool(0, 'rgba(255,230,191,ALPHA)', cur.c, 2.8); pool(-SIDE_X, 'rgba(98,168,255,ALPHA)', cur.a, 2.3); pool(SIDE_X, 'rgba(255,127,92,ALPHA)', cur.b, 2.3);
+    pool(0, 'rgba(255,240,176,ALPHA)', cur.c, 2.8); pool(-SIDE_X, 'rgba(185,164,255,ALPHA)', cur.a, 2.3); pool(SIDE_X, 'rgba(255,216,77,ALPHA)', cur.b, 2.3);
     const list = [...figs.values()].sort((p, q) => p.z - q.z);
     list.forEach(f => {
       if (f.op < 0.02) return; const px = cx + f.x * sx, py = cy + f.z * sx * 0.55;
@@ -895,7 +911,7 @@ const Room = (() => {
 
 /* ---------- App: saved data, server link, screens, and the flow of a room ---------- */
 (() => {
-  const APP_VERSION = 4;
+  const APP_VERSION = 5;
   const $ = (id) => document.getElementById(id);
   const { TIMER, clamp, rand, shuffle, blankStats, applySummary } = QCore;
   const KEY = 'quorum.v2';
@@ -1087,27 +1103,67 @@ const Room = (() => {
     $('cSkip').style.visibility = coachStep === COACH.length - 1 ? 'hidden' : 'visible';
     c.run(coachIds);
   }
-  function endCoach(play) { clearTimeout(coachTimer); S.coached = true; save(); if (!S.setup) showSetup(); else if (play) enterRoom(); else enterMain(); }
+  function endCoach(play) { clearTimeout(coachTimer); S.coached = true; save(); if (S.setup !== 2) showSetup(); else if (play) enterRoom(); else enterMain(); }
   $('cNext').onclick = () => { if (coachStep < COACH.length - 1) { coachStep++; paintCoach(); } else endCoach(coachFirst); };
   $('cSkip').onclick = () => endCoach(false);
 
 
-  /* ================= First-time form: where you live, your community, what you follow ================= */
-  let suTopics = [];
+  /* ================= First-time questions: one per screen, like signing up to a social app ================= */
+  const OB = ['name', 'country', 'community', 'topics'];
+  let ob = { step: 0, name: '', country: 'W', community: null, topics: [] };
+  const communityItems = () => COMMUNITIES.flatMap(([cc, label, list]) => list.split(',').map(x => ({ id: cc + '-' + x.slice(0, 2), name: x.slice(3), group: label })));
   function showSetup() {
-    Room.stop(); show('setup'); suTopics = (S.user.topics || []).slice();
-    $('suCountry').innerHTML = countryOptions(S.user.country);
-    $('suCommunity').innerHTML = communityOptions(S.user.community);
-    const paint = () => { const el = $('suTopics'); el.innerHTML = '';
-      TOPICS.forEach(t => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('aria-pressed', String(suTopics.includes(t))); b.onclick = () => { suTopics = suTopics.includes(t) ? suTopics.filter(x => x !== t) : [...suTopics, t]; paint(); }; el.appendChild(b); });
-      $('suCount').textContent = suTopics.length < 2 ? '\u00b7 pick at least two' : ''; $('setupGo').disabled = suTopics.length < 2; };
-    paint();
+    Room.stop(); show('setup');
+    ob = { step: 0, name: /^Guest \d{4}$/.test(S.user.name) ? '' : S.user.name, country: S.user.country, community: S.user.community, topics: (S.user.topics || []).slice() };
+    paintOb(false);
   }
-  $('setupGo').onclick = () => {
-    S.user.country = $('suCountry').value || 'W'; S.user.community = $('suCommunity').value || null; S.user.topics = suTopics.length === TOPICS.length ? null : suTopics.slice(); S.setup = true; save();
-    pushMe({ country: S.user.country, community: S.user.community || '', topics: suTopics });
+  /* A searchable list where one row can be picked. */
+  function listPicker(items, cur, placeholder, onPick) {
+    const body = $('obBody');
+    body.insertAdjacentHTML('beforeend', `<input class="obInput obSearch" id="obFind" placeholder="${placeholder}" autocomplete="off"><div class="obList" id="obList"></div>`);
+    const draw = () => {
+      const f = $('obFind').value.trim().toLowerCase(); let last = '';
+      const rows = items.filter(x => !f || x.name.toLowerCase().includes(f)).sort((x, y) => (y.id === cur) - (x.id === cur));
+      $('obList').innerHTML = rows.map(x => { const head = x.group && x.id !== cur && x.group !== last ? `<small>${esc(x.group)}</small>` : ''; if (x.id !== cur) last = x.group || ''; return `${head}<button type="button" data-id="${x.id}" aria-pressed="${x.id === cur}">${esc(x.name)}</button>`; }).join('') || '<p class="empty" style="padding:12px 8px">Nothing matches that.</p>';
+      $('obList').querySelectorAll('button').forEach(b => { b.onclick = () => { cur = cur === b.dataset.id ? cur : b.dataset.id; onPick(cur); draw(); $('obList').scrollTop = 0; }; });
+    };
+    $('obFind').oninput = draw; draw();
+  }
+  function obValid() { const k = OB[ob.step]; return k === 'name' ? ob.name.trim().length > 0 : k === 'country' ? !!ob.country : k === 'topics' ? ob.topics.length >= 2 : true; }
+  function paintOb(back) {
+    const k = OB[ob.step], body = $('obBody');
+    $('obBar').innerHTML = OB.map((_, i) => `<i class="${i <= ob.step ? 'on' : ''}"></i>`).join('');
+    $('obBack').disabled = ob.step === 0; $('obSkip').style.visibility = k === 'community' ? 'visible' : 'hidden';
+    body.classList.remove('back'); body.style.animation = 'none'; void body.offsetWidth; body.style.animation = ''; if (back) body.classList.add('back');
+    const head = (q, hint) => `<h1 class="obQ">${q}</h1><p class="obHint">${hint}</p>`;
+    if (k === 'name') {
+      body.innerHTML = head('What should we call you?', 'Others only see it if you win a room.') + `<input class="obInput" id="obName" maxlength="16" placeholder="Your first name" autocomplete="given-name" value="${esc(ob.name)}">`;
+      $('obName').oninput = () => { ob.name = $('obName').value; $('obNext').disabled = !obValid(); };
+      $('obName').onkeydown = (e) => { if (e.key === 'Enter') $('obNext').click(); };
+    } else if (k === 'country') {
+      body.innerHTML = head('Where do you live?', 'We picked this from your phone. Your rooms are formed with people in the same country.');
+      listPicker(COUNTRIES, ob.country, 'Search countries', (id) => { ob.country = id; $('obNext').disabled = !obValid(); });
+    } else if (k === 'community') {
+      body.innerHTML = head('Which community do you belong to?', 'Your home state, wherever you live now. Questions about it are asked only among people who share it.');
+      listPicker(communityItems(), ob.community, 'Search states', (id) => { ob.community = id; });
+    } else {
+      body.innerHTML = head('What do you follow?', 'Pick at least two. Your rooms only ask about these.') + '<div class="obChips" id="obChips"></div>';
+      const draw = () => { const el = $('obChips'); el.innerHTML = '';
+        TOPICS.forEach(t => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('aria-pressed', String(ob.topics.includes(t))); b.onclick = () => { ob.topics = ob.topics.includes(t) ? ob.topics.filter(x => x !== t) : [...ob.topics, t]; draw(); }; el.appendChild(b); });
+        $('obNext').disabled = !obValid(); };
+      draw();
+    }
+    $('obNext').disabled = !obValid();
+  }
+  function obFinish() {
+    S.user.name = ob.name.trim().slice(0, 16) || S.user.name; S.user.country = ob.country || 'W'; S.user.community = ob.community || null;
+    S.user.topics = ob.topics.length === TOPICS.length ? null : ob.topics.slice(); S.setup = 2; save();
+    pushMe({ name: S.user.name, country: S.user.country, community: S.user.community || '', topics: ob.topics });
     enterRoom();
-  };
+  }
+  $('obNext').onclick = () => { if (!obValid()) return; if (ob.step < OB.length - 1) { ob.step++; paintOb(false); } else obFinish(); };
+  $('obBack').onclick = () => { if (ob.step > 0) { ob.step--; paintOb(true); } };
+  $('obSkip').onclick = () => { ob.community = null; ob.step++; paintOb(false); };
 
   /* ================= Hosts: where the room actually runs ================= */
   /* Live server: one waiting request that the server answers the moment the room changes. */
@@ -1298,7 +1354,7 @@ const Room = (() => {
   /* ----- Start ----- */
   async function boot() {
     load(); Room.init($('room'), $('youTag')); Room.setReduce(S.settings.reduce);
-    if (!S.coached) startCoach(true); else if (!S.setup) showSetup(); else enterMain();
+    if (!S.coached) startCoach(true); else if (S.setup !== 2) showSetup(); else enterMain();
     await connect(); save(); renderTab();
   }
   window.__quorum = { state: () => S, game: () => G, online: () => online };
