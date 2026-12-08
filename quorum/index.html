@@ -337,6 +337,29 @@ button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulati
 .obNext:active{transform:scale(.94)}.obNext[disabled]{opacity:.25;box-shadow:none}
 .pickrow{display:none}
 .qctx{margin:-4px 0 0;font-size:14.5px;color:var(--mute);min-height:0}
+/* Compact poll: the field keeps most of the screen, the question sits in a short strip at the bottom */
+#stageLayer{height:70%}
+#game .panel{min-height:0;gap:9px;padding:0 14px calc(var(--sb) + 12px)}
+.qcard{padding:9px 14px 13px;border-radius:22px}
+.qcard .qmeta{min-height:30px}
+.qemoji{font-size:23px;margin-right:8px}
+.qcard .timer{width:32px;height:32px}.qcard #tnum{font-size:13px}
+.qcard #qText{font-size:20px;line-height:1.12;min-height:0;margin-top:5px}
+.qcard[data-kind="headline"] #qText{font-size:18px;min-height:0;padding-left:10px}
+.qcard[data-kind="vs"] #qText{font-size:13.5px;margin-top:4px}
+.qctx:empty{display:none}
+.vs{margin:7px 0 1px;gap:8px}.vs button{min-height:54px;font-size:18px;border-radius:16px;padding:6px 8px}
+.swipeTip{display:none}
+.stamp{top:8px;font-size:16px;padding:3px 9px}
+.opts{gap:8px}
+.opts .opt{min-height:48px;border-radius:24px;padding:0 14px}.opts .opt .lab2{font-size:16.5px}
+.opts.result{grid-template-columns:1fr 1fr;gap:8px}
+.opts.result .opt{min-height:48px;border-radius:24px;padding:0 14px;gap:8px}
+.opts.result .opt .lab2{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.opts.result .opt .cnt{font-size:20px;flex:none}.opts.result .opt .cnt small{display:none}
+.opts.result .opt .you{display:none}
+#game .verdict{min-height:19px;font-size:13.5px;line-height:1.35}
+#game .status{gap:6px;font-size:14.5px}
 </style>
 
 <div id="stageLayer"><canvas id="room"></canvas><div class="you" id="youTag">YOU</div></div>
@@ -992,7 +1015,7 @@ const Room = (() => {
       renderer.setSize(W, H, false);
       camera.aspect = W / H;
       // Narrow phones need the camera further back so both sides of the house stay in view.
-      const halfW = 4.45;
+      const halfW = 4.2;
       const vHalf = Math.tan((camera.fov / 2) * Math.PI / 180);
       const dist = Math.max(9.5, halfW / (vHalf * camera.aspect));
       camera.userData.dist = dist;
@@ -1027,7 +1050,7 @@ const Room = (() => {
       const dist = camera.userData.dist || 11;
       const sway = reduce ? 0 : Math.sin(clock * 0.25) * 0.35;
       camera.position.set(sway, dist * 0.74, dist * 0.68);
-      camera.lookAt(0, 0.3, 0.35);
+      camera.lookAt(0, 0.3, -1.15);
       if (spotId !== null) aimSpot();
       for (const key of ['c', 'a', 'b', 'w']) { lights[key].intensity = cur[key]; cones[key].material.opacity = Math.min(.5, cur[key] * 0.17); }
       figs.forEach(f => {
@@ -1098,7 +1121,7 @@ const Room = (() => {
 
 /* ---------- App: saved data, server link, screens, and the flow of a room ---------- */
 (() => {
-  const APP_VERSION = 12;
+  const APP_VERSION = 13;
   const $ = (id) => document.getElementById(id);
   const { TIMER, clamp, rand, shuffle, blankStats, applySummary } = QCore;
   const KEY = 'quorum.v2';
