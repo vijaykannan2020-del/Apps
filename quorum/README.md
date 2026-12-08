@@ -23,6 +23,7 @@ majority stays. With three left the rule flips: the odd one out wins the room.
 - Ranks are weekly, real players only, by win rate adjusted for rooms played. A win counts for more
   when more real people were in the room.
 - A player never gets a question they have already seen until the pool runs out.
+- Every country is accepted. Rooms form per country; a country with no questions of its own gets the World set.
 - First login asks three things: where you live, the community you belong to (home state, optional) and the
   topics you follow. A room only asks about topics its players follow. A question tagged with a community
   (circle such as `IN-TN` or `US-TX`) is asked only when every real player in the room belongs to it.

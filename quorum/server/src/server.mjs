@@ -15,8 +15,8 @@ const CONTENT_DIR = process.env.CONTENT_DIR || path.join(DIR, '..', 'content');
 const ORIGINS = (process.env.APP_ORIGIN || 'https://vijaykannan2020-del.github.io').split(',').map(s => s.trim());
 const PULSE_MIN = Number(process.env.PULSE_MIN || 20);     // real answers needed before a question shows in the pulse
 const WEEK = 6048e5;
-const COUNTRIES = ['IN', 'US', 'W'];
-const isCommunity = (c) => typeof c === 'string' && /^(IN|US)-[A-Z]{2}$/.test(c);   // home state or region, e.g. IN-TN, US-TX
+const isCountry = (c) => typeof c === 'string' && (c === 'W' || /^[A-Z]{2}$/.test(c));            // any country code, or W for no country
+const isCommunity = (c) => typeof c === 'string' && /^[A-Z]{2}-[A-Z0-9]{1,3}$/.test(c);         // home state or region, e.g. IN-TN, US-TX
 
 /* ---------- Content (questions, feed, names for hidden players) ---------- */
 const readJson = (f, fallback) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return fallback; } };
@@ -100,7 +100,7 @@ const hooks = {
 };
 function joinRoom(u, ip) {
   leaveRoom(u.id);
-  const circle = COUNTRIES.includes(u.country) ? u.country : 'W';
+  const circle = isCountry(u.country) ? u.country : 'W';
   const now = Date.now();
   let room = filling.get(circle);
   // Random rooms only: people on the same connection are never seated together.
@@ -170,7 +170,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/auth/guest' && req.method === 'POST') {
       if (limited('guest:' + ip, 12, 36e5)) return json(res, 429, { error: 'Too many new accounts from this connection. Try again in an hour.' });
       const b = await body(req), token = crypto.randomBytes(32).toString('hex'), id = 'u_' + crypto.randomBytes(8).toString('hex');
-      const u = { id, name: cleanName(b.name) || 'Guest ' + Math.floor(1000 + Math.random() * 9000), country: COUNTRIES.includes(b.country) ? b.country : 'W', community: isCommunity(b.community) ? b.community : null, stats: blankStats(), seen: [], history: [], created: Date.now() };
+      const u = { id, name: cleanName(b.name) || 'Guest ' + Math.floor(1000 + Math.random() * 9000), country: isCountry(b.country) ? b.country : 'W', community: isCommunity(b.community) ? b.community : null, stats: blankStats(), seen: [], history: [], created: Date.now() };
       if (Array.isArray(b.topics)) { const t = b.topics.filter(x => TOPICS.includes(x)); u.topics = t.length && t.length < TOPICS.length ? t : null; }
       db.users[id] = u; db.tokens[sha(token)] = id; dirty = true;
       return json(res, 200, { token, user: publicUser(u) });
@@ -183,7 +183,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/me' && req.method === 'POST') {
       const b = await body(req);
       if (b.name !== undefined) { const n = cleanName(b.name); if (n) u.name = n; }
-      if (COUNTRIES.includes(b.country)) u.country = b.country;
+      if (isCountry(b.country)) u.country = b.country;
       if (b.community !== undefined) u.community = isCommunity(b.community) ? b.community : null;
       if (Array.isArray(b.topics)) { const t = b.topics.filter(x => TOPICS.includes(x)); u.topics = t.length && t.length < TOPICS.length ? t : null; }
       dirty = true; return json(res, 200, { user: publicUser(u), topics: TOPICS });

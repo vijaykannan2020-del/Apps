@@ -367,7 +367,7 @@ button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulati
   <h1 class="h1">Three quick things</h1>
   <p class="sub">So your rooms ask about what you know. You can change these later.</p>
   <p class="lab" style="margin-top:6px">Where you live</p>
-  <div class="seg" id="suCountry"></div>
+  <div class="pickrow"><label for="suCountry">Country</label><select id="suCountry"></select></div>
   <p class="lab">Community you belong to</p>
   <div class="pickrow"><label for="suCommunity">Home state</label><select id="suCommunity"></select></div>
   <p class="lab">What you follow <span id="suCount" style="text-transform:none;letter-spacing:0;font-weight:500"></span></p>
@@ -399,7 +399,7 @@ button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulati
     <div class="row"><label for="setRegion">Lives in</label><select id="setRegion"></select></div>
     <div class="row"><label for="setCommunity">Belongs to</label><select id="setCommunity"></select></div>
   </div>
-  <p class="note">Community questions are asked only in rooms where everyone belongs to the same one.</p>
+  <p class="note">Rooms are formed by country. Community questions are asked only where everyone in the room belongs to the same one.</p>
   <div class="grp">
     <div class="row"><span>Questions about</span></div>
     <div class="tgl" id="setTopics"></div>
@@ -895,14 +895,18 @@ const Room = (() => {
 
 /* ---------- App: saved data, server link, screens, and the flow of a room ---------- */
 (() => {
-  const APP_VERSION = 3;
+  const APP_VERSION = 4;
   const $ = (id) => document.getElementById(id);
   const { TIMER, clamp, rand, shuffle, blankStats, applySummary } = QCore;
   const KEY = 'quorum.v2';
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
   const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const COUNTRIES = [{ id: 'IN', name: 'India' }, { id: 'US', name: 'United States' }, { id: 'W', name: 'World' }];
-  const countryName = (id) => (COUNTRIES.find(c => c.id === id) || COUNTRIES[2]).name;
+  /* Every country. Names come from the phone itself, so they read correctly everywhere. */
+  const CODES = 'AD AE AF AG AI AL AM AO AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GT GU GW GY HK HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW'.split(' ');
+  const regionNames = (() => { try { return new Intl.DisplayNames(['en'], { type: 'region' }); } catch (e) { return null; } })();
+  const COUNTRIES = [...CODES.map(id => { let name = id; try { name = (regionNames && regionNames.of(id)) || id; } catch (e) { /* keep the code */ } return { id, name }; }).sort((a, b) => a.name.localeCompare(b.name)), { id: 'W', name: 'World (no country)' }];
+  const countryName = (id) => (id === 'W' ? 'World' : (COUNTRIES.find(c => c.id === id) || { name: id }).name);
+  const countryOptions = (cur) => COUNTRIES.map(c => `<option value="${c.id}"${c.id === cur ? ' selected' : ''}>${esc(c.name)}</option>`).join('');
   const TOPICS = [...new Set(CONTENT.questions.map(q => q.topic))];
   const LINES = CONTENT.lines;
   const COMMUNITIES = [['IN', 'India', 'AP Andhra Pradesh,AR Arunachal Pradesh,AS Assam,BR Bihar,CG Chhattisgarh,DL Delhi,GA Goa,GJ Gujarat,HR Haryana,HP Himachal Pradesh,JK Jammu and Kashmir,JH Jharkhand,KA Karnataka,KL Kerala,MP Madhya Pradesh,MH Maharashtra,MN Manipur,ML Meghalaya,MZ Mizoram,NL Nagaland,OD Odisha,PY Puducherry,PB Punjab,RJ Rajasthan,SK Sikkim,TN Tamil Nadu,TS Telangana,TR Tripura,UP Uttar Pradesh,UK Uttarakhand,WB West Bengal'],
@@ -920,11 +924,10 @@ const Room = (() => {
 
   /* ----- Saved on this phone ----- */
   const guessCountry = () => {
-    const l = (navigator.language || '').toUpperCase(); let tz = '';
-    try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { /* ignore */ }
-    if (l.endsWith('-IN') || /Kolkata|Calcutta/.test(tz)) return 'IN';
-    if (l.endsWith('-US') || /^America\/(New_York|Chicago|Denver|Los_Angeles|Phoenix|Anchorage|Detroit|Boise|Indiana|Kentucky)|^Pacific\/Honolulu/.test(tz)) return 'US';
-    return 'W';
+    let tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { /* ignore */ }
+    if (/Kolkata|Calcutta/.test(tz)) return 'IN';                                  // the phone's clock is the best hint of where someone is
+    const m = /[-_]([A-Za-z]{2})$/.exec(navigator.language || ''), region = m ? m[1].toUpperCase() : '';
+    return CODES.includes(region) ? region : 'W';
   };
   const blank = () => ({ v: 2, token: null, user: { name: 'Guest ' + Math.floor(1000 + Math.random() * 9000), country: guessCountry(), community: null, topics: null }, settings: { alerts: true, reduce: false }, stats: blankStats(), history: [], seen: [], pulse: [], coached: false, setup: false });
   let S = blank();
@@ -1047,7 +1050,7 @@ const Room = (() => {
   }
   $('gearBtn').onclick = () => {
     $('setName').value = S.user.name;
-    $('setRegion').innerHTML = COUNTRIES.map(r => `<option value="${r.id}"${r.id === S.user.country ? ' selected' : ''}>${r.name}</option>`).join('');
+    $('setRegion').innerHTML = countryOptions(S.user.country);
     $('setCommunity').innerHTML = communityOptions(S.user.community);
     $('setAlerts').checked = S.settings.alerts; $('setMotion').checked = S.settings.reduce; $('verLabel').textContent = `Version ${APP_VERSION} · ${online ? 'live server' : 'this phone only'}`;
     paintTopics(); openSheet($('setSheet'));
@@ -1093,8 +1096,7 @@ const Room = (() => {
   let suTopics = [];
   function showSetup() {
     Room.stop(); show('setup'); suTopics = (S.user.topics || []).slice();
-    const seg = $('suCountry'); seg.innerHTML = '';
-    COUNTRIES.forEach(c => { const b = document.createElement('button'); b.type = 'button'; b.textContent = c.name; b.setAttribute('aria-pressed', String(c.id === S.user.country)); b.onclick = () => { S.user.country = c.id; seg.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); }; seg.appendChild(b); });
+    $('suCountry').innerHTML = countryOptions(S.user.country);
     $('suCommunity').innerHTML = communityOptions(S.user.community);
     const paint = () => { const el = $('suTopics'); el.innerHTML = '';
       TOPICS.forEach(t => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('aria-pressed', String(suTopics.includes(t))); b.onclick = () => { suTopics = suTopics.includes(t) ? suTopics.filter(x => x !== t) : [...suTopics, t]; paint(); }; el.appendChild(b); });
@@ -1102,7 +1104,7 @@ const Room = (() => {
     paint();
   }
   $('setupGo').onclick = () => {
-    S.user.community = $('suCommunity').value || null; S.user.topics = suTopics.length === TOPICS.length ? null : suTopics.slice(); S.setup = true; save();
+    S.user.country = $('suCountry').value || 'W'; S.user.community = $('suCommunity').value || null; S.user.topics = suTopics.length === TOPICS.length ? null : suTopics.slice(); S.setup = true; save();
     pushMe({ country: S.user.country, community: S.user.community || '', topics: suTopics });
     enterRoom();
   };
@@ -1163,7 +1165,7 @@ const Room = (() => {
     Room.setReduce(S.settings.reduce); Room.setPlayers([{ id: 0, isUser: true }], 0); Room.enter(0, 0); Room.mood('lobby'); Room.start();
     $('roundLabel').textContent = 'Finding a room'; $('aliveLabel').textContent = countryName(S.user.country);
     $('qStream').textContent = 'Getting ready'; $('qText').textContent = 'Placing you in a room.'; $('qCtx').textContent = ''; $('verdict').textContent = ''; $('timer').classList.add('off'); caption('', '', false);
-    const LOBBY = [`Looking for a ${countryName(S.user.country)} room that is filling`, 'Room found. People are walking in', 'Door closes and the first question loads'];
+    const LOBBY = [`Looking for a room in ${countryName(S.user.country)} that is filling`, 'Room found. People are walking in', 'Door closes and the first question loads'];
     panelMode('status'); status(LOBBY, 0);
     let host = online ? remoteHost() : localHost(), v;
     try { v = await host.join(); }
