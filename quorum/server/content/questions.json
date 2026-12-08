@@ -1,0 +1,1128 @@
+{
+"version": 1,
+"note": "p = estimated share picking option a (used by hidden players until real answers replace it). circles: W = everyone, or a country code.",
+"questions": [
+{
+"id": "q001",
+"topic": "Politics",
+"circles": [
+"W"
+],
+"q": "Should voting be compulsory?",
+"a": "Yes",
+"b": "No",
+"p": 0.38
+},
+{
+"id": "q002",
+"topic": "Politics",
+"circles": [
+"W"
+],
+"q": "A four-day work week made law. Good decision or bad?",
+"a": "Good",
+"b": "Bad",
+"p": 0.62
+},
+{
+"id": "q003",
+"topic": "Politics",
+"circles": [
+"W"
+],
+"q": "Should heads of government have an upper age limit?",
+"a": "Yes",
+"b": "No",
+"p": 0.68
+},
+{
+"id": "q004",
+"topic": "Politics",
+"circles": [
+"W"
+],
+"q": "Banning social media for under-16s. Right or wrong?",
+"a": "Right",
+"b": "Wrong",
+"p": 0.63
+},
+{
+"id": "q005",
+"topic": "Politics",
+"circles": [
+"W"
+],
+"q": "Should a universal basic income be tried nationwide?",
+"a": "Yes",
+"b": "No",
+"p": 0.5
+},
+{
+"id": "q006",
+"topic": "Politics",
+"circles": [
+"W"
+],
+"q": "Should every elected leader face a term limit?",
+"a": "Yes",
+"b": "No",
+"p": 0.72
+},
+{
+"id": "q007",
+"topic": "Politics",
+"circles": [
+"IN"
+],
+"q": "One Nation, One Election. Good decision or bad?",
+"a": "Good",
+"b": "Bad",
+"p": 0.55
+},
+{
+"id": "q008",
+"topic": "Politics",
+"circles": [
+"IN"
+],
+"q": "The 2016 note ban. Right call or wrong call?",
+"a": "Right",
+"b": "Wrong",
+"p": 0.42
+},
+{
+"id": "q009",
+"topic": "Politics",
+"circles": [
+"IN"
+],
+"q": "Women's reservation in legislatures. Good move or bad?",
+"a": "Good",
+"b": "Bad",
+"p": 0.72
+},
+{
+"id": "q010",
+"topic": "Politics",
+"circles": [
+"IN"
+],
+"q": "GST as one national tax. Hit or flop?",
+"a": "Hit",
+"b": "Flop",
+"p": 0.56
+},
+{
+"id": "q011",
+"topic": "Politics",
+"circles": [
+"IN"
+],
+"q": "Free bus travel for women. Good policy or bad?",
+"a": "Good",
+"b": "Bad",
+"p": 0.6
+},
+{
+"id": "q012",
+"topic": "Politics",
+"circles": [
+"IN"
+],
+"q": "Should Hindi be compulsory in every state’s schools?",
+"a": "Yes",
+"b": "No",
+"p": 0.34
+},
+{
+"id": "q013",
+"topic": "Politics",
+"circles": [
+"US"
+],
+"q": "Replace the Electoral College with the popular vote?",
+"a": "Replace",
+"b": "Keep",
+"p": 0.58
+},
+{
+"id": "q014",
+"topic": "Politics",
+"circles": [
+"US"
+],
+"q": "Tariffs on most imports. Good decision or bad?",
+"a": "Good",
+"b": "Bad",
+"p": 0.4
+},
+{
+"id": "q015",
+"topic": "Politics",
+"circles": [
+"US"
+],
+"q": "Term limits for Supreme Court justices. Yes or no?",
+"a": "Yes",
+"b": "No",
+"p": 0.68
+},
+{
+"id": "q016",
+"topic": "Politics",
+"circles": [
+"US"
+],
+"q": "Ending daylight saving time. Right or wrong?",
+"a": "Right",
+"b": "Wrong",
+"p": 0.64
+},
+{
+"id": "q017",
+"topic": "Politics",
+"circles": [
+"US"
+],
+"q": "A higher federal minimum wage. Good decision or bad?",
+"a": "Good",
+"b": "Bad",
+"p": 0.6
+},
+{
+"id": "q018",
+"topic": "History",
+"circles": [
+"IN"
+],
+"q": "Was Partition in 1947 the right decision?",
+"a": "Right",
+"b": "Wrong",
+"p": 0.36
+},
+{
+"id": "q019",
+"topic": "History",
+"circles": [
+"IN"
+],
+"q": "The 1991 economic reforms. Hit or flop?",
+"a": "Hit",
+"b": "Flop",
+"p": 0.76
+},
+{
+"id": "q020",
+"topic": "History",
+"circles": [
+"IN"
+],
+"q": "Reorganising states by language in 1956. Good or bad?",
+"a": "Good",
+"b": "Bad",
+"p": 0.66
+},
+{
+"id": "q021",
+"topic": "History",
+"circles": [
+"IN"
+],
+"q": "Nationalising banks in 1969. Right or wrong?",
+"a": "Right",
+"b": "Wrong",
+"p": 0.55
+},
+{
+"id": "q022",
+"topic": "History",
+"circles": [
+"IN"
+],
+"q": "Staying non-aligned in the Cold War. Right or wrong?",
+"a": "Right",
+"b": "Wrong",
+"p": 0.62
+},
+{
+"id": "q023",
+"topic": "History",
+"circles": [
+"IN"
+],
+"q": "Moving the capital from Calcutta to Delhi in 1911. Right or wrong?",
+"a": "Right",
+"b": "Wrong",
+"p": 0.6
+},
+{
+"id": "q024",
+"topic": "History",
+"circles": [
+"US"
+],
+"q": "The 2008 bank bailouts. Right or wrong?",
+"a": "Right",
+"b": "Wrong",
+"p": 0.45
+},
+{
+"id": "q025",
+"topic": "History",
+"circles": [
+"US"
+],
+"q": "Building highways instead of railways. Right or wrong?",
+"a": "Right",
+"b": "Wrong",
+"p": 0.56
+},
+{
+"id": "q026",
+"topic": "History",
+"circles": [
+"US"
+],
+"q": "Leaving the gold standard in 1971. Right or wrong?",
+"a": "Right",
+"b": "Wrong",
+"p": 0.5
+},
+{
+"id": "q027",
+"topic": "History",
+"circles": [
+"US"
+],
+"q": "Prohibition in 1920. Worth trying or never should have?",
+"a": "Worth trying",
+"b": "Never",
+"p": 0.3
+},
+{
+"id": "q028",
+"topic": "History",
+"circles": [
+"W"
+],
+"q": "Brexit. Right call or wrong call?",
+"a": "Right",
+"b": "Wrong",
+"p": 0.37
+},
+{
+"id": "q029",
+"topic": "History",
+"circles": [
+"W"
+],
+"q": "Creating the euro. Hit or flop?",
+"a": "Hit",
+"b": "Flop",
+"p": 0.58
+},
+{
+"id": "q030",
+"topic": "History",
+"circles": [
+"W"
+],
+"q": "The Moon landings. Worth the money or not?",
+"a": "Worth it",
+"b": "Not worth it",
+"p": 0.7
+},
+{
+"id": "q031",
+"topic": "History",
+"circles": [
+"W"
+],
+"q": "The United Nations. Hit or flop?",
+"a": "Hit",
+"b": "Flop",
+"p": 0.45
+},
+{
+"id": "q032",
+"topic": "History",
+"circles": [
+"W"
+],
+"q": "Nuclear power. Good for the world or bad?",
+"a": "Good",
+"b": "Bad",
+"p": 0.57
+},
+{
+"id": "q033",
+"topic": "History",
+"circles": [
+"W"
+],
+"q": "Bigger change: the printing press or the internet?",
+"a": "Printing press",
+"b": "Internet",
+"p": 0.42
+},
+{
+"id": "q034",
+"topic": "History",
+"circles": [
+"W"
+],
+"q": "A free, ad-funded internet. Right path or wrong path?",
+"a": "Right",
+"b": "Wrong",
+"p": 0.46
+},
+{
+"id": "q035",
+"topic": "Sports",
+"circles": [
+"IN"
+],
+"q": "The Impact Player rule in the IPL. Hit or flop?",
+"a": "Hit",
+"b": "Flop",
+"p": 0.45
+},
+{
+"id": "q036",
+"topic": "Sports",
+"circles": [
+"IN"
+],
+"q": "Should India play bilateral cricket with Pakistan?",
+"a": "Yes",
+"b": "No",
+"p": 0.45
+},
+{
+"id": "q037",
+"topic": "Sports",
+"circles": [
+"IN"
+],
+"q": "More teams in the IPL. Good or bad?",
+"a": "Good",
+"b": "Bad",
+"p": 0.48
+},
+{
+"id": "q038",
+"topic": "Sports",
+"circles": [
+"IN"
+],
+"q": "Bigger match-winner: Dhoni or Kohli?",
+"a": "Dhoni",
+"b": "Kohli",
+"p": 0.5
+},
+{
+"id": "q039",
+"topic": "Sports",
+"circles": [
+"IN"
+],
+"q": "Two-month IPL window. Good for cricket or bad?",
+"a": "Good",
+"b": "Bad",
+"p": 0.55
+},
+{
+"id": "q040",
+"topic": "Sports",
+"circles": [
+"US"
+],
+"q": "Paying college athletes. Good or bad?",
+"a": "Good",
+"b": "Bad",
+"p": 0.66
+},
+{
+"id": "q041",
+"topic": "Sports",
+"circles": [
+"US"
+],
+"q": "Resting healthy NBA stars. Fair to fans or unfair?",
+"a": "Fair",
+"b": "Unfair",
+"p": 0.32
+},
+{
+"id": "q042",
+"topic": "Sports",
+"circles": [
+"US"
+],
+"q": "LeBron or Jordan?",
+"a": "LeBron",
+"b": "Jordan",
+"p": 0.4
+},
+{
+"id": "q043",
+"topic": "Sports",
+"circles": [
+"US"
+],
+"q": "An 18th NFL regular-season game. Good or bad?",
+"a": "Good",
+"b": "Bad",
+"p": 0.46
+},
+{
+"id": "q044",
+"topic": "Sports",
+"circles": [
+"W"
+],
+"q": "Umpire's call in DRS. Keep or scrap?",
+"a": "Keep",
+"b": "Scrap",
+"p": 0.48
+},
+{
+"id": "q045",
+"topic": "Sports",
+"circles": [
+"W"
+],
+"q": "Which is real cricket: T20 or Tests?",
+"a": "T20",
+"b": "Tests",
+"p": 0.36
+},
+{
+"id": "q046",
+"topic": "Sports",
+"circles": [
+"W"
+],
+"q": "VAR in football. Hit or flop?",
+"a": "Hit",
+"b": "Flop",
+"p": 0.42
+},
+{
+"id": "q047",
+"topic": "Sports",
+"circles": [
+"W"
+],
+"q": "A 48-team World Cup. Good decision or bad?",
+"a": "Good",
+"b": "Bad",
+"p": 0.45
+},
+{
+"id": "q048",
+"topic": "Sports",
+"circles": [
+"W"
+],
+"q": "Messi or Ronaldo?",
+"a": "Messi",
+"b": "Ronaldo",
+"p": 0.58
+},
+{
+"id": "q049",
+"topic": "Sports",
+"circles": [
+"W"
+],
+"q": "Esports at the Olympics. Yes or no?",
+"a": "Yes",
+"b": "No",
+"p": 0.37
+},
+{
+"id": "q050",
+"topic": "Sports",
+"circles": [
+"W"
+],
+"q": "Day-night Tests. Hit or flop?",
+"a": "Hit",
+"b": "Flop",
+"p": 0.58
+},
+{
+"id": "q051",
+"topic": "Sports",
+"circles": [
+"W"
+],
+"q": "Sprint races in F1. Better or worse?",
+"a": "Better",
+"b": "Worse",
+"p": 0.43
+},
+{
+"id": "q052",
+"topic": "Movies",
+"circles": [
+"IN"
+],
+"q": "Pan-India films. Still a hit trend or tired?",
+"a": "Hit",
+"b": "Tired",
+"p": 0.52
+},
+{
+"id": "q053",
+"topic": "Movies",
+"circles": [
+"IN"
+],
+"q": "Remaking South hits in Hindi. Good idea or bad?",
+"a": "Good",
+"b": "Bad",
+"p": 0.3
+},
+{
+"id": "q054",
+"topic": "Movies",
+"circles": [
+"IN"
+],
+"q": "Governments capping ticket prices. Good or bad?",
+"a": "Good",
+"b": "Bad",
+"p": 0.68
+},
+{
+"id": "q055",
+"topic": "Movies",
+"circles": [
+"IN"
+],
+"q": "Songs in every film. Keep or drop?",
+"a": "Keep",
+"b": "Drop",
+"p": 0.6
+},
+{
+"id": "q056",
+"topic": "Movies",
+"circles": [
+"IN"
+],
+"q": "Rajini or Kamal?",
+"a": "Rajini",
+"b": "Kamal",
+"p": 0.56
+},
+{
+"id": "q057",
+"topic": "Movies",
+"circles": [
+"IN"
+],
+"q": "Two-part films. Fair to the audience or unfair?",
+"a": "Fair",
+"b": "Unfair",
+"p": 0.4
+},
+{
+"id": "q058",
+"topic": "Movies",
+"circles": [
+"US"
+],
+"q": "Superhero films. Still a hit or fading?",
+"a": "Hit",
+"b": "Fading",
+"p": 0.32
+},
+{
+"id": "q059",
+"topic": "Movies",
+"circles": [
+"US"
+],
+"q": "The Oscars. Still matter or not?",
+"a": "Matter",
+"b": "Not",
+"p": 0.4
+},
+{
+"id": "q060",
+"topic": "Movies",
+"circles": [
+"US"
+],
+"q": "Rebooting 90s shows. Good or bad?",
+"a": "Good",
+"b": "Bad",
+"p": 0.38
+},
+{
+"id": "q061",
+"topic": "Movies",
+"circles": [
+"US"
+],
+"q": "Live-action remakes of animated classics. Hit or flop?",
+"a": "Hit",
+"b": "Flop",
+"p": 0.35
+},
+{
+"id": "q062",
+"topic": "Movies",
+"circles": [
+"W"
+],
+"q": "AI-made actors in films. Accept or reject?",
+"a": "Accept",
+"b": "Reject",
+"p": 0.3
+},
+{
+"id": "q063",
+"topic": "Movies",
+"circles": [
+"W"
+],
+"q": "Are there too many sequels?",
+"a": "Yes",
+"b": "No",
+"p": 0.7
+},
+{
+"id": "q064",
+"topic": "Movies",
+"circles": [
+"W"
+],
+"q": "A big release: theatre or streaming?",
+"a": "Theatre",
+"b": "Streaming",
+"p": 0.55
+},
+{
+"id": "q065",
+"topic": "Movies",
+"circles": [
+"W"
+],
+"q": "Three-hour films. Worth it or too long?",
+"a": "Worth it",
+"b": "Too long",
+"p": 0.45
+},
+{
+"id": "q066",
+"topic": "Movies",
+"circles": [
+"W"
+],
+"q": "Subtitles or dubbing?",
+"a": "Subtitles",
+"b": "Dubbing",
+"p": 0.6
+},
+{
+"id": "q067",
+"topic": "Movies",
+"circles": [
+"W"
+],
+"q": "A new season: all at once or weekly?",
+"a": "All at once",
+"b": "Weekly",
+"p": 0.52
+},
+{
+"id": "q068",
+"topic": "Movies",
+"circles": [
+"W"
+],
+"q": "Book first or film first?",
+"a": "Book",
+"b": "Film",
+"p": 0.48
+},
+{
+"id": "q069",
+"topic": "Money",
+"circles": [
+"IN"
+],
+"q": "Small fees on UPI payments. Fair or unfair?",
+"a": "Fair",
+"b": "Unfair",
+"p": 0.27
+},
+{
+"id": "q070",
+"topic": "Money",
+"circles": [
+"IN"
+],
+"q": "Ten-minute delivery. Good for cities or bad?",
+"a": "Good",
+"b": "Bad",
+"p": 0.5
+},
+{
+"id": "q071",
+"topic": "Money",
+"circles": [
+"IN"
+],
+"q": "At 25: a startup or a steady job?",
+"a": "Startup",
+"b": "Steady job",
+"p": 0.45
+},
+{
+"id": "q072",
+"topic": "Money",
+"circles": [
+"IN"
+],
+"q": "Is an IT job still the safest bet?",
+"a": "Yes",
+"b": "No",
+"p": 0.4
+},
+{
+"id": "q073",
+"topic": "Money",
+"circles": [
+"IN"
+],
+"q": "Property or mutual funds for ten years?",
+"a": "Property",
+"b": "Mutual funds",
+"p": 0.47
+},
+{
+"id": "q074",
+"topic": "Money",
+"circles": [
+"US"
+],
+"q": "Tipping culture. Gone too far or fair?",
+"a": "Too far",
+"b": "Fair",
+"p": 0.72
+},
+{
+"id": "q075",
+"topic": "Money",
+"circles": [
+"US"
+],
+"q": "A college degree. Worth the debt or not?",
+"a": "Worth it",
+"b": "Not worth it",
+"p": 0.45
+},
+{
+"id": "q076",
+"topic": "Money",
+"circles": [
+"US"
+],
+"q": "Breaking up big tech companies. Right or wrong?",
+"a": "Right",
+"b": "Wrong",
+"p": 0.5
+},
+{
+"id": "q077",
+"topic": "Money",
+"circles": [
+"US"
+],
+"q": "Four days at the same pay. Would it work?",
+"a": "Would work",
+"b": "Wouldn't",
+"p": 0.6
+},
+{
+"id": "q078",
+"topic": "Money",
+"circles": [
+"W"
+],
+"q": "Work from home or the office?",
+"a": "Home",
+"b": "Office",
+"p": 0.62
+},
+{
+"id": "q079",
+"topic": "Money",
+"circles": [
+"W"
+],
+"q": "Is a 70-hour work week ever right?",
+"a": "Yes",
+"b": "No",
+"p": 0.27
+},
+{
+"id": "q080",
+"topic": "Money",
+"circles": [
+"W"
+],
+"q": "Crypto. Future of money or bubble?",
+"a": "Future",
+"b": "Bubble",
+"p": 0.36
+},
+{
+"id": "q081",
+"topic": "Money",
+"circles": [
+"W"
+],
+"q": "Capping CEO pay. Right or wrong?",
+"a": "Right",
+"b": "Wrong",
+"p": 0.58
+},
+{
+"id": "q082",
+"topic": "Money",
+"circles": [
+"W"
+],
+"q": "Buy a home, or rent and invest?",
+"a": "Buy",
+"b": "Rent and invest",
+"p": 0.57
+},
+{
+"id": "q083",
+"topic": "Money",
+"circles": [
+"W"
+],
+"q": "Gold or stocks for the next ten years?",
+"a": "Gold",
+"b": "Stocks",
+"p": 0.4
+},
+{
+"id": "q084",
+"topic": "Money",
+"circles": [
+"W"
+],
+"q": "Cash or cashless?",
+"a": "Cash",
+"b": "Cashless",
+"p": 0.3
+},
+{
+"id": "q085",
+"topic": "Money",
+"circles": [
+"W"
+],
+"q": "Subscriptions for everything. Fine or fed up?",
+"a": "Fine",
+"b": "Fed up",
+"p": 0.3
+},
+{
+"id": "q086",
+"topic": "Tech",
+"circles": [
+"IN"
+],
+"q": "Should India build its own AI models or use global ones?",
+"a": "Build",
+"b": "Use global",
+"p": 0.68
+},
+{
+"id": "q087",
+"topic": "Tech",
+"circles": [
+"IN"
+],
+"q": "Aadhaar linked to everything. Good or bad?",
+"a": "Good",
+"b": "Bad",
+"p": 0.5
+},
+{
+"id": "q088",
+"topic": "Tech",
+"circles": [
+"IN"
+],
+"q": "Coding in school from class six. Good or bad?",
+"a": "Good",
+"b": "Bad",
+"p": 0.7
+},
+{
+"id": "q089",
+"topic": "Tech",
+"circles": [
+"US"
+],
+"q": "Banning TikTok. Right or wrong?",
+"a": "Right",
+"b": "Wrong",
+"p": 0.45
+},
+{
+"id": "q090",
+"topic": "Tech",
+"circles": [
+"US"
+],
+"q": "ID checks for kids on social media. Right or wrong?",
+"a": "Right",
+"b": "Wrong",
+"p": 0.6
+},
+{
+"id": "q091",
+"topic": "Tech",
+"circles": [
+"US"
+],
+"q": "Robotaxis in every city. Ready or not yet?",
+"a": "Ready",
+"b": "Not yet",
+"p": 0.38
+},
+{
+"id": "q092",
+"topic": "Tech",
+"circles": [
+"W"
+],
+"q": "AI at work. Helper or threat?",
+"a": "Helper",
+"b": "Threat",
+"p": 0.55
+},
+{
+"id": "q093",
+"topic": "Tech",
+"circles": [
+"W"
+],
+"q": "iPhone or Android?",
+"a": "iPhone",
+"b": "Android",
+"p": 0.5
+},
+{
+"id": "q094",
+"topic": "Tech",
+"circles": [
+"W"
+],
+"q": "A legal label on AI-made content. Yes or no?",
+"a": "Yes",
+"b": "No",
+"p": 0.74
+},
+{
+"id": "q095",
+"topic": "Tech",
+"circles": [
+"W"
+],
+"q": "Social media. Net good or net bad?",
+"a": "Good",
+"b": "Bad",
+"p": 0.42
+},
+{
+"id": "q096",
+"topic": "Tech",
+"circles": [
+"W"
+],
+"q": "Electric cars. Ready now or not yet?",
+"a": "Ready",
+"b": "Not yet",
+"p": 0.5
+},
+{
+"id": "q097",
+"topic": "Tech",
+"circles": [
+"W"
+],
+"q": "Phones in classrooms. Ban or allow?",
+"a": "Ban",
+"b": "Allow",
+"p": 0.66
+},
+{
+"id": "q098",
+"topic": "Tech",
+"circles": [
+"W"
+],
+"q": "Would you trust an AI doctor's first opinion?",
+"a": "Trust",
+"b": "Don't",
+"p": 0.45
+},
+{
+"id": "q099",
+"topic": "Tech",
+"circles": [
+"W"
+],
+"q": "Go to Mars, or fix Earth first?",
+"a": "Mars",
+"b": "Earth first",
+"p": 0.27
+},
+{
+"id": "q100",
+"topic": "Tech",
+"circles": [
+"W"
+],
+"q": "Foldable phones. Hit or flop?",
+"a": "Hit",
+"b": "Flop",
+"p": 0.46
+},
+{
+"id": "q101",
+"topic": "Tech",
+"circles": [
+"W"
+],
+"q": "Smart glasses. Next big thing or gimmick?",
+"a": "Next big thing",
+"b": "Gimmick",
+"p": 0.37
+},
+{
+"id": "q102",
+"topic": "Tech",
+"circles": [
+"W"
+],
+"q": "Robot surgeons operating from another city. Trust or not?",
+"a": "Trust",
+"b": "Not",
+"p": 0.48
+}
+]
+}

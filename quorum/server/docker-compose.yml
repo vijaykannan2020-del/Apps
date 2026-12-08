@@ -1,0 +1,20 @@
+# Quorum game server. Runs next to My Inbox on the same server and is reached through
+# My Inbox's Caddy at https://<inbox domain>/quorum/ . Player data lives in data/ (never in GitHub).
+name: quorum
+services:
+  api:
+    build:
+      context: .
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - ./data:/app/data
+    networks:
+      inbox:
+        aliases: [quorum-api]
+    mem_limit: 512m
+
+networks:
+  inbox:
+    external: true
+    name: ${INBOX_NET:-my-inbox_default}

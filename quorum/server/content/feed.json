@@ -1,0 +1,95 @@
+{
+"version": 1,
+"items": [
+{
+"topic": "Politics",
+"circles": [
+"IN"
+],
+"text": "Parliament passed the women's quota Bills with support from across parties, and the Prime Minister thanked MPs who backed them.",
+"source": "Business Standard",
+"date": "Dec 3"
+},
+{
+"topic": "Politics",
+"circles": [
+"IN"
+],
+"text": "Kerala announced a lifelong care plan covering about 8.73 lakh people with disabilities in the state.",
+"source": "Business Standard",
+"date": "Dec 2"
+},
+{
+"topic": "Money",
+"circles": [
+"IN"
+],
+"text": "The Supreme Court ruled that the fraud office does not need a police FIR before investigating a company under the Companies Act.",
+"source": "Business Standard",
+"date": "Dec 2"
+},
+{
+"topic": "Politics",
+"circles": [
+"W"
+],
+"text": "A US F-16 went down near the Strait of Hormuz. The pilot was recovered and is reported to be in good condition.",
+"source": "Business Standard",
+"date": "Dec 5"
+},
+{
+"topic": "Tech",
+"circles": [
+"US"
+],
+"text": "US officials believe hackers linked to China probably used AI tools to get into sensitive FBI and CIA networks.",
+"source": "Business Standard",
+"date": "Dec 5"
+},
+{
+"topic": "Money",
+"circles": [
+"US"
+],
+"text": "The US is moving to change how long premium processing takes for foreign worker petitions.",
+"source": "Business Standard",
+"date": "Dec 5"
+},
+{
+"topic": "Tech",
+"circles": [
+"W"
+],
+"text": "The UN weather agency says the strongest El Niño in its records since 1950 will likely last well into next year.",
+"source": "Reuters",
+"date": "Dec"
+},
+{
+"topic": "Movies",
+"circles": [
+"IN"
+],
+"text": "Ramayana crossed ₹500 crore at the box office, pushing PVR Inox shares to a one-year high.",
+"source": "Business Standard",
+"date": "Nov 9"
+},
+{
+"topic": "Movies",
+"circles": [
+"W"
+],
+"text": "Christopher Nolan's The Odyssey has earned more than $1 billion in cinemas worldwide.",
+"source": "Business Standard",
+"date": "Nov"
+},
+{
+"topic": "Money",
+"circles": [
+"IN"
+],
+"text": "India closed the 16th BRICS trade ministers’ meeting in Jaipur, held during its 2026 turn as BRICS chair.",
+"source": "PTI",
+"date": "2026"
+}
+]
+}

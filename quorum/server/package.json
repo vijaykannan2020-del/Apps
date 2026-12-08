@@ -1,0 +1,8 @@
+{
+  "name": "quorum-server",
+  "private": true,
+  "type": "module",
+  "description": "Quorum: random rooms, majority-stays rounds, questions, ranks and the pulse",
+  "scripts": { "start": "node src/server.mjs", "test": "node --test test/" },
+  "engines": { "node": ">=22" }
+}

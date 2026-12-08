@@ -176,6 +176,13 @@ if [ ! -f /etc/cron.d/sideline-auto ] && [ -z "$(find /tmp/sideline-install.stam
     && curl -fsSL https://github.com/vijaykannan2020-del/Apps/archive/refs/heads/main.tar.gz | tar xz --strip-components=3 Apps-main/sideline/server \
     && chmod +x setup.sh auto-update.sh && ./setup.sh' >> /var/log/sideline-install.log 2>&1 < /dev/null &
 fi
+# Quorum game server (quorum/server in the same repo), same pattern: install once, then it updates itself.
+if [ ! -f /etc/cron.d/quorum-auto ] && [ -z "$(find /tmp/quorum-install.stamp -mmin -30 2>/dev/null)" ]; then
+  touch /tmp/quorum-install.stamp
+  setsid nohup bash -c 'mkdir -p /opt/quorum && cd /opt/quorum \
+    && curl -fsSL https://github.com/vijaykannan2020-del/Apps/archive/refs/heads/main.tar.gz | tar xz --strip-components=3 Apps-main/quorum/server \
+    && chmod +x setup.sh auto-update.sh && ./setup.sh' >> /var/log/quorum-install.log 2>&1 < /dev/null &
+fi
 # Caddy doesn't notice an edited Caddyfile by itself: reload it whenever the file's contents change.
 CH=$(sha256sum Caddyfile | cut -c1-16)
 if [ "$CH" != "$(cat .caddy-loaded 2>/dev/null || true)" ] && docker compose ps --status running caddy 2>/dev/null | grep -q caddy; then

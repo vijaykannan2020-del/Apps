@@ -15,6 +15,10 @@
 	handle_path /sideline/* {
 		reverse_proxy sideline-api:8791
 	}
+	# Quorum game server (quorum/server): rooms, questions and ranks for the Quorum app
+	handle_path /quorum/* {
+		reverse_proxy quorum-api:8792
+	}
 	handle /_synapse/client/* {
 		reverse_proxy synapse:8008
 	}
