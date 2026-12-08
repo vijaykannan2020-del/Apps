@@ -448,7 +448,7 @@ const QCore = (() => {
 // The server runs this as the authority. quorum/index.html carries a copy for offline play:
 // when you change this file, rebuild the page so the two stay the same.
 const TIMER = 10000;                       // answer window, ms
-const T = { lobby: 6500, intro: 2600, lead: 1300, reveal: 6200, finalIntro: 3000, duelIntro: 2200, endHold: 4500, overKeep: 120000 };
+const T = { lobby: 6500, intro: 2600, lead: 1300, reveal: 8600, finalIntro: 3000, duelIntro: 2200, endHold: 7600, overKeep: 120000 };
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const shuffle = (arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -834,18 +834,62 @@ const Room = (() => {
     ids.forEach(id => { const f = figs.get(id); if (!f) return; f.side = side; f.pose = side ? 'Ready' : null; f.charging = false; f.ry = side === 'a' ? Math.PI / 2 : side === 'b' ? -Math.PI / 2 : 0; if (three) f.smat.color.setHex(side === 'a' ? 0xb9a4ff : side === 'b' ? 0xffd84d : 0x7d7d8a); });
   }
   /* The two sides charge, the losing soldiers fall, and the winners march back to their ground. */
+  /* A real skirmish instead of one scripted charge: every soldier picks the nearest enemy, closes in and fights
+     on its own clock. Some of the winning side throw spears from range. Soldiers of the losing side go down one
+     at a time; the winning side never loses anyone, because the result is already decided by the answers. */
+  let sim = null; const flying = [];
   function battle(outIds) {
     const tk = ++fxToken, outs = new Set(outIds);
     const sided = [...figs.values()].filter(f => f.side && !f.gone);
     const both = sided.some(f => f.side === 'a') && sided.some(f => f.side === 'b');
-    const topple = () => {
-      outIds.forEach(id => { const f = figs.get(id); if (!f) return; f.collapse = !f.side; f.fallAt = clock + 0.01 + Math.random() * 0.45; f.gone = true; f.charging = false; f.fadeAt = clock + 2.3; if (reduce) { f.fall = true; f.top = 0; } });
-      sided.forEach(f => { if (!outs.has(f.id)) { f.charging = false; const t0 = clock + Math.random() * 0.3; f.vi = {}; f.shot = both ? { name: 'Attack', from: t0, until: t0 + 0.85 } : null; f.pose = 'Cheer'; } });
-    };
-    if (!both || reduce) { topple(); return; }
-    sided.forEach(f => { f.hx = f.tx; f.hz = f.tz; f.charging = true; f.tx = (f.side === 'a' ? -1 : 1) * (0.34 + Math.random() * 0.95); f.tz = f.tz * 0.9 + (Math.random() - .5) * 0.3; f.delay = Math.random() * 0.18; });
-    setTimeout(() => { if (tk === fxToken) topple(); }, 850);
-    setTimeout(() => { if (tk === fxToken) sided.forEach(f => { if (!f.fall) { f.tx = f.hx; f.tz = f.hz; } }); }, 2000);
+    const drop = (f, collapse) => { f.collapse = collapse; f.fallAt = clock + 0.01 + Math.random() * 0.45; f.gone = true; f.charging = false; f.fadeAt = clock + 2.3; if (reduce) { f.fall = true; f.top = 0; } };
+    outIds.forEach(id => { const f = figs.get(id); if (f && !f.side) drop(f, true); });               // no answer: collapses where it stands
+    const cheer = () => sided.forEach(f => { if (!outs.has(f.id)) { f.charging = false; f.vi = {}; f.shot = null; f.pose = 'Cheer'; } });
+    if (!both || reduce) { outIds.forEach(id => { const f = figs.get(id); if (f && f.side) drop(f, false); }); cheer(); return; }
+    sided.forEach(f => { f.hx = f.tx; f.hz = f.tz; f.delay = 0; f.loser = outs.has(f.id); f.hp = f.loser ? 1 + (Math.random() < 0.4 ? 1 : 0) : 99; f.cd = 0.2 + Math.random() * 0.7; f.ranged = !f.loser && Math.random() < 0.35; f.down = false; });
+    sim = { tk, t: 0, list: sided, cheer, pending: [] };
+  }
+  function strike(f) { if (!f.loser || f.down) return; if (--f.hp <= 0) { f.down = true; f.fallAt = clock + 0.01; f.gone = true; f.charging = false; f.fadeAt = clock + 2.2; } }
+  function throwSpear(from, to) {
+    if (!three) { strike(to); return; }
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.95, 5), new THREE.MeshBasicMaterial({ color: from.side === 'a' ? 0xd9ccff : 0xffe680 }));
+    scene.add(m); flying.push({ m, x0: from.x, z0: from.z, to, t: 0, dur: 0.34 });
+  }
+  function simStep(dt) {
+    for (let i = flying.length - 1; i >= 0; i--) {                                                       // spears in the air
+      const s = flying[i]; s.t += dt; const k = Math.min(1, s.t / s.dur), x = s.x0 + (s.to.x - s.x0) * k, z = s.z0 + (s.to.z - s.z0) * k, y = 1.1 + Math.sin(k * Math.PI) * 0.7;
+      s.m.position.set(x, y, z); s.m.lookAt(s.to.x, 0.9 - k, s.to.z); s.m.rotateX(Math.PI / 2);
+      if (k >= 1) { strike(s.to); scene.remove(s.m); s.m.geometry.dispose(); s.m.material.dispose(); flying.splice(i, 1); }
+    }
+    if (!sim) return; if (sim.tk !== fxToken) { sim = null; return; }
+    sim.t += dt;
+    sim.pending = sim.pending.filter(h => { if (clock >= h.at) { strike(h.to); return false; } return true; });
+    const L = sim.list, winners = L.filter(f => !f.loser); let losers = L.filter(f => f.loser && !f.down);
+    if (sim.t > 3.7) { losers.forEach(f => { f.hp = 1; strike(f); }); losers = []; }
+    if (!losers.length) { const tk = sim.tk; sim.cheer(); sim = null; setTimeout(() => { if (tk === fxToken) winners.forEach(f => { f.tx = f.hx; f.tz = f.hz; }); }, 1000); return; }
+    // keep fighters from piling into one clump: anyone standing too close to another soldier steps aside
+    for (let i = 0; i < L.length; i++) for (let k = i + 1; k < L.length; k++) {
+      const p = L[i], q = L[k]; if (p.down || q.down) continue;
+      const ex = q.x - p.x, ez = q.z - p.z, d = Math.hypot(ex, ez) || 0.01;
+      if (d < 0.5) { const push = (0.5 - d) * 0.5, ux = ex / d, uz = ez / d; p.x -= ux * push; p.z -= uz * push; q.x += ux * push; q.z += uz * push; }
+    }
+    for (const f of L) {
+      if (f.down) continue;
+      const foes = f.loser ? winners : losers; let best = null, bd = 1e9;
+      for (const e of foes) { const d = Math.hypot(e.x - f.x, e.z - f.z); if (d < bd) { bd = d; best = e; } }
+      if (!best) continue;
+      const dx = best.x - f.x, dz = best.z - f.z, reach = f.ranged ? 2.5 : 0.62;
+      f.ry = Math.atan2(dx, dz); f.cd -= dt;
+      if (bd > reach) { f.charging = true; const k = (bd - reach * 0.88) / bd; f.tx = f.x + dx * k; f.tz = f.z + dz * k; }
+      else {
+        f.charging = false; f.tx = f.x; f.tz = f.z;
+        if (f.cd <= 0) {
+          f.cd = 0.6 + Math.random() * 0.55; f.vi.Attack = f.ranged ? 2 : Math.floor(Math.random() * 2);
+          f.cur = null; f.shot = { name: 'Attack', from: clock, until: clock + 0.72 };
+          if (f.ranged) setTimeout(() => { if (sim && !best.down) throwSpear(f, best); }, 260); else sim.pending.push({ at: clock + 0.32, to: best });
+        }
+      }
+    }
   }
   function arrange(ids, cx, cz, radius) { ids.forEach((id, i) => { const f = figs.get(id); if (!f) return; const s = disc(i, ids.length, cx, cz, radius); f.tx = s.x; f.tz = s.z; f.delay = Math.random() * 0.35; }); }
   function gather(aliveIds) { fxToken++; face(aliveIds, null); arrange(aliveIds, 0, 0, Math.min(1.85, 0.55 + aliveIds.length * 0.07)); clearLocks(); }
@@ -873,8 +917,8 @@ const Room = (() => {
     home: { c: 1.3, a: 0.14, b: 0.14, w: 0 },
     ask: { c: 1.7, a: 0.16, b: 0.16, w: 0 },
     reveal: { c: 0.2, a: 1.5, b: 1.5, w: 0 },
-    sideA: { c: 0.12, a: 2.3, b: 0.03, w: 0 },
-    sideB: { c: 0.12, a: 0.03, b: 2.3, w: 0 },
+    sideA: { c: 1.25, a: 2.1, b: 0.25, w: 0 },
+    sideB: { c: 1.25, a: 0.25, b: 2.1, w: 0 },
     final: { c: 2.1, a: 0, b: 0, w: 0 },
     winner: { c: 0.1, a: 0, b: 0, w: 3.2 },
   };
@@ -900,6 +944,7 @@ const Room = (() => {
 
   function step(dt) {
     clock += dt;
+    simStep(dt);
     const k = reduce ? 1 : Math.min(1, dt * 3.2);
     for (const key of ['c', 'a', 'b', 'w']) cur[key] += (target[key] - cur[key]) * k;
     figs.forEach(f => {
@@ -993,7 +1038,7 @@ const Room = (() => {
 
 /* ---------- App: saved data, server link, screens, and the flow of a room ---------- */
 (() => {
-  const APP_VERSION = 8;
+  const APP_VERSION = 9;
   const $ = (id) => document.getElementById(id);
   const { TIMER, clamp, rand, shuffle, blankStats, applySummary } = QCore;
   const KEY = 'quorum.v2';
@@ -1405,8 +1450,8 @@ const Room = (() => {
     if (live()) { $('verdict').innerHTML = text; Room.battle(r.out.filter(id => id !== r.winner)); $('aliveLabel').textContent = `${v.alive.length} in the room`; }
     else Room.leave(r.out.filter(id => id !== r.winner));
     G.youAlive = v.you ? v.you.alive : false;
-    if (r.winner !== null) { await wait(1100); finishRoom(v); return; }
-    if (outNow) { await pause(1700); const s = v.you.summary || {}; fillSheet(({ timeout: 'Out of time', finalMajority: 'You lost the final', duel: 'Beaten to it' })[v.you.outReason] || 'You are out', `Round ${v.you.outRound} · ${v.alive.length} still in the room`, pick(LINES[v.you.outReason] || LINES.minority), s, true); }
+    if (r.winner !== null) { await wait(4300); finishRoom(v); return; }
+    if (outNow) { await pause(4300); const s = v.you.summary || {}; fillSheet(({ timeout: 'Out of time', finalMajority: 'You lost the final', duel: 'Beaten to it' })[v.you.outReason] || 'You are out', `Round ${v.you.outRound} · ${v.alive.length} still in the room`, pick(LINES[v.you.outReason] || LINES.minority), s, true); }
   }
   function fillSheet(title, who, line, s, canWatch) {
     $('endTitle').textContent = title; $('endWho').textContent = who; $('endLine').textContent = line;
