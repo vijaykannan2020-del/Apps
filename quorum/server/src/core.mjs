@@ -2,7 +2,7 @@
 // The server runs this as the authority. quorum/index.html carries a copy for offline play:
 // when you change this file, rebuild the page so the two stay the same.
 export const TIMER = 10000;                       // answer window, ms
-export const T = { lobby: 6500, intro: 2600, lead: 1300, reveal: 8600, finalIntro: 3000, duelIntro: 2200, endHold: 7600, overKeep: 120000 };
+export const T = { lobby: 6500, intro: 2600, lead: 1300, reveal: 9500, finalIntro: 3000, duelIntro: 2200, endHold: 8400, overKeep: 120000 };
 export const rand = (a, b) => a + Math.random() * (b - a);
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const shuffle = (arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };

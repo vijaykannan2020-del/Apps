@@ -448,7 +448,7 @@ const QCore = (() => {
 // The server runs this as the authority. quorum/index.html carries a copy for offline play:
 // when you change this file, rebuild the page so the two stay the same.
 const TIMER = 10000;                       // answer window, ms
-const T = { lobby: 6500, intro: 2600, lead: 1300, reveal: 8600, finalIntro: 3000, duelIntro: 2200, endHold: 7600, overKeep: 120000 };
+const T = { lobby: 6500, intro: 2600, lead: 1300, reveal: 9500, finalIntro: 3000, duelIntro: 2200, endHold: 8400, overKeep: 120000 };
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const shuffle = (arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -797,7 +797,7 @@ const Room = (() => {
     });
     const lock = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0 })); lock.position.y = 1.5; g.add(lock);
     if (isUser) { if (!G3) makeSimpleGeo(); const r = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.36, 40), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .9 })); r.rotation.x = -Math.PI / 2; r.position.y = 0.02; g.add(r); }
-    g.scale.setScalar(1.45); g.rotation.order = 'YXZ'; scene.add(g);
+    g.scale.setScalar(1.08); g.rotation.order = 'YXZ'; scene.add(g);
     const mixer = new THREE.AnimationMixer(g), acts = {};
     Object.keys(SOLD.clips).forEach(n => { const a = mixer.clipAction(SOLD.clips[n]); if (CLAMP[n]) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; } acts[n] = a; });
     return { g, mat: mat || smat, smat: smat || mat, ms, lock, mixer, acts, cur: null, vi: {}, ts: 0.85 + Math.random() * 0.35 };
@@ -831,7 +831,7 @@ const Room = (() => {
 
   /* Turn soldiers to face the enemy and paint their shields in their side's colour. */
   function face(ids, side) {
-    ids.forEach(id => { const f = figs.get(id); if (!f) return; f.side = side; f.pose = side ? 'Ready' : null; f.charging = false; f.ry = side === 'a' ? Math.PI / 2 : side === 'b' ? -Math.PI / 2 : 0; if (three) f.smat.color.setHex(side === 'a' ? 0xb9a4ff : side === 'b' ? 0xffd84d : 0x7d7d8a); });
+    ids.forEach(id => { const f = figs.get(id); if (!f) return; f.side = side; f.pose = side ? 'Ready' : null; f.charging = false; f.spd = 1; f.ry = side === 'a' ? Math.PI / 2 : side === 'b' ? -Math.PI / 2 : 0; if (three) f.smat.color.setHex(side === 'a' ? 0xb9a4ff : side === 'b' ? 0xffd84d : 0x7d7d8a); });
   }
   /* The two sides charge, the losing soldiers fall, and the winners march back to their ground. */
   /* A real skirmish instead of one scripted charge: every soldier picks the nearest enemy, closes in and fights
@@ -846,10 +846,15 @@ const Room = (() => {
     outIds.forEach(id => { const f = figs.get(id); if (f && !f.side) drop(f, true); });               // no answer: collapses where it stands
     const cheer = () => sided.forEach(f => { if (!outs.has(f.id)) { f.charging = false; f.vi = {}; f.shot = null; f.pose = 'Cheer'; } });
     if (!both || reduce) { outIds.forEach(id => { const f = figs.get(id); if (f && f.side) drop(f, false); }); cheer(); return; }
-    sided.forEach(f => { f.hx = f.tx; f.hz = f.tz; f.delay = 0; f.loser = outs.has(f.id); f.hp = f.loser ? 1 + (Math.random() < 0.4 ? 1 : 0) : 99; f.cd = 0.2 + Math.random() * 0.7; f.ranged = !f.loser && Math.random() < 0.35; f.down = false; });
+    sided.forEach(f => { f.hx = f.tx; f.hz = f.tz; f.delay = 0; f.loser = outs.has(f.id); f.hp = f.loser ? 1 + (Math.random() < 0.4 ? 1 : 0) : 99; f.cd = 0.2 + Math.random() * 0.7; f.ranged = !f.loser && Math.random() < 0.3; f.down = false; f.flee = f.loser && Math.random() < 0.35; f.spd = f.loser ? (f.flee ? 0.78 : 1) : 1.3; });
     sim = { tk, t: 0, list: sided, cheer, pending: [] };
   }
-  function strike(f) { if (!f.loser || f.down) return; if (--f.hp <= 0) { f.down = true; f.fallAt = clock + 0.01; f.gone = true; f.charging = false; f.fadeAt = clock + 2.2; } }
+  const sparks = [];
+  function flash(x, z, col) {
+    if (!three) return;
+    const m = new THREE.Mesh(new THREE.RingGeometry(0.12, 0.2, 20), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 1, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.05, z); scene.add(m); sparks.push({ m, t: 0 });
+  }
+  function strike(f) { if (!f.loser || f.down) return; flash(f.x, f.z, 0xffffff); if (--f.hp <= 0) { f.down = true; f.fallAt = clock + 0.01; f.gone = true; f.charging = false; f.tx = f.x; f.tz = f.z; f.fadeAt = clock + 1.3; flash(f.x, f.z, f.side === 'a' ? 0xb9a4ff : 0xffd84d); } }
   function throwSpear(from, to) {
     if (!three) { strike(to); return; }
     const m = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.95, 5), new THREE.MeshBasicMaterial({ color: from.side === 'a' ? 0xd9ccff : 0xffe680 }));
@@ -861,11 +866,12 @@ const Room = (() => {
       s.m.position.set(x, y, z); s.m.lookAt(s.to.x, 0.9 - k, s.to.z); s.m.rotateX(Math.PI / 2);
       if (k >= 1) { strike(s.to); scene.remove(s.m); s.m.geometry.dispose(); s.m.material.dispose(); flying.splice(i, 1); }
     }
+    for (let i = sparks.length - 1; i >= 0; i--) { const p = sparks[i]; p.t += dt; const k = p.t / 0.4; p.m.scale.setScalar(1 + k * 3.2); p.m.material.opacity = Math.max(0, 1 - k); if (k >= 1) { scene.remove(p.m); p.m.geometry.dispose(); p.m.material.dispose(); sparks.splice(i, 1); } }
     if (!sim) return; if (sim.tk !== fxToken) { sim = null; return; }
     sim.t += dt;
     sim.pending = sim.pending.filter(h => { if (clock >= h.at) { strike(h.to); return false; } return true; });
     const L = sim.list, winners = L.filter(f => !f.loser); let losers = L.filter(f => f.loser && !f.down);
-    if (sim.t > 3.7) { losers.forEach(f => { f.hp = 1; strike(f); }); losers = []; }
+    if (sim.t > 4.6) { losers.forEach(f => { f.hp = 1; strike(f); }); losers = []; }
     if (!losers.length) { const tk = sim.tk; sim.cheer(); sim = null; setTimeout(() => { if (tk === fxToken) winners.forEach(f => { f.tx = f.hx; f.tz = f.hz; }); }, 1000); return; }
     // keep fighters from piling into one clump: anyone standing too close to another soldier steps aside
     for (let i = 0; i < L.length; i++) for (let k = i + 1; k < L.length; k++) {
@@ -878,7 +884,12 @@ const Room = (() => {
       const foes = f.loser ? winners : losers; let best = null, bd = 1e9;
       for (const e of foes) { const d = Math.hypot(e.x - f.x, e.z - f.z); if (d < bd) { bd = d; best = e; } }
       if (!best) continue;
-      const dx = best.x - f.x, dz = best.z - f.z, reach = f.ranged ? 2.5 : 0.62;
+      const dx = best.x - f.x, dz = best.z - f.z, reach = f.ranged ? 2.6 : 0.5;
+      if (f.flee && bd < 3.2) {                                                         // runs for it and gets chased down
+        const ux = -dx / (bd || 1), uz = -dz / (bd || 1); f.charging = true; f.ry = Math.atan2(ux, uz);
+        f.tx = Math.max(-4.0, Math.min(4.0, f.x + ux * 1.2)); f.tz = Math.max(-2.3, Math.min(2.7, f.z + uz * 1.2 + (f.id % 2 ? .5 : -.5)));
+        continue;
+      }
       f.ry = Math.atan2(dx, dz); f.cd -= dt;
       if (bd > reach) { f.charging = true; const k = (bd - reach * 0.88) / bd; f.tx = f.x + dx * k; f.tz = f.z + dz * k; }
       else {
@@ -891,12 +902,15 @@ const Room = (() => {
       }
     }
   }
+  function ranks(ids, sign) {
+    ids.forEach((id, i) => { const f = figs.get(id); if (!f) return; const col = Math.floor(i / 6), row = i % 6, n = Math.min(6, ids.length - col * 6);
+      f.tx = sign * (3.05 + col * 0.62) + (Math.random() - .5) * 0.25; f.tz = (row - (n - 1) / 2) * 0.74 + (Math.random() - .5) * 0.22 + 0.2; f.delay = Math.random() * 0.35; });
+  }
   function arrange(ids, cx, cz, radius) { ids.forEach((id, i) => { const f = figs.get(id); if (!f) return; const s = disc(i, ids.length, cx, cz, radius); f.tx = s.x; f.tz = s.z; f.delay = Math.random() * 0.35; }); }
   function gather(aliveIds) { fxToken++; face(aliveIds, null); arrange(aliveIds, 0, 0, Math.min(1.85, 0.55 + aliveIds.length * 0.07)); clearLocks(); }
   function split(aIds, bIds) {
     fxToken++; face(aIds, 'a'); face(bIds, 'b');
-    arrange(aIds, -SIDE_X, 0, Math.min(1.4, 0.45 + aIds.length * 0.075));
-    arrange(bIds, SIDE_X, 0, Math.min(1.4, 0.45 + bIds.length * 0.075));
+    ranks(aIds, -1); ranks(bIds, 1);
     clearLocks();
   }
   function finalStage(ids) { fxToken++; face(ids, null); ids.forEach(id => { const f = figs.get(id); if (f) f.pose = 'Guard'; }); // three on a triangle under one hard light
@@ -932,7 +946,7 @@ const Room = (() => {
       renderer.setSize(W, H, false);
       camera.aspect = W / H;
       // Narrow phones need the camera further back so both sides of the house stay in view.
-      const halfW = SIDE_X + 1.95;
+      const halfW = 4.45;
       const vHalf = Math.tan((camera.fov / 2) * Math.PI / 180);
       const dist = Math.max(9.5, halfW / (vHalf * camera.aspect));
       camera.userData.dist = dist;
@@ -955,7 +969,7 @@ const Room = (() => {
       const dx = f.tx - f.x, dz = f.tz - f.z, d = Math.hypot(dx, dz);
       f.moving = d > 0.03;
       if (f.moving) {
-        const sp = reduce ? 999 : Math.max(2.4, d * 2.4);
+        const sp = reduce ? 999 : Math.max(2.4, d * 2.4) * (f.spd || 1);
         const m = Math.min(d, sp * dt); f.x += dx / d * m; f.z += dz / d * m;
       }
       f.op += (f.top - f.op) * Math.min(1, dt * (f.top ? 5 : 2.2));
@@ -966,8 +980,8 @@ const Room = (() => {
     if (three) {
       const dist = camera.userData.dist || 11;
       const sway = reduce ? 0 : Math.sin(clock * 0.25) * 0.35;
-      camera.position.set(sway, dist * 0.4, dist * 0.92);
-      camera.lookAt(0, 1.75, -0.2);
+      camera.position.set(sway, dist * 0.74, dist * 0.68);
+      camera.lookAt(0, 0.3, 0.35);
       if (spotId !== null) aimSpot();
       for (const key of ['c', 'a', 'b', 'w']) { lights[key].intensity = cur[key]; cones[key].material.opacity = Math.min(.5, cur[key] * 0.17); }
       figs.forEach(f => {
@@ -989,7 +1003,7 @@ const Room = (() => {
       const me = figs.get(userId);
       if (labelEl) {
         if (me && me.op > 0.5 && !me.gone) {
-          const v = new THREE.Vector3(me.x, SOLD ? 2.6 : 2.0, me.z).project(camera);
+          const v = new THREE.Vector3(me.x, SOLD ? 1.95 : 2.0, me.z).project(camera);
           labelEl.style.transform = `translate(${((v.x + 1) / 2 * W).toFixed(1)}px, ${((1 - v.y) / 2 * H).toFixed(1)}px) translate(-50%,-100%)`;
           labelEl.style.opacity = 1;
         } else labelEl.style.opacity = 0;
@@ -1038,7 +1052,7 @@ const Room = (() => {
 
 /* ---------- App: saved data, server link, screens, and the flow of a room ---------- */
 (() => {
-  const APP_VERSION = 9;
+  const APP_VERSION = 10;
   const $ = (id) => document.getElementById(id);
   const { TIMER, clamp, rand, shuffle, blankStats, applySummary } = QCore;
   const KEY = 'quorum.v2';
@@ -1450,8 +1464,8 @@ const Room = (() => {
     if (live()) { $('verdict').innerHTML = text; Room.battle(r.out.filter(id => id !== r.winner)); $('aliveLabel').textContent = `${v.alive.length} in the room`; }
     else Room.leave(r.out.filter(id => id !== r.winner));
     G.youAlive = v.you ? v.you.alive : false;
-    if (r.winner !== null) { await wait(4300); finishRoom(v); return; }
-    if (outNow) { await pause(4300); const s = v.you.summary || {}; fillSheet(({ timeout: 'Out of time', finalMajority: 'You lost the final', duel: 'Beaten to it' })[v.you.outReason] || 'You are out', `Round ${v.you.outRound} · ${v.alive.length} still in the room`, pick(LINES[v.you.outReason] || LINES.minority), s, true); }
+    if (r.winner !== null) { await wait(5200); finishRoom(v); return; }
+    if (outNow) { await pause(5200); const s = v.you.summary || {}; fillSheet(({ timeout: 'Out of time', finalMajority: 'You lost the final', duel: 'Beaten to it' })[v.you.outReason] || 'You are out', `Round ${v.you.outRound} · ${v.alive.length} still in the room`, pick(LINES[v.you.outReason] || LINES.minority), s, true); }
   }
   function fillSheet(title, who, line, s, canWatch) {
     $('endTitle').textContent = title; $('endWho').textContent = who; $('endLine').textContent = line;
