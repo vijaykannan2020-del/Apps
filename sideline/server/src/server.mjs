@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { createIptv } from './iptv.mjs';
+import { createSubs } from './subs.mjs';
 
 const DATA_DIR = path.resolve(process.env.DATA_DIR || './data');
 const PORT = Number(process.env.PORT || 8791);
@@ -26,13 +27,15 @@ async function body(req) { let d = ''; for await (const c of req) { d += c; if (
 const config = { dataDir: DATA_DIR, publicURL: PUBLIC_URL, ticketMs: TICKET_HOURS * 3600000, ffmpeg: process.env.FFMPEG_PATH || 'ffmpeg', maxIptv: MAX_IPTV };
 const iptv = createIptv({ config, signature, equal, json, body });
 await iptv.cleanStart();
+const subs = createSubs({ config, json });
 
 const server = http.createServer(async (req, res) => {
   const origin = req.headers.origin;
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'no-referrer');
   // Only the Sideline web app's origin may call this bridge.
-  if (origin) {
+  // (Subtitle playlists under /subs/ are opened by TVs and players, so they are not origin-locked.)
+  if (origin && !String(req.url).startsWith('/subs/')) {
     if (origin !== APP_ORIGIN) { json(res, 403, { error: 'This origin is not allowed.' }); return; }
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Vary', 'Origin');
@@ -42,6 +45,8 @@ const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://local'), p = url.pathname;
     if (p === '/healthz' || p === '/api/info') { json(res, 200, { name: 'Sideline IPTV Bridge', version: '1.0.0', ok: true }); return; }
+    if (p === '/api/subs' && await subs.handleApi(req, res, p)) return;
+    if (p.startsWith('/subs/') && await subs.handleMedia(req, res, p)) return;
     if (p.startsWith('/api/iptv/') && await iptv.handleApi(req, res, p)) return;
     if (p.startsWith('/iptv/') && await iptv.handleMedia(req, res, url, p)) return;
     json(res, 404, { error: 'Not found.' });

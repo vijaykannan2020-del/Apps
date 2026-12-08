@@ -1,7 +1,7 @@
 // Cast to the TV with AirPlay: iPhone's own player hands the video to an Apple TV, an AirPlay TV,
 // or a Fire TV running an AirPlay receiver app (e.g. AirScreen). Only the TV then pulls the stream,
 // so it counts as one device on your subscription.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
@@ -35,6 +35,7 @@ export default function Cast() {
   const [subBusy, setSubBusy] = useState(false);
   const [subMsg, setSubMsg] = useState('');
   const [activeSub, setActiveSub] = useState('');       // url of the subtitle now on the TV
+  const wantSub = useRef(false);                        // a subtitle-wrapped stream is loaded: keep its track switched on
 
   useEffect(() => { setHasNext(Q.hasNext()); }, []);
 
@@ -65,11 +66,14 @@ export default function Cast() {
     const sub = player.addListener('statusChange', ({ status, error }) => {
       if (status !== 'error') return;
       // If a subtitle-wrapped stream fails, fall back to plain video so playback doesn't die.
-      if (activeSub && plain) { setActiveSub(''); setErr('That subtitle stopped the video, so it was turned off.'); player.replaceAsync({ uri: plain, contentType: 'hls', headers: { 'User-Agent': MAG_UA } }).then(() => player.play()).catch(() => {}); return; }
+      if (activeSub && plain) { wantSub.current = false; setActiveSub(''); setErr('That subtitle stopped the video, so it was turned off.'); player.replaceAsync({ uri: plain, contentType: 'hls', headers: { 'User-Agent': MAG_UA } }).then(() => player.play()).catch(() => {}); return; }
       setErr(error?.message || 'This video cannot be cast this way.');
     });
+    const pick = (tracks: any[]) => { if (wantSub.current && tracks && tracks.length) { try { player.subtitleTrack = tracks[0]; } catch {} } };
+    const loaded = player.addListener('sourceLoad', e => pick(e.availableSubtitleTracks));
+    const tracks = player.addListener('availableSubtitleTracksChange', e => pick(e.availableSubtitleTracks));
     const end = player.addListener('playToEnd', () => { if (!live && Q.hasNext()) nextEpisode(); });
-    return () => { sub.remove(); end.remove(); };
+    return () => { sub.remove(); end.remove(); loaded.remove(); tracks.remove(); };
   }, [player, activeSub, plain]);
 
   async function nextEpisode() {
@@ -79,7 +83,7 @@ export default function Cast() {
     try {
       const p = portalFor(await loadSettings());
       const link = await p.link(String(n.cmd), live ? 'live' : 'movie', n.opts);
-      setPlain(link); setActiveSub('');  // subtitles reset on a new episode
+      setPlain(link); setActiveSub(''); wantSub.current = false;  // subtitles reset on a new episode
       await player.replaceAsync({ uri: link, contentType: 'hls', headers: { 'User-Agent': MAG_UA } });
       player.currentTime = 0; player.play();
       setCurName(n.name); setHasNext(Q.hasNext());
@@ -111,18 +115,22 @@ export default function Cast() {
     const pos = player ? player.currentTime : 0;
     try {
       if (!url) {
+        wantSub.current = false;
         await player.replaceAsync({ uri: plain, contentType: 'hls', headers: { 'User-Agent': MAG_UA } });
         setActiveSub('');
       } else {
         const master = await wrapWithSubtitle(plain, url, lang);
+        wantSub.current = true;
         await player.replaceAsync({ uri: master, contentType: 'hls', headers: { 'User-Agent': MAG_UA } });
         setActiveSub(url);
+        try { const list = player.availableSubtitleTracks; if (list.length) player.subtitleTrack = list[0]; } catch {}
       }
       if (pos > 5) player.currentTime = pos;
       player.play();
     } catch (e: any) {
-      setErr('Could not add that subtitle, so the video is playing without it. ' + (e?.message || ''));
+      setErr('Video is playing without subtitles. ' + (e?.message || ''));
       try { await player.replaceAsync({ uri: plain, contentType: 'hls', headers: { 'User-Agent': MAG_UA } }); if (pos > 5) player.currentTime = pos; player.play(); setActiveSub(''); } catch {}
+      wantSub.current = false;
     }
     finally { setSwitching(false); }
   }
@@ -150,7 +158,7 @@ export default function Cast() {
         <>
           <VideoView player={player} style={{ flex: 1 }} nativeControls allowsPictureInPicture contentFit="contain" />
           <Text style={{ color: '#bbb', textAlign: 'center', padding: 16, paddingBottom: insets.bottom + 16 }}>
-            {err ? err + '\n\n' : ''}{switching ? 'Loading…\n\n' : ''}{step ? step + '\n\n' : ''}Tap the video, then the AirPlay icon (▭ with a triangle) and pick your TV.{'\n'}Subtitles show on the TV once you pick one. Fire TV needs the free "AirScreen" app.
+            {err ? err + '\n\n' : ''}{switching ? 'Loading…\n\n' : ''}{step ? step + '\n\n' : ''}Tap the video, then the AirPlay icon (▭ with a triangle) and pick your TV.{'\n'}Want subtitles on the TV? Tap Subtitles above and pick one (before or after you connect the TV). Fire TV needs the free "AirScreen" app.
           </Text>
         </>
       ) : (
