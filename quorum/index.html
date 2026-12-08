@@ -267,6 +267,34 @@ button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulati
 .tgl button{height:34px;padding:0 14px;border-radius:17px;background:transparent;border:1px solid var(--line);font-size:14px;font-weight:600;color:var(--faint)}
 .tgl button[aria-pressed="true"]{background:var(--text);color:#0b0c12;border-color:var(--text)}
 .mode{font-size:12px;color:var(--faint);text-align:center;margin:10px 0 0}
+/* The poll: a card you swipe to a side, and live-style result bars */
+.qcard{position:relative;border-radius:28px;padding:14px 18px 20px;touch-action:pan-y;transition:transform .32s cubic-bezier(.2,.9,.25,1.15),border-color .25s,box-shadow .25s;will-change:transform;overflow:hidden;user-select:none;-webkit-user-select:none}
+.qcard.drag{transition:none}
+.qcard[data-pick="a"]{border-color:var(--a);box-shadow:0 0 34px rgba(185,164,255,.28),inset 0 1px 0 rgba(255,255,255,.16)}
+.qcard[data-pick="b"]{border-color:var(--b);box-shadow:0 0 34px rgba(255,216,77,.28),inset 0 1px 0 rgba(255,255,255,.16)}
+.qcard #qText{min-height:66px;margin-top:8px}
+.qcard .qmeta{min-height:44px}
+.qcard .timer{width:44px;height:44px;background:none;border:0;box-shadow:none}
+.stamp{position:absolute;top:16px;padding:5px 12px;border-radius:12px;border:2.5px solid;font-family:var(--display);font-weight:800;font-size:20px;letter-spacing:-.01em;opacity:0;pointer-events:none;z-index:3;background:rgba(5,5,6,.75)}
+.stamp.sa{right:16px;color:var(--a);transform:rotate(8deg)}.stamp.sb{left:16px;color:var(--b);transform:rotate(-8deg)}
+.tline{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgba(255,255,255,.08)}
+.tline i{display:block;height:100%;width:100%;background:var(--lamp);transform-origin:left;transform:scaleX(0)}
+.tline.low i{background:var(--out)}
+.swipeTip{margin:-4px 0 0;text-align:center;font-size:13px;color:var(--faint);transition:opacity .3s}
+.opts .opt{min-height:66px;border-radius:33px;padding:0 20px;flex-direction:row;align-items:center;justify-content:center;gap:10px}
+.opts .opt.a::before{content:"\2039";font-size:26px;line-height:1;color:var(--a);margin-right:2px}
+.opts .opt.b::after{content:"\203A";font-size:26px;line-height:1;color:var(--b);margin-left:2px}
+.opts .opt .lab2{font-size:19px}.opts .opt .cnt{min-height:0}
+.opts .opt.picked::before,.opts .opt.picked::after{color:#0b0a12}
+.opts.result{grid-template-columns:1fr;gap:8px}
+.opts.result .opt{min-height:60px;border-radius:20px;justify-content:space-between;padding:0 18px}
+.opts.result .opt::before,.opts.result .opt::after{display:none}
+.opts.result .opt .cnt{font-family:var(--display);font-weight:800;font-size:26px;letter-spacing:-.02em;color:var(--text)}
+.opts.result .opt .cnt small{font-family:var(--body);font-size:12.5px;font-weight:600;color:var(--mute);margin-right:8px;letter-spacing:0}
+.opts.result .opt.picked .cnt,.opts.result .opt.picked .cnt small{color:#0b0a12}
+.opts.result .opt .bar{opacity:.3}
+.opts.result .opt.lost{opacity:.55}
+.opts.result .opt .you{font-size:11px;font-weight:800;letter-spacing:.08em;padding:2px 7px;border-radius:8px;background:#0b0a12;color:#fff;margin-left:8px;vertical-align:middle}
 #setup{background:var(--ink);padding:calc(var(--st) + 14px) 24px calc(var(--sb) + 22px);overflow:hidden}
 .obTop{display:flex;align-items:center;gap:14px;height:44px;flex:none}
 .obBack{width:40px;height:40px;border-radius:20px;display:grid;place-items:center;margin-left:-8px}
@@ -357,11 +385,16 @@ button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulati
     <div class="caption" id="caption"><b></b><span></span></div>
   </div>
   <div class="panel">
-    <div class="qmeta"><span class="chip" id="qStream"></span>
-      <div class="timer glass off" id="timer"><svg viewBox="0 0 50 50"><circle class="bg" cx="25" cy="25" r="20"/><circle class="fg" id="tring" cx="25" cy="25" r="20"/></svg><span class="num" id="tnum">10</span></div>
+    <div class="qcard glass" id="qCard">
+      <span class="stamp sa" id="stampA"></span><span class="stamp sb" id="stampB"></span>
+      <div class="qmeta"><span class="chip" id="qStream"></span>
+        <div class="timer off" id="timer"><svg viewBox="0 0 50 50"><circle class="bg" cx="25" cy="25" r="20"/><circle class="fg" id="tring" cx="25" cy="25" r="20"/></svg><span class="num" id="tnum">10</span></div>
+      </div>
+      <h2 id="qText"></h2>
+      <p class="qctx" id="qCtx"></p>
+      <div class="tline"><i id="tline"></i></div>
     </div>
-    <h2 id="qText"></h2>
-    <p class="qctx" id="qCtx"></p>
+    <p class="swipeTip" id="swipeTip">Swipe the card, or tap a side</p>
     <ul class="status" id="status"></ul>
     <div class="opts" id="opts">
       <button class="opt a" id="optA"><i class="bar"></i><span class="lab2"></span><span class="cnt num"></span></button>
@@ -1052,7 +1085,7 @@ const Room = (() => {
 
 /* ---------- App: saved data, server link, screens, and the flow of a room ---------- */
 (() => {
-  const APP_VERSION = 10;
+  const APP_VERSION = 11;
   const $ = (id) => document.getElementById(id);
   const { TIMER, clamp, rand, shuffle, blankStats, applySummary } = QCore;
   const KEY = 'quorum.v2';
@@ -1353,7 +1386,8 @@ const Room = (() => {
   function status(lines, at) { $('status').innerHTML = lines.map((l, i) => `<li class="${i < at ? 'done' : i === at ? 'now' : ''}">${esc(l)}</li>`).join(''); }
   function panelMode(m) { $('status').style.display = m === 'status' ? 'grid' : 'none'; $('opts').style.display = m === 'play' ? 'grid' : 'none'; }
   function setOptions(q, enabled) {
-    [['optA', q.a], ['optB', q.b]].forEach(([id, label]) => { const b = $(id); b.className = 'opt ' + (id === 'optA' ? 'a' : 'b'); b.disabled = !enabled; b.querySelector('.lab2').textContent = label; b.querySelector('.cnt').textContent = ''; b.querySelector('.bar').style.width = '0'; });
+    $('opts').classList.remove('result'); $('qCard').removeAttribute('data-pick'); $('qCard').style.transform = ''; $('stampA').textContent = q.a; $('stampB').textContent = q.b; $('swipeTip').style.opacity = enabled || (G && G.v && G.v.you && G.v.you.alive) ? 1 : 0;
+    [['optA', q.a], ['optB', q.b]].forEach(([id, label]) => { const b = $(id); b.className = 'opt ' + (id === 'optA' ? 'a' : 'b'); b.disabled = !enabled; b.classList.remove('lost'); b.querySelector('.lab2').textContent = label; b.querySelector('.cnt').textContent = ''; b.querySelector('.bar').style.width = '0'; });
   }
   const sLocal = (t) => t - G.off;                       // server time -> this phone's clock
 
@@ -1420,10 +1454,10 @@ const Room = (() => {
 
   /* Runs 20 times a second: draws the timer and opens the answer buttons at the right moment. */
   function tickTimer() {
-    if (!G || !G.v || G.v.phase !== 'ask') { $('timer').classList.add('off'); return; }
+    if (!G || !G.v || G.v.phase !== 'ask') { $('timer').classList.add('off'); $('tline').style.transform = 'scaleX(0)'; return; }
     const v = G.v, el = Date.now() - sLocal(v.askStart), left = clamp(TIMER - el, 0, TIMER);
     if (el < 0) return;
-    $('timer').classList.remove('off'); $('tring').style.strokeDashoffset = String(125.7 * clamp(el / TIMER, 0, 1)); $('tnum').textContent = String(Math.ceil(left / 1000)); $('timer').classList.toggle('low', left <= 3000);
+    $('timer').classList.remove('off'); $('tring').style.strokeDashoffset = String(125.7 * clamp(el / TIMER, 0, 1)); $('tnum').textContent = String(Math.ceil(left / 1000)); $('timer').classList.toggle('low', left <= 3000); $('tline').style.transform = `scaleX(${1 - clamp(el / TIMER, 0, 1)})`; $('tline').parentNode.classList.toggle('low', left <= 3000);
     const can = v.you && v.you.alive && !G.answered && left > 0;
     if ($('optA').disabled === can) { $('optA').disabled = $('optB').disabled = !can; }
   }
@@ -1431,10 +1465,20 @@ const Room = (() => {
     if (!G || !G.v || G.v.phase !== 'ask' || G.answered || !(G.v.you && G.v.you.alive) || $('optA').disabled) return;
     G.answered = c; $('optA').disabled = $('optB').disabled = true;
     $(c === 'a' ? 'optA' : 'optB').classList.add('picked'); $(c === 'a' ? 'optB' : 'optA').classList.add('dim');
-    $('verdict').textContent = 'Locked in. Waiting for the room.'; Room.setLocked(G.v.you.seat);
+    $('verdict').textContent = 'Locked in. Waiting for the room.'; Room.setLocked(G.v.you.seat); $('qCard').dataset.pick = c; $('swipeTip').style.opacity = 0;
     G.host.answer(c).catch(() => { toast('Too late', 'That answer did not reach the room in time.'); });
   }
   $('optA').onclick = () => choose('a'); $('optB').onclick = () => choose('b');
+  /* Swipe the question card: left for the left side, right for the right side. */
+  (() => {
+    const card = $('qCard'); let x0 = 0, dx = 0, on = false;
+    const canPick = () => G && G.v && G.v.phase === 'ask' && !G.answered && !$('optA').disabled;
+    const paint = () => { card.style.transform = `translateX(${dx}px) rotate(${dx / 22}deg)`; $('stampA').style.opacity = String(clamp(-dx / 70, 0, 1)); $('stampB').style.opacity = String(clamp(dx / 70, 0, 1)); };
+    card.addEventListener('pointerdown', e => { if (!canPick()) return; on = true; x0 = e.clientX; dx = 0; card.classList.add('drag'); try { card.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ } });
+    card.addEventListener('pointermove', e => { if (!on) return; dx = e.clientX - x0; paint(); });
+    const end = () => { if (!on) return; on = false; card.classList.remove('drag'); const pick = dx < -70 ? 'a' : dx > 70 ? 'b' : null; dx = 0; $('stampA').style.opacity = $('stampB').style.opacity = '0'; card.style.transform = ''; if (pick && canPick()) choose(pick); };
+    card.addEventListener('pointerup', end); card.addEventListener('pointercancel', end);
+  })();
   document.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') choose('a'); if (e.key === 'ArrowRight') choose('b'); });
 
   async function reveal(v) {
@@ -1447,7 +1491,11 @@ const Room = (() => {
     if (live()) { Room.split(r.a, r.b); Room.mood('reveal'); }
     await pause(1500);
     const total = Math.max(1, r.counts.a + r.counts.b);
-    if (live()) [['optA', 'a'], ['optB', 'b']].forEach(([id, k]) => { const b = $(id); b.classList.add('shown'); b.classList.remove('dim'); b.querySelector('.cnt').textContent = `${r.counts[k]} picked this`; b.querySelector('.bar').style.width = (r.counts[k] / total * 100) + '%'; });
+    if (live()) { $('opts').classList.add('result'); $('swipeTip').style.opacity = 0;
+      [['optA', 'a'], ['optB', 'b']].forEach(([id, k]) => { const b = $(id), pct = Math.round(r.counts[k] / total * 100), other = k === 'a' ? 'b' : 'a';
+        b.classList.add('shown'); b.classList.remove('dim'); b.classList.toggle('lost', r.counts[k] < r.counts[other]);
+        b.querySelector('.lab2').innerHTML = esc(q[k]) + (G.answered === k ? '<span class="you">YOU</span>' : '');
+        b.querySelector('.cnt').innerHTML = `<small>${r.counts[k]} ${r.counts[k] === 1 ? 'vote' : 'votes'}</small>${pct}%`; b.querySelector('.bar').style.width = pct + '%'; }); }
     if (r.counts.a + r.counts.b >= 4) { S.pulse.unshift({ q: q.q, a: q.a, b: q.b, ca: r.counts.a, cb: r.counts.b, ts: Date.now() }); S.pulse = S.pulse.slice(0, 30); save(); }
     await pause(700);
     const side = r.side === 'a' ? q.a : r.side === 'b' ? q.b : '', leaving = r.out.length, wn = r.winner === me ? 'You' : (v.winnerName || 'One player');
@@ -1492,6 +1540,10 @@ const Room = (() => {
     if (G && G.v && G.v.you && G.v.you.alive && !['lobby', 'over'].includes(G.v.phase) && !G.endShown) { const g = G; if (!(await confirmBox('Leave the room?', 'Leaving now counts as going out in this round.', 'Leave'))) return; if (G !== g) return; }
     goHome();
   };
+
+  /* The app is one fixed screen: if anything ever nudges it (a drag, a focus jump), put it straight back. */
+  $('app').addEventListener('scroll', (e) => { e.target.scrollTop = 0; e.target.scrollLeft = 0; });
+  window.addEventListener('scroll', () => { if (window.scrollY || window.scrollX) window.scrollTo(0, 0); });
 
   /* ----- Start ----- */
   async function boot() {
