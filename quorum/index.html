@@ -267,6 +267,14 @@ button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulati
 .tgl button{height:34px;padding:0 14px;border-radius:17px;background:transparent;border:1px solid var(--line);font-size:14px;font-weight:600;color:var(--faint)}
 .tgl button[aria-pressed="true"]{background:var(--text);color:#0b0c12;border-color:var(--text)}
 .mode{font-size:12px;color:var(--faint);text-align:center;margin:10px 0 0}
+#setup{background:var(--ink);overflow-y:auto;padding:calc(var(--st) + 26px) 20px calc(var(--sb) + 28px)}
+#setup .tgl{padding:0}
+#setup .tgl button{height:42px;padding:0 18px;border-radius:21px;font-size:15.5px;color:var(--mute);background:var(--glass)}
+#setup .tgl button[aria-pressed="true"]{background:var(--text);color:#0b0c12}
+.pickrow{display:flex;align-items:center;justify-content:space-between;min-height:54px;border-radius:16px;padding:0 16px;background:var(--glass);border:1px solid var(--line);font-size:16px}
+.pickrow select{background:none;border:0;color:var(--text);font-size:16px;outline:none;-webkit-appearance:none;appearance:none;text-align:right;direction:rtl;max-width:62%}
+#setupGo{width:100%;margin-top:26px}#setupGo[disabled]{opacity:.4}
+.qctx{margin:-4px 0 0;font-size:14.5px;color:var(--mute);min-height:0}
 </style>
 
 <div id="stageLayer"><canvas id="room"></canvas><div class="you" id="youTag">YOU</div></div>
@@ -331,6 +339,7 @@ button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulati
       <div class="timer glass off" id="timer"><svg viewBox="0 0 50 50"><circle class="bg" cx="25" cy="25" r="20"/><circle class="fg" id="tring" cx="25" cy="25" r="20"/></svg><span class="num" id="tnum">10</span></div>
     </div>
     <h2 id="qText"></h2>
+    <p class="qctx" id="qCtx"></p>
     <ul class="status" id="status"></ul>
     <div class="opts" id="opts">
       <button class="opt a" id="optA"><i class="bar"></i><span class="lab2"></span><span class="cnt num"></span></button>
@@ -351,6 +360,19 @@ button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulati
       <div class="crow"><button class="ghost" id="cSkip">Skip</button><button class="cta" id="cNext">Next</button></div>
     </div>
   </div>
+</section>
+
+<!-- ============ First-time form: three quick answers ============ -->
+<section id="setup" class="screen">
+  <h1 class="h1">Three quick things</h1>
+  <p class="sub">So your rooms ask about what you know. You can change these later.</p>
+  <p class="lab" style="margin-top:6px">Where you live</p>
+  <div class="seg" id="suCountry"></div>
+  <p class="lab">Community you belong to</p>
+  <div class="pickrow"><label for="suCommunity">Home state</label><select id="suCommunity"></select></div>
+  <p class="lab">What you follow <span id="suCount" style="text-transform:none;letter-spacing:0;font-weight:500"></span></p>
+  <div class="tgl" id="suTopics"></div>
+  <button class="cta" id="setupGo">Enter my first room</button>
 </section>
 
 <div class="scrim" id="scrim"></div>
@@ -374,14 +396,15 @@ button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulati
   <h3 id="setTitle">Settings</h3>
   <div class="grp">
     <div class="row"><label for="setName">Name</label><input type="text" id="setName" maxlength="16" autocomplete="off"></div>
-    <div class="row"><label for="setRegion">Rooms from</label><select id="setRegion"></select></div>
+    <div class="row"><label for="setRegion">Lives in</label><select id="setRegion"></select></div>
+    <div class="row"><label for="setCommunity">Belongs to</label><select id="setCommunity"></select></div>
   </div>
-  <p class="note">Your country is picked from your phone. Change it here if you follow another one.</p>
+  <p class="note">Community questions are asked only in rooms where everyone belongs to the same one.</p>
   <div class="grp">
     <div class="row"><span>Questions about</span></div>
     <div class="tgl" id="setTopics"></div>
   </div>
-  <p class="note">All are on. Turn one off only if you never want it.</p>
+  <p class="note">Your rooms only ask about what is switched on.</p>
   <div class="grp">
     <div class="row"><label for="setAlerts">In-app alerts</label><span class="sw"><input type="checkbox" id="setAlerts"><i></i></span></div>
     <div class="row"><label for="setMotion">Reduce motion</label><span class="sw"><input type="checkbox" id="setMotion"><i></i></span></div>
@@ -581,7 +604,7 @@ class Room {
     const s = this.seats[seatId] && this.seats[seatId].human ? this.seats[seatId] : null;
     const v = { seq: this.seq, room: this.id, circle: this.circle, phase: this.phase, round: this.round, mode: this.mode, size: this.size,
       alive: this.phase === 'lobby' ? [] : this.alive.map(x => x.id), now, created: this.created, phaseEnds: this.phaseEnds };
-    if (this.phase === 'ask' || this.phase === 'reveal') v.q = { id: this.q.id, q: this.q.q, a: this.q.a, b: this.q.b, topic: this.q.topic };
+    if (this.phase === 'ask' || this.phase === 'reveal') v.q = { id: this.q.id, q: this.q.q, a: this.q.a, b: this.q.b, topic: this.q.topic, ctx: this.q.ctx || '' };
     if (this.phase === 'ask') { v.askStart = this.askStart; v.deadline = this.deadline; v.locks = this.locks; }
     if (this.phase === 'reveal' || this.phase === 'over') v.result = this.result;
     if (this.winner !== null) v.winnerName = this.seats[this.winner].name;
@@ -872,7 +895,7 @@ const Room = (() => {
 
 /* ---------- App: saved data, server link, screens, and the flow of a room ---------- */
 (() => {
-  const APP_VERSION = 2;
+  const APP_VERSION = 3;
   const $ = (id) => document.getElementById(id);
   const { TIMER, clamp, rand, shuffle, blankStats, applySummary } = QCore;
   const KEY = 'quorum.v2';
@@ -882,6 +905,9 @@ const Room = (() => {
   const countryName = (id) => (COUNTRIES.find(c => c.id === id) || COUNTRIES[2]).name;
   const TOPICS = [...new Set(CONTENT.questions.map(q => q.topic))];
   const LINES = CONTENT.lines;
+  const COMMUNITIES = [['IN', 'India', 'AP Andhra Pradesh,AR Arunachal Pradesh,AS Assam,BR Bihar,CG Chhattisgarh,DL Delhi,GA Goa,GJ Gujarat,HR Haryana,HP Himachal Pradesh,JK Jammu and Kashmir,JH Jharkhand,KA Karnataka,KL Kerala,MP Madhya Pradesh,MH Maharashtra,MN Manipur,ML Meghalaya,MZ Mizoram,NL Nagaland,OD Odisha,PY Puducherry,PB Punjab,RJ Rajasthan,SK Sikkim,TN Tamil Nadu,TS Telangana,TR Tripura,UP Uttar Pradesh,UK Uttarakhand,WB West Bengal'],
+    ['US', 'United States', 'AL Alabama,AK Alaska,AZ Arizona,AR Arkansas,CA California,CO Colorado,CT Connecticut,DE Delaware,DC District of Columbia,FL Florida,GA Georgia,HI Hawaii,ID Idaho,IL Illinois,IN Indiana,IA Iowa,KS Kansas,KY Kentucky,LA Louisiana,ME Maine,MD Maryland,MA Massachusetts,MI Michigan,MN Minnesota,MS Mississippi,MO Missouri,MT Montana,NE Nebraska,NV Nevada,NH New Hampshire,NJ New Jersey,NM New Mexico,NY New York,NC North Carolina,ND North Dakota,OH Ohio,OK Oklahoma,OR Oregon,PA Pennsylvania,RI Rhode Island,SC South Carolina,SD South Dakota,TN Tennessee,TX Texas,UT Utah,VT Vermont,VA Virginia,WA Washington,WV West Virginia,WI Wisconsin,WY Wyoming']];
+  const communityOptions = (cur) => '<option value="">None</option>' + COMMUNITIES.map(([cc, label, list]) => `<optgroup label="${label}">` + list.split(',').map(x => { const code = cc + '-' + x.slice(0, 2), name = x.slice(3); return `<option value="${code}"${code === cur ? ' selected' : ''}>${name}</option>`; }).join('') + '</optgroup>').join('');
 
   /* Where the live server is. On the Pages address the app talks to the Oracle server;
      anywhere else (for example a preview) the same rooms run on the phone itself. */
@@ -900,7 +926,7 @@ const Room = (() => {
     if (l.endsWith('-US') || /^America\/(New_York|Chicago|Denver|Los_Angeles|Phoenix|Anchorage|Detroit|Boise|Indiana|Kentucky)|^Pacific\/Honolulu/.test(tz)) return 'US';
     return 'W';
   };
-  const blank = () => ({ v: 2, token: null, user: { name: 'Guest ' + Math.floor(1000 + Math.random() * 9000), country: guessCountry(), topics: null }, settings: { alerts: true, reduce: false }, stats: blankStats(), history: [], seen: [], pulse: [], coached: false });
+  const blank = () => ({ v: 2, token: null, user: { name: 'Guest ' + Math.floor(1000 + Math.random() * 9000), country: guessCountry(), community: null, topics: null }, settings: { alerts: true, reduce: false }, stats: blankStats(), history: [], seen: [], pulse: [], coached: false, setup: false });
   let S = blank();
   function load() { try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (d && d.v === 2) { const b = blank(); S = Object.assign(b, d, { user: Object.assign(b.user, d.user || {}), settings: Object.assign(b.settings, d.settings || {}), stats: Object.assign(b.stats, d.stats || {}) }); } } catch (e) { /* no storage: play without saving */ } }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ } }
@@ -912,12 +938,12 @@ const Room = (() => {
     if (!r.ok) { const e = new Error(j.error || 'The server did not answer.'); e.status = r.status; throw e; }
     return j;
   }
-  function takeUser(u) { if (!u) return; S.user.name = u.name; S.user.country = u.country; S.user.topics = u.topics || null; S.stats = Object.assign(blankStats(), u.stats); S.history = u.history || []; save(); }
+  function takeUser(u) { if (!u) return; S.user.name = u.name; S.user.country = u.country; S.user.community = u.community || null; S.user.topics = u.topics || null; S.stats = Object.assign(blankStats(), u.stats); S.history = u.history || []; save(); }
   async function connect() {
     if (!API) { online = false; return; }
     try {
       if (S.token) { try { takeUser((await api('/api/me')).user); online = true; return; } catch (e) { if (e.status !== 401) throw e; S.token = null; } }
-      const g = await api('/api/auth/guest', { name: S.user.name, country: S.user.country });
+      const g = await api('/api/auth/guest', { name: S.user.name, country: S.user.country, community: S.user.community, topics: S.user.topics || TOPICS });
       S.token = g.token; takeUser(g.user); online = true;
     } catch (e) { online = false; }
   }
@@ -1022,16 +1048,18 @@ const Room = (() => {
   $('gearBtn').onclick = () => {
     $('setName').value = S.user.name;
     $('setRegion').innerHTML = COUNTRIES.map(r => `<option value="${r.id}"${r.id === S.user.country ? ' selected' : ''}>${r.name}</option>`).join('');
+    $('setCommunity').innerHTML = communityOptions(S.user.community);
     $('setAlerts').checked = S.settings.alerts; $('setMotion').checked = S.settings.reduce; $('verLabel').textContent = `Version ${APP_VERSION} · ${online ? 'live server' : 'this phone only'}`;
     paintTopics(); openSheet($('setSheet'));
   };
   $('setName').onchange = () => { const v = $('setName').value.trim().slice(0, 16); if (v) { S.user.name = v; save(); pushMe({ name: v }); renderTab(); } else $('setName').value = S.user.name; };
   $('setRegion').onchange = () => { S.user.country = $('setRegion').value; save(); pushMe({ country: S.user.country }); };
+  $('setCommunity').onchange = () => { S.user.community = $('setCommunity').value || null; save(); pushMe({ community: S.user.community || '' }); };
   $('setAlerts').onchange = () => { S.settings.alerts = $('setAlerts').checked; save(); };
   $('setMotion').onchange = () => { S.settings.reduce = $('setMotion').checked; Room.setReduce(S.settings.reduce); save(); };
   $('howBtn').onclick = () => { closeSheets(); startCoach(false); };
   $('setDone').onclick = () => { $('setName').onchange(); closeSheets(); };
-  $('resetBtn').onclick = async () => { if (await confirmBox('Reset everything?', 'This clears your name, results and strength points from this phone. It cannot be undone.', 'Reset my data')) { S = blank(); save(); await connect(); tab = 'room'; startCoach(true); } };
+  $('resetBtn').onclick = async () => { if (await confirmBox('Reset everything?', 'This clears your name, results and strength points from this phone. It cannot be undone.', 'Reset my data')) { S = blank(); save(); tab = 'room'; startCoach(true); connect(); } };
   $('scrim').onclick = () => { if (openSheetEl === $('setSheet')) $('setDone').click(); };
 
   /* ================= Walkthrough: shown once, replayable ================= */
@@ -1056,9 +1084,28 @@ const Room = (() => {
     $('cSkip').style.visibility = coachStep === COACH.length - 1 ? 'hidden' : 'visible';
     c.run(coachIds);
   }
-  function endCoach(play) { clearTimeout(coachTimer); S.coached = true; save(); if (play) enterRoom(); else enterMain(); }
+  function endCoach(play) { clearTimeout(coachTimer); S.coached = true; save(); if (!S.setup) showSetup(); else if (play) enterRoom(); else enterMain(); }
   $('cNext').onclick = () => { if (coachStep < COACH.length - 1) { coachStep++; paintCoach(); } else endCoach(coachFirst); };
   $('cSkip').onclick = () => endCoach(false);
+
+
+  /* ================= First-time form: where you live, your community, what you follow ================= */
+  let suTopics = [];
+  function showSetup() {
+    Room.stop(); show('setup'); suTopics = (S.user.topics || []).slice();
+    const seg = $('suCountry'); seg.innerHTML = '';
+    COUNTRIES.forEach(c => { const b = document.createElement('button'); b.type = 'button'; b.textContent = c.name; b.setAttribute('aria-pressed', String(c.id === S.user.country)); b.onclick = () => { S.user.country = c.id; seg.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); }; seg.appendChild(b); });
+    $('suCommunity').innerHTML = communityOptions(S.user.community);
+    const paint = () => { const el = $('suTopics'); el.innerHTML = '';
+      TOPICS.forEach(t => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('aria-pressed', String(suTopics.includes(t))); b.onclick = () => { suTopics = suTopics.includes(t) ? suTopics.filter(x => x !== t) : [...suTopics, t]; paint(); }; el.appendChild(b); });
+      $('suCount').textContent = suTopics.length < 2 ? '\u00b7 pick at least two' : ''; $('setupGo').disabled = suTopics.length < 2; };
+    paint();
+  }
+  $('setupGo').onclick = () => {
+    S.user.community = $('suCommunity').value || null; S.user.topics = suTopics.length === TOPICS.length ? null : suTopics.slice(); S.setup = true; save();
+    pushMe({ country: S.user.country, community: S.user.community || '', topics: suTopics });
+    enterRoom();
+  };
 
   /* ================= Hosts: where the room actually runs ================= */
   /* Live server: one waiting request that the server answers the moment the room changes. */
@@ -1078,7 +1125,8 @@ const Room = (() => {
     const names = mix.flatMap(([k, n]) => shuffle(CONTENT.names[k]).slice(0, n));
     const pickQ = (rm) => {
       const muted = S.user.topics ? TOPICS.filter(t => !S.user.topics.includes(t)) : [];
-      const all = CONTENT.questions.filter(q => (q.circles.includes(c) || q.circles.includes('W') || c === 'W') && !rm.used.includes(q.id));
+      const fits = (x) => (x.includes('-') ? x === S.user.community : x === 'W' || x === c || c === 'W');
+      const all = CONTENT.questions.filter(q => q.circles.some(fits) && !rm.used.includes(q.id));
       let pool = all.filter(q => !S.seen.includes(q.id) && !muted.includes(q.topic)); if (!pool.length) { S.seen = []; pool = all.filter(q => !muted.includes(q.topic)); } if (!pool.length) pool = all.length ? all : CONTENT.questions;
       return rm.div ? pool.slice().sort((x, y) => Math.abs(x.p - .5) - Math.abs(y.p - .5))[0] : pick(pool);
     };
@@ -1114,7 +1162,7 @@ const Room = (() => {
     const tk = ++run; clearInterval(tickIv); closeSheets(); show('game');
     Room.setReduce(S.settings.reduce); Room.setPlayers([{ id: 0, isUser: true }], 0); Room.enter(0, 0); Room.mood('lobby'); Room.start();
     $('roundLabel').textContent = 'Finding a room'; $('aliveLabel').textContent = countryName(S.user.country);
-    $('qStream').textContent = 'Getting ready'; $('qText').textContent = 'Placing you in a room.'; $('verdict').textContent = ''; $('timer').classList.add('off'); caption('', '', false);
+    $('qStream').textContent = 'Getting ready'; $('qText').textContent = 'Placing you in a room.'; $('qCtx').textContent = ''; $('verdict').textContent = ''; $('timer').classList.add('off'); caption('', '', false);
     const LOBBY = [`Looking for a ${countryName(S.user.country)} room that is filling`, 'Room found. People are walking in', 'Door closes and the first question loads'];
     panelMode('status'); status(LOBBY, 0);
     let host = online ? remoteHost() : localHost(), v;
@@ -1160,7 +1208,7 @@ const Room = (() => {
         if (v.mode === 'final') Room.finalStage(v.alive); else Room.gather(v.alive);
         Room.mood(v.mode === 'normal' ? 'ask' : 'final');
         $('roundLabel').textContent = v.mode === 'final' ? 'Final' : v.mode === 'duel' ? 'Last two' : `Round ${v.round}`;
-        $('aliveLabel').textContent = `${n} in the room`; $('qStream').textContent = v.q.topic; $('qText').textContent = v.q.q;
+        $('aliveLabel').textContent = `${n} in the room`; $('qStream').textContent = v.q.topic; $('qText').textContent = v.q.q; $('qCtx').textContent = v.q.ctx || '';
         $('verdict').textContent = v.you && v.you.alive ? (v.mode === 'final' ? 'Be the odd one out.' : v.mode === 'duel' ? 'Answer first.' : 'Pick what most of the room will pick.') : 'You are watching.';
         setOptions(v.q, false);
       }
@@ -1248,7 +1296,7 @@ const Room = (() => {
   /* ----- Start ----- */
   async function boot() {
     load(); Room.init($('room'), $('youTag')); Room.setReduce(S.settings.reduce);
-    if (S.coached) enterMain(); else startCoach(true);
+    if (!S.coached) startCoach(true); else if (!S.setup) showSetup(); else enterMain();
     await connect(); save(); renderTab();
   }
   window.__quorum = { state: () => S, game: () => G, online: () => online };

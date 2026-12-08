@@ -23,6 +23,10 @@ majority stays. With three left the rule flips: the odd one out wins the room.
 - Ranks are weekly, real players only, by win rate adjusted for rooms played. A win counts for more
   when more real people were in the room.
 - A player never gets a question they have already seen until the pool runs out.
+- First login asks three things: where you live, the community you belong to (home state, optional) and the
+  topics you follow. A room only asks about topics its players follow. A question tagged with a community
+  (circle such as `IN-TN` or `US-TX`) is asked only when every real player in the room belongs to it.
+- A question may carry `ctx`: one plain line of background shown under it.
 
 ## Where the rules live
 
@@ -40,5 +44,5 @@ Player data is one file, `/opt/quorum/data/quorum.json`. It is never in GitHub.
 
 ## Not built yet
 
-Apple sign-in, push notifications, daily automatic questions, circles below country level
-(state, language), and the native iPhone app.
+Apple sign-in, push notifications, daily automatic questions, questions written for each community
+(the tagging works, but none are tagged yet), and the native iPhone app.

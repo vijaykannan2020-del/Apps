@@ -16,6 +16,7 @@ const ORIGINS = (process.env.APP_ORIGIN || 'https://vijaykannan2020-del.github.i
 const PULSE_MIN = Number(process.env.PULSE_MIN || 20);     // real answers needed before a question shows in the pulse
 const WEEK = 6048e5;
 const COUNTRIES = ['IN', 'US', 'W'];
+const isCommunity = (c) => typeof c === 'string' && /^(IN|US)-[A-Z]{2}$/.test(c);   // home state or region, e.g. IN-TN, US-TX
 
 /* ---------- Content (questions, feed, names for hidden players) ---------- */
 const readJson = (f, fallback) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return fallback; } };
@@ -36,7 +37,7 @@ for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { try { flush(); 
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const weekId = () => Math.floor(Date.now() / WEEK);
 const cleanName = (n) => String(n || '').replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 16);
-function publicUser(u) { return { id: u.id, name: u.name, country: u.country, topics: u.topics || null, stats: u.stats, history: u.history || [], created: u.created }; }
+function publicUser(u) { return { id: u.id, name: u.name, country: u.country, community: u.community || null, topics: u.topics || null, stats: u.stats, history: u.history || [], created: u.created }; }
 function userFor(req) {
   const m = /^Bearer ([a-f0-9]{64})$/.exec(req.headers.authorization || '');
   const uid = m && db.tokens[sha(m[1])];
@@ -71,7 +72,9 @@ function pick(room) {
   const humans = room.humans.map(s => db.users[s.uid]).filter(Boolean);
   const seen = new Set(humans.flatMap(u => u.seen || []));
   const muted = new Set(humans.flatMap(u => (u.topics ? TOPICS.filter(t => !u.topics.includes(t)) : [])));
-  const inCircle = QUESTIONS.filter(q => q.circles.includes(room.circle) || q.circles.includes('W') || room.circle === 'W');
+  // A community question (circle like IN-TN) is asked only when every real player in the room belongs to it.
+  const fits = (c) => (c.includes('-') ? humans.length > 0 && humans.every(u => u.community === c) : c === 'W' || c === room.circle || room.circle === 'W');
+  const inCircle = QUESTIONS.filter(q => q.circles.some(fits));
   let pool = inCircle.filter(q => !room.used.includes(q.id) && !seen.has(q.id) && !muted.has(q.topic));
   if (!pool.length) pool = inCircle.filter(q => !room.used.includes(q.id) && !muted.has(q.topic));
   if (!pool.length) pool = inCircle.filter(q => !room.used.includes(q.id));
@@ -167,7 +170,8 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/auth/guest' && req.method === 'POST') {
       if (limited('guest:' + ip, 12, 36e5)) return json(res, 429, { error: 'Too many new accounts from this connection. Try again in an hour.' });
       const b = await body(req), token = crypto.randomBytes(32).toString('hex'), id = 'u_' + crypto.randomBytes(8).toString('hex');
-      const u = { id, name: cleanName(b.name) || 'Guest ' + Math.floor(1000 + Math.random() * 9000), country: COUNTRIES.includes(b.country) ? b.country : 'W', stats: blankStats(), seen: [], history: [], created: Date.now() };
+      const u = { id, name: cleanName(b.name) || 'Guest ' + Math.floor(1000 + Math.random() * 9000), country: COUNTRIES.includes(b.country) ? b.country : 'W', community: isCommunity(b.community) ? b.community : null, stats: blankStats(), seen: [], history: [], created: Date.now() };
+      if (Array.isArray(b.topics)) { const t = b.topics.filter(x => TOPICS.includes(x)); u.topics = t.length && t.length < TOPICS.length ? t : null; }
       db.users[id] = u; db.tokens[sha(token)] = id; dirty = true;
       return json(res, 200, { token, user: publicUser(u) });
     }
@@ -180,6 +184,7 @@ const server = http.createServer(async (req, res) => {
       const b = await body(req);
       if (b.name !== undefined) { const n = cleanName(b.name); if (n) u.name = n; }
       if (COUNTRIES.includes(b.country)) u.country = b.country;
+      if (b.community !== undefined) u.community = isCommunity(b.community) ? b.community : null;
       if (Array.isArray(b.topics)) { const t = b.topics.filter(x => TOPICS.includes(x)); u.topics = t.length && t.length < TOPICS.length ? t : null; }
       dirty = true; return json(res, 200, { user: publicUser(u), topics: TOPICS });
     }
