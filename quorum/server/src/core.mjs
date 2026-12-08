@@ -176,7 +176,7 @@ export class Room {
     const s = this.seats[seatId] && this.seats[seatId].human ? this.seats[seatId] : null;
     const v = { seq: this.seq, room: this.id, circle: this.circle, phase: this.phase, round: this.round, mode: this.mode, size: this.size,
       alive: this.phase === 'lobby' ? [] : this.alive.map(x => x.id), now, created: this.created, phaseEnds: this.phaseEnds };
-    if (this.phase === 'ask' || this.phase === 'reveal') v.q = { id: this.q.id, q: this.q.q, a: this.q.a, b: this.q.b, topic: this.q.topic, ctx: this.q.ctx || '' };
+    if (this.phase === 'ask' || this.phase === 'reveal') v.q = { id: this.q.id, q: this.q.q, a: this.q.a, b: this.q.b, topic: this.q.topic, ctx: this.q.ctx || '', kind: this.q.kind || 'take', emoji: this.q.emoji || '' };
     if (this.phase === 'ask') { v.askStart = this.askStart; v.deadline = this.deadline; v.locks = this.locks; }
     if (this.phase === 'reveal' || this.phase === 'over') v.result = this.result;
     if (this.winner !== null) v.winnerName = this.seats[this.winner].name;

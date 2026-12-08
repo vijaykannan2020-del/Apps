@@ -8,10 +8,17 @@
 "circles": [
 "W"
 ],
+"q": "Voting should be compulsory.",
+"a": "Agree",
+"b": "Disagree",
+"p": 0.38,
+"orig": {
 "q": "Should voting be compulsory?",
 "a": "Yes",
-"b": "No",
-"p": 0.38
+"b": "No"
+},
+"emoji": "🗳️",
+"kind": "take"
 },
 {
 "id": "q002",
@@ -19,10 +26,17 @@
 "circles": [
 "W"
 ],
+"q": "A four-day work week made law.",
+"a": "Good move",
+"b": "Bad move",
+"p": 0.62,
+"orig": {
 "q": "A four-day work week made law. Good decision or bad?",
 "a": "Good",
-"b": "Bad",
-"p": 0.62
+"b": "Bad"
+},
+"emoji": "💼",
+"kind": "headline"
 },
 {
 "id": "q003",
@@ -30,10 +44,17 @@
 "circles": [
 "W"
 ],
+"q": "Heads of government should have an upper age limit.",
+"a": "Agree",
+"b": "Disagree",
+"p": 0.68,
+"orig": {
 "q": "Should heads of government have an upper age limit?",
 "a": "Yes",
-"b": "No",
-"p": 0.68
+"b": "No"
+},
+"emoji": "🏛️",
+"kind": "take"
 },
 {
 "id": "q004",
@@ -41,10 +62,17 @@
 "circles": [
 "W"
 ],
+"q": "Banning social media for under-16s.",
+"a": "Right call",
+"b": "Wrong call",
+"p": 0.63,
+"orig": {
 "q": "Banning social media for under-16s. Right or wrong?",
 "a": "Right",
-"b": "Wrong",
-"p": 0.63
+"b": "Wrong"
+},
+"emoji": "🌐",
+"kind": "headline"
 },
 {
 "id": "q005",
@@ -52,10 +80,17 @@
 "circles": [
 "W"
 ],
+"q": "A universal basic income should be tried nationwide.",
+"a": "Agree",
+"b": "Disagree",
+"p": 0.5,
+"orig": {
 "q": "Should a universal basic income be tried nationwide?",
 "a": "Yes",
-"b": "No",
-"p": 0.5
+"b": "No"
+},
+"emoji": "🏛️",
+"kind": "take"
 },
 {
 "id": "q006",
@@ -63,10 +98,17 @@
 "circles": [
 "W"
 ],
+"q": "Every elected leader should face a term limit.",
+"a": "Agree",
+"b": "Disagree",
+"p": 0.72,
+"orig": {
 "q": "Should every elected leader face a term limit?",
 "a": "Yes",
-"b": "No",
-"p": 0.72
+"b": "No"
+},
+"emoji": "🏛️",
+"kind": "take"
 },
 {
 "id": "q007",
@@ -74,10 +116,17 @@
 "circles": [
 "IN"
 ],
+"q": "One Nation, One Election.",
+"a": "Good move",
+"b": "Bad move",
+"p": 0.55,
+"orig": {
 "q": "One Nation, One Election. Good decision or bad?",
 "a": "Good",
-"b": "Bad",
-"p": 0.55
+"b": "Bad"
+},
+"emoji": "🗳️",
+"kind": "headline"
 },
 {
 "id": "q008",
@@ -85,10 +134,17 @@
 "circles": [
 "IN"
 ],
+"q": "The 2016 note ban.",
+"a": "Right call",
+"b": "Wrong call",
+"p": 0.42,
+"orig": {
 "q": "The 2016 note ban. Right call or wrong call?",
 "a": "Right",
-"b": "Wrong",
-"p": 0.42
+"b": "Wrong"
+},
+"emoji": "🏦",
+"kind": "headline"
 },
 {
 "id": "q009",
@@ -96,10 +152,17 @@
 "circles": [
 "IN"
 ],
+"q": "Women's reservation in legislatures.",
+"a": "Good move",
+"b": "Bad move",
+"p": 0.72,
+"orig": {
 "q": "Women's reservation in legislatures. Good move or bad?",
 "a": "Good",
-"b": "Bad",
-"p": 0.72
+"b": "Bad"
+},
+"emoji": "🏛️",
+"kind": "headline"
 },
 {
 "id": "q010",
@@ -107,10 +170,17 @@
 "circles": [
 "IN"
 ],
-"q": "GST as one national tax. Hit or flop?",
+"q": "GST as one national tax.",
 "a": "Hit",
 "b": "Flop",
-"p": 0.56
+"p": 0.56,
+"orig": {
+"q": "GST as one national tax. Hit or flop?",
+"a": "Hit",
+"b": "Flop"
+},
+"emoji": "🧾",
+"kind": "headline"
 },
 {
 "id": "q011",
@@ -118,10 +188,17 @@
 "circles": [
 "IN"
 ],
+"q": "Free bus travel for women.",
+"a": "Good move",
+"b": "Bad move",
+"p": 0.6,
+"orig": {
 "q": "Free bus travel for women. Good policy or bad?",
 "a": "Good",
-"b": "Bad",
-"p": 0.6
+"b": "Bad"
+},
+"emoji": "🚌",
+"kind": "headline"
 },
 {
 "id": "q012",
@@ -129,10 +206,17 @@
 "circles": [
 "IN"
 ],
+"q": "Hindi should be compulsory in every state’s schools.",
+"a": "Agree",
+"b": "Disagree",
+"p": 0.34,
+"orig": {
 "q": "Should Hindi be compulsory in every state’s schools?",
 "a": "Yes",
-"b": "No",
-"p": 0.34
+"b": "No"
+},
+"emoji": "🇮🇳",
+"kind": "take"
 },
 {
 "id": "q013",
@@ -140,10 +224,17 @@
 "circles": [
 "US"
 ],
-"q": "Replace the Electoral College with the popular vote?",
+"q": "Replace the Electoral College with the popular vote.",
 "a": "Replace",
 "b": "Keep",
-"p": 0.58
+"p": 0.58,
+"orig": {
+"q": "Replace the Electoral College with the popular vote?",
+"a": "Replace",
+"b": "Keep"
+},
+"emoji": "🗳️",
+"kind": "headline"
 },
 {
 "id": "q014",
@@ -151,10 +242,17 @@
 "circles": [
 "US"
 ],
+"q": "Tariffs on most imports.",
+"a": "Good move",
+"b": "Bad move",
+"p": 0.4,
+"orig": {
 "q": "Tariffs on most imports. Good decision or bad?",
 "a": "Good",
-"b": "Bad",
-"p": 0.4
+"b": "Bad"
+},
+"emoji": "🧾",
+"kind": "headline"
 },
 {
 "id": "q015",
@@ -162,10 +260,17 @@
 "circles": [
 "US"
 ],
+"q": "Supreme Court justices should have term limits.",
+"a": "Agree",
+"b": "Disagree",
+"p": 0.68,
+"orig": {
 "q": "Term limits for Supreme Court justices. Yes or no?",
 "a": "Yes",
-"b": "No",
-"p": 0.68
+"b": "No"
+},
+"emoji": "🏛️",
+"kind": "take"
 },
 {
 "id": "q016",
@@ -173,10 +278,17 @@
 "circles": [
 "US"
 ],
+"q": "Ending daylight saving time.",
+"a": "Right call",
+"b": "Wrong call",
+"p": 0.64,
+"orig": {
 "q": "Ending daylight saving time. Right or wrong?",
 "a": "Right",
-"b": "Wrong",
-"p": 0.64
+"b": "Wrong"
+},
+"emoji": "🏛️",
+"kind": "headline"
 },
 {
 "id": "q017",
@@ -184,10 +296,17 @@
 "circles": [
 "US"
 ],
+"q": "A higher federal minimum wage.",
+"a": "Good move",
+"b": "Bad move",
+"p": 0.6,
+"orig": {
 "q": "A higher federal minimum wage. Good decision or bad?",
 "a": "Good",
-"b": "Bad",
-"p": 0.6
+"b": "Bad"
+},
+"emoji": "🏛️",
+"kind": "headline"
 },
 {
 "id": "q018",
@@ -195,10 +314,17 @@
 "circles": [
 "IN"
 ],
+"q": "Was Partition in 1947 the right decision.",
+"a": "Right call",
+"b": "Wrong call",
+"p": 0.36,
+"orig": {
 "q": "Was Partition in 1947 the right decision?",
 "a": "Right",
-"b": "Wrong",
-"p": 0.36
+"b": "Wrong"
+},
+"emoji": "📜",
+"kind": "headline"
 },
 {
 "id": "q019",
@@ -206,10 +332,17 @@
 "circles": [
 "IN"
 ],
-"q": "The 1991 economic reforms. Hit or flop?",
+"q": "The 1991 economic reforms.",
 "a": "Hit",
 "b": "Flop",
-"p": 0.76
+"p": 0.76,
+"orig": {
+"q": "The 1991 economic reforms. Hit or flop?",
+"a": "Hit",
+"b": "Flop"
+},
+"emoji": "📜",
+"kind": "headline"
 },
 {
 "id": "q020",
@@ -217,10 +350,17 @@
 "circles": [
 "IN"
 ],
+"q": "Reorganising states by language in 1956.",
+"a": "Good move",
+"b": "Bad move",
+"p": 0.66,
+"orig": {
 "q": "Reorganising states by language in 1956. Good or bad?",
 "a": "Good",
-"b": "Bad",
-"p": 0.66
+"b": "Bad"
+},
+"emoji": "📜",
+"kind": "headline"
 },
 {
 "id": "q021",
@@ -228,10 +368,17 @@
 "circles": [
 "IN"
 ],
+"q": "Nationalising banks in 1969.",
+"a": "Right call",
+"b": "Wrong call",
+"p": 0.55,
+"orig": {
 "q": "Nationalising banks in 1969. Right or wrong?",
 "a": "Right",
-"b": "Wrong",
-"p": 0.55
+"b": "Wrong"
+},
+"emoji": "🏦",
+"kind": "headline"
 },
 {
 "id": "q022",
@@ -239,10 +386,17 @@
 "circles": [
 "IN"
 ],
+"q": "Staying non-aligned in the Cold War.",
+"a": "Right call",
+"b": "Wrong call",
+"p": 0.62,
+"orig": {
 "q": "Staying non-aligned in the Cold War. Right or wrong?",
 "a": "Right",
-"b": "Wrong",
-"p": 0.62
+"b": "Wrong"
+},
+"emoji": "📜",
+"kind": "headline"
 },
 {
 "id": "q023",
@@ -250,10 +404,17 @@
 "circles": [
 "IN"
 ],
+"q": "Moving the capital from Calcutta to Delhi in 1911.",
+"a": "Right call",
+"b": "Wrong call",
+"p": 0.6,
+"orig": {
 "q": "Moving the capital from Calcutta to Delhi in 1911. Right or wrong?",
 "a": "Right",
-"b": "Wrong",
-"p": 0.6
+"b": "Wrong"
+},
+"emoji": "📜",
+"kind": "headline"
 },
 {
 "id": "q024",
@@ -261,10 +422,17 @@
 "circles": [
 "US"
 ],
+"q": "The 2008 bank bailouts.",
+"a": "Right call",
+"b": "Wrong call",
+"p": 0.45,
+"orig": {
 "q": "The 2008 bank bailouts. Right or wrong?",
 "a": "Right",
-"b": "Wrong",
-"p": 0.45
+"b": "Wrong"
+},
+"emoji": "🏦",
+"kind": "headline"
 },
 {
 "id": "q025",
@@ -272,10 +440,17 @@
 "circles": [
 "US"
 ],
+"q": "Building highways instead of railways.",
+"a": "Right call",
+"b": "Wrong call",
+"p": 0.56,
+"orig": {
 "q": "Building highways instead of railways. Right or wrong?",
 "a": "Right",
-"b": "Wrong",
-"p": 0.56
+"b": "Wrong"
+},
+"emoji": "📜",
+"kind": "headline"
 },
 {
 "id": "q026",
@@ -283,10 +458,17 @@
 "circles": [
 "US"
 ],
+"q": "Leaving the gold standard in 1971.",
+"a": "Right call",
+"b": "Wrong call",
+"p": 0.5,
+"orig": {
 "q": "Leaving the gold standard in 1971. Right or wrong?",
 "a": "Right",
-"b": "Wrong",
-"p": 0.5
+"b": "Wrong"
+},
+"emoji": "🪙",
+"kind": "headline"
 },
 {
 "id": "q027",
@@ -294,10 +476,17 @@
 "circles": [
 "US"
 ],
-"q": "Prohibition in 1920. Worth trying or never should have?",
+"q": "Prohibition in 1920.",
 "a": "Worth trying",
 "b": "Never",
-"p": 0.3
+"p": 0.3,
+"orig": {
+"q": "Prohibition in 1920. Worth trying or never should have?",
+"a": "Worth trying",
+"b": "Never"
+},
+"emoji": "📜",
+"kind": "headline"
 },
 {
 "id": "q028",
@@ -305,10 +494,17 @@
 "circles": [
 "W"
 ],
+"q": "Brexit.",
+"a": "Right call",
+"b": "Wrong call",
+"p": 0.37,
+"orig": {
 "q": "Brexit. Right call or wrong call?",
 "a": "Right",
-"b": "Wrong",
-"p": 0.37
+"b": "Wrong"
+},
+"emoji": "📜",
+"kind": "headline"
 },
 {
 "id": "q029",
@@ -316,10 +512,17 @@
 "circles": [
 "W"
 ],
-"q": "Creating the euro. Hit or flop?",
+"q": "Creating the euro.",
 "a": "Hit",
 "b": "Flop",
-"p": 0.58
+"p": 0.58,
+"orig": {
+"q": "Creating the euro. Hit or flop?",
+"a": "Hit",
+"b": "Flop"
+},
+"emoji": "📜",
+"kind": "headline"
 },
 {
 "id": "q030",
@@ -327,10 +530,17 @@
 "circles": [
 "W"
 ],
-"q": "The Moon landings. Worth the money or not?",
+"q": "The Moon landings.",
 "a": "Worth it",
 "b": "Not worth it",
-"p": 0.7
+"p": 0.7,
+"orig": {
+"q": "The Moon landings. Worth the money or not?",
+"a": "Worth it",
+"b": "Not worth it"
+},
+"emoji": "🚀",
+"kind": "headline"
 },
 {
 "id": "q031",
@@ -338,10 +548,17 @@
 "circles": [
 "W"
 ],
-"q": "The United Nations. Hit or flop?",
+"q": "The United Nations.",
 "a": "Hit",
 "b": "Flop",
-"p": 0.45
+"p": 0.45,
+"orig": {
+"q": "The United Nations. Hit or flop?",
+"a": "Hit",
+"b": "Flop"
+},
+"emoji": "📜",
+"kind": "headline"
 },
 {
 "id": "q032",
@@ -349,10 +566,17 @@
 "circles": [
 "W"
 ],
+"q": "Nuclear power.",
+"a": "Good move",
+"b": "Bad move",
+"p": 0.57,
+"orig": {
 "q": "Nuclear power. Good for the world or bad?",
 "a": "Good",
-"b": "Bad",
-"p": 0.57
+"b": "Bad"
+},
+"emoji": "⚛️",
+"kind": "headline"
 },
 {
 "id": "q033",
@@ -363,7 +587,14 @@
 "q": "Bigger change: the printing press or the internet?",
 "a": "Printing press",
 "b": "Internet",
-"p": 0.42
+"p": 0.42,
+"orig": {
+"q": "Bigger change: the printing press or the internet?",
+"a": "Printing press",
+"b": "Internet"
+},
+"emoji": "🌐",
+"kind": "vs"
 },
 {
 "id": "q034",
@@ -371,10 +602,17 @@
 "circles": [
 "W"
 ],
+"q": "A free, ad-funded internet.",
+"a": "Right call",
+"b": "Wrong call",
+"p": 0.46,
+"orig": {
 "q": "A free, ad-funded internet. Right path or wrong path?",
 "a": "Right",
-"b": "Wrong",
-"p": 0.46
+"b": "Wrong"
+},
+"emoji": "🌐",
+"kind": "headline"
 },
 {
 "id": "q035",
@@ -382,10 +620,17 @@
 "circles": [
 "IN"
 ],
+"q": "The Impact Player rule in the IPL is a hit.",
+"a": "Agree",
+"b": "Disagree",
+"p": 0.45,
+"orig": {
 "q": "The Impact Player rule in the IPL. Hit or flop?",
 "a": "Hit",
-"b": "Flop",
-"p": 0.45
+"b": "Flop"
+},
+"emoji": "🏏",
+"kind": "take"
 },
 {
 "id": "q036",
@@ -393,10 +638,17 @@
 "circles": [
 "IN"
 ],
+"q": "India should play bilateral cricket with Pakistan.",
+"a": "Agree",
+"b": "Disagree",
+"p": 0.45,
+"orig": {
 "q": "Should India play bilateral cricket with Pakistan?",
 "a": "Yes",
-"b": "No",
-"p": 0.45
+"b": "No"
+},
+"emoji": "🏏",
+"kind": "take"
 },
 {
 "id": "q037",
@@ -404,10 +656,17 @@
 "circles": [
 "IN"
 ],
+"q": "More teams in the IPL are a good thing.",
+"a": "Agree",
+"b": "Disagree",
+"p": 0.48,
+"orig": {
 "q": "More teams in the IPL. Good or bad?",
 "a": "Good",
-"b": "Bad",
-"p": 0.48
+"b": "Bad"
+},
+"emoji": "🏏",
+"kind": "take"
 },
 {
 "id": "q038",
@@ -418,7 +677,14 @@
 "q": "Bigger match-winner: Dhoni or Kohli?",
 "a": "Dhoni",
 "b": "Kohli",
-"p": 0.5
+"p": 0.5,
+"orig": {
+"q": "Bigger match-winner: Dhoni or Kohli?",
+"a": "Dhoni",
+"b": "Kohli"
+},
+"emoji": "🏏",
+"kind": "vs"
 },
 {
 "id": "q039",
@@ -426,10 +692,17 @@
 "circles": [
 "IN"
 ],
+"q": "A two-month IPL window is good for cricket.",
+"a": "Agree",
+"b": "Disagree",
+"p": 0.55,
+"orig": {
 "q": "Two-month IPL window. Good for cricket or bad?",
 "a": "Good",
-"b": "Bad",
-"p": 0.55
+"b": "Bad"
+},
+"emoji": "🏏",
+"kind": "take"
 },
 {
 "id": "q040",
@@ -437,10 +710,17 @@
 "circles": [
 "US"
 ],
+"q": "Paying college athletes is a good thing.",
+"a": "Agree",
+"b": "Disagree",
+"p": 0.66,
+"orig": {
 "q": "Paying college athletes. Good or bad?",
 "a": "Good",
-"b": "Bad",
-"p": 0.66
+"b": "Bad"
+},
+"emoji": "🎓",
+"kind": "take"
 },
 {
 "id": "q041",
@@ -448,10 +728,17 @@
 "circles": [
 "US"
 ],
+"q": "Resting healthy NBA stars is fair.",
+"a": "Agree",
+"b": "Disagree",
+"p": 0.32,
+"orig": {
 "q": "Resting healthy NBA stars. Fair to fans or unfair?",
 "a": "Fair",
-"b": "Unfair",
-"p": 0.32
+"b": "Unfair"
+},
+"emoji": "🏀",
+"kind": "take"
 },
 {
 "id": "q042",
@@ -462,7 +749,14 @@
 "q": "LeBron or Jordan?",
 "a": "LeBron",
 "b": "Jordan",
-"p": 0.4
+"p": 0.4,
+"orig": {
+"q": "LeBron or Jordan?",
+"a": "LeBron",
+"b": "Jordan"
+},
+"emoji": "🏀",
+"kind": "vs"
 },
 {
 "id": "q043",
@@ -470,10 +764,17 @@
 "circles": [
 "US"
 ],
+"q": "An 18th NFL regular-season game is a good thing.",
+"a": "Agree",
+"b": "Disagree",
+"p": 0.46,
+"orig": {
 "q": "An 18th NFL regular-season game. Good or bad?",
 "a": "Good",
-"b": "Bad",
-"p": 0.46
+"b": "Bad"
+},
+"emoji": "🏈",
+"kind": "take"
 },
 {
 "id": "q044",
@@ -481,10 +782,17 @@
 "circles": [
 "W"
 ],
+"q": "Umpire's call in DRS should stay.",
+"a": "Agree",
+"b": "Disagree",
+"p": 0.48,
+"orig": {
 "q": "Umpire's call in DRS. Keep or scrap?",
 "a": "Keep",
-"b": "Scrap",
-"p": 0.48
+"b": "Scrap"
+},
+"emoji": "🏏",
+"kind": "take"
 },
 {
 "id": "q045",
@@ -495,7 +803,14 @@
 "q": "Which is real cricket: T20 or Tests?",
 "a": "T20",
 "b": "Tests",
-"p": 0.36
+"p": 0.36,
+"orig": {
+"q": "Which is real cricket: T20 or Tests?",
+"a": "T20",
+"b": "Tests"
+},
+"emoji": "🏏",
+"kind": "vs"
 },
 {
 "id": "q046",
@@ -503,10 +818,17 @@
 "circles": [
 "W"
 ],
+"q": "VAR in football is a hit.",
+"a": "Agree",
+"b": "Disagree",
+"p": 0.42,
+"orig": {
 "q": "VAR in football. Hit or flop?",
 "a": "Hit",
-"b": "Flop",
-"p": 0.42
+"b": "Flop"
+},
+"emoji": "⚽",
+"kind": "take"
 },
 {
 "id": "q047",
@@ -514,10 +836,17 @@
 "circles": [
 "W"
 ],
+"q": "A 48-team World Cup is a good thing.",
+"a": "Agree",
+"b": "Disagree",
+"p": 0.45,
+"orig": {
 "q": "A 48-team World Cup. Good decision or bad?",
 "a": "Good",
-"b": "Bad",
-"p": 0.45
+"b": "Bad"
+},
+"emoji": "⚽",
+"kind": "take"
 },
 {
 "id": "q048",
@@ -528,7 +857,14 @@
 "q": "Messi or Ronaldo?",
 "a": "Messi",
 "b": "Ronaldo",
-"p": 0.58
+"p": 0.58,
+"orig": {
+"q": "Messi or Ronaldo?",
+"a": "Messi",
+"b": "Ronaldo"
+},
+"emoji": "⚽",
+"kind": "vs"
 },
 {
 "id": "q049",
@@ -536,10 +872,17 @@
 "circles": [
 "W"
 ],
+"q": "Esports belong at the Olympics.",
+"a": "Agree",
+"b": "Disagree",
+"p": 0.37,
+"orig": {
 "q": "Esports at the Olympics. Yes or no?",
 "a": "Yes",
-"b": "No",
-"p": 0.37
+"b": "No"
+},
+"emoji": "🎮",
+"kind": "take"
 },
 {
 "id": "q050",
@@ -547,10 +890,17 @@
 "circles": [
 "W"
 ],
+"q": "Day-night Tests are a hit.",
+"a": "Agree",
+"b": "Disagree",
+"p": 0.58,
+"orig": {
 "q": "Day-night Tests. Hit or flop?",
 "a": "Hit",
-"b": "Flop",
-"p": 0.58
+"b": "Flop"
+},
+"emoji": "🏏",
+"kind": "take"
 },
 {
 "id": "q051",
@@ -558,10 +908,17 @@
 "circles": [
 "W"
 ],
+"q": "Sprint races in F1 make it better.",
+"a": "Agree",
+"b": "Disagree",
+"p": 0.43,
+"orig": {
 "q": "Sprint races in F1. Better or worse?",
 "a": "Better",
-"b": "Worse",
-"p": 0.43
+"b": "Worse"
+},
+"emoji": "🏎️",
+"kind": "take"
 },
 {
 "id": "q052",
@@ -569,10 +926,17 @@
 "circles": [
 "IN"
 ],
+"q": "Pan-India films are a hit.",
+"a": "Agree",
+"b": "Disagree",
+"p": 0.52,
+"orig": {
 "q": "Pan-India films. Still a hit trend or tired?",
 "a": "Hit",
-"b": "Tired",
-"p": 0.52
+"b": "Tired"
+},
+"emoji": "🎬",
+"kind": "take"
 },
 {
 "id": "q053",
@@ -580,10 +944,17 @@
 "circles": [
 "IN"
 ],
+"q": "Remaking South hits in Hindi is a good thing.",
+"a": "Agree",
+"b": "Disagree",
+"p": 0.3,
+"orig": {
 "q": "Remaking South hits in Hindi. Good idea or bad?",
 "a": "Good",
-"b": "Bad",
-"p": 0.3
+"b": "Bad"
+},
+"emoji": "🇮🇳",
+"kind": "take"
 },
 {
 "id": "q054",
@@ -591,10 +962,17 @@
 "circles": [
 "IN"
 ],
+"q": "Governments capping ticket prices is a good thing.",
+"a": "Agree",
+"b": "Disagree",
+"p": 0.68,
+"orig": {
 "q": "Governments capping ticket prices. Good or bad?",
 "a": "Good",
-"b": "Bad",
-"p": 0.68
+"b": "Bad"
+},
+"emoji": "🎬",
+"kind": "take"
 },
 {
 "id": "q055",
@@ -602,10 +980,17 @@
 "circles": [
 "IN"
 ],
+"q": "Songs in every film should stay.",
+"a": "Agree",
+"b": "Disagree",
+"p": 0.6,
+"orig": {
 "q": "Songs in every film. Keep or drop?",
 "a": "Keep",
-"b": "Drop",
-"p": 0.6
+"b": "Drop"
+},
+"emoji": "🎬",
+"kind": "take"
 },
 {
 "id": "q056",
@@ -616,7 +1001,14 @@
 "q": "Rajini or Kamal?",
 "a": "Rajini",
 "b": "Kamal",
-"p": 0.56
+"p": 0.56,
+"orig": {
+"q": "Rajini or Kamal?",
+"a": "Rajini",
+"b": "Kamal"
+},
+"emoji": "🎬",
+"kind": "vs"
 },
 {
 "id": "q057",
@@ -624,10 +1016,17 @@
 "circles": [
 "IN"
 ],
+"q": "Two-part films are fair.",
+"a": "Agree",
+"b": "Disagree",
+"p": 0.4,
+"orig": {
 "q": "Two-part films. Fair to the audience or unfair?",
 "a": "Fair",
-"b": "Unfair",
-"p": 0.4
+"b": "Unfair"
+},
+"emoji": "🎬",
+"kind": "take"
 },
 {
 "id": "q058",
@@ -635,10 +1034,17 @@
 "circles": [
 "US"
 ],
+"q": "Superhero films are a hit.",
+"a": "Agree",
+"b": "Disagree",
+"p": 0.32,
+"orig": {
 "q": "Superhero films. Still a hit or fading?",
 "a": "Hit",
-"b": "Fading",
-"p": 0.32
+"b": "Fading"
+},
+"emoji": "🎬",
+"kind": "take"
 },
 {
 "id": "q059",
@@ -646,10 +1052,17 @@
 "circles": [
 "US"
 ],
+"q": "The Oscars still matter.",
+"a": "Agree",
+"b": "Disagree",
+"p": 0.4,
+"orig": {
 "q": "The Oscars. Still matter or not?",
 "a": "Matter",
-"b": "Not",
-"p": 0.4
+"b": "Not"
+},
+"emoji": "🏆",
+"kind": "take"
 },
 {
 "id": "q060",
@@ -657,10 +1070,17 @@
 "circles": [
 "US"
 ],
+"q": "Rebooting 90s shows is a good thing.",
+"a": "Agree",
+"b": "Disagree",
+"p": 0.38,
+"orig": {
 "q": "Rebooting 90s shows. Good or bad?",
 "a": "Good",
-"b": "Bad",
-"p": 0.38
+"b": "Bad"
+},
+"emoji": "🎬",
+"kind": "take"
 },
 {
 "id": "q061",
@@ -668,10 +1088,17 @@
 "circles": [
 "US"
 ],
+"q": "Live-action remakes of animated classics are a hit.",
+"a": "Agree",
+"b": "Disagree",
+"p": 0.35,
+"orig": {
 "q": "Live-action remakes of animated classics. Hit or flop?",
 "a": "Hit",
-"b": "Flop",
-"p": 0.35
+"b": "Flop"
+},
+"emoji": "🎬",
+"kind": "take"
 },
 {
 "id": "q062",
@@ -679,10 +1106,17 @@
 "circles": [
 "W"
 ],
+"q": "AI-made actors in films should be accepted.",
+"a": "Agree",
+"b": "Disagree",
+"p": 0.3,
+"orig": {
 "q": "AI-made actors in films. Accept or reject?",
 "a": "Accept",
-"b": "Reject",
-"p": 0.3
+"b": "Reject"
+},
+"emoji": "🤖",
+"kind": "take"
 },
 {
 "id": "q063",
@@ -690,10 +1124,17 @@
 "circles": [
 "W"
 ],
+"q": "There are too many sequels.",
+"a": "Agree",
+"b": "Disagree",
+"p": 0.7,
+"orig": {
 "q": "Are there too many sequels?",
 "a": "Yes",
-"b": "No",
-"p": 0.7
+"b": "No"
+},
+"emoji": "🎬",
+"kind": "take"
 },
 {
 "id": "q064",
@@ -704,7 +1145,14 @@
 "q": "A big release: theatre or streaming?",
 "a": "Theatre",
 "b": "Streaming",
-"p": 0.55
+"p": 0.55,
+"orig": {
+"q": "A big release: theatre or streaming?",
+"a": "Theatre",
+"b": "Streaming"
+},
+"emoji": "🎬",
+"kind": "vs"
 },
 {
 "id": "q065",
@@ -712,10 +1160,17 @@
 "circles": [
 "W"
 ],
+"q": "Three-hour films are worth it.",
+"a": "Agree",
+"b": "Disagree",
+"p": 0.45,
+"orig": {
 "q": "Three-hour films. Worth it or too long?",
 "a": "Worth it",
-"b": "Too long",
-"p": 0.45
+"b": "Too long"
+},
+"emoji": "🎬",
+"kind": "take"
 },
 {
 "id": "q066",
@@ -726,7 +1181,14 @@
 "q": "Subtitles or dubbing?",
 "a": "Subtitles",
 "b": "Dubbing",
-"p": 0.6
+"p": 0.6,
+"orig": {
+"q": "Subtitles or dubbing?",
+"a": "Subtitles",
+"b": "Dubbing"
+},
+"emoji": "🎬",
+"kind": "vs"
 },
 {
 "id": "q067",
@@ -734,10 +1196,17 @@
 "circles": [
 "W"
 ],
-"q": "A new season: all at once or weekly?",
+"q": "A new season: all at once or weekly.",
 "a": "All at once",
 "b": "Weekly",
-"p": 0.52
+"p": 0.52,
+"orig": {
+"q": "A new season: all at once or weekly?",
+"a": "All at once",
+"b": "Weekly"
+},
+"emoji": "🎬",
+"kind": "headline"
 },
 {
 "id": "q068",
@@ -748,7 +1217,14 @@
 "q": "Book first or film first?",
 "a": "Book",
 "b": "Film",
-"p": 0.48
+"p": 0.48,
+"orig": {
+"q": "Book first or film first?",
+"a": "Book",
+"b": "Film"
+},
+"emoji": "🎬",
+"kind": "vs"
 },
 {
 "id": "q069",
@@ -756,10 +1232,17 @@
 "circles": [
 "IN"
 ],
-"q": "Small fees on UPI payments. Fair or unfair?",
+"q": "Small fees on UPI payments.",
 "a": "Fair",
 "b": "Unfair",
-"p": 0.27
+"p": 0.27,
+"orig": {
+"q": "Small fees on UPI payments. Fair or unfair?",
+"a": "Fair",
+"b": "Unfair"
+},
+"emoji": "💳",
+"kind": "headline"
 },
 {
 "id": "q070",
@@ -767,10 +1250,17 @@
 "circles": [
 "IN"
 ],
+"q": "Ten-minute delivery.",
+"a": "Good move",
+"b": "Bad move",
+"p": 0.5,
+"orig": {
 "q": "Ten-minute delivery. Good for cities or bad?",
 "a": "Good",
-"b": "Bad",
-"p": 0.5
+"b": "Bad"
+},
+"emoji": "🛵",
+"kind": "headline"
 },
 {
 "id": "q071",
@@ -781,7 +1271,14 @@
 "q": "At 25: a startup or a steady job?",
 "a": "Startup",
 "b": "Steady job",
-"p": 0.45
+"p": 0.45,
+"orig": {
+"q": "At 25: a startup or a steady job?",
+"a": "Startup",
+"b": "Steady job"
+},
+"emoji": "💼",
+"kind": "vs"
 },
 {
 "id": "q072",
@@ -789,10 +1286,17 @@
 "circles": [
 "IN"
 ],
+"q": "An IT job is still the safest bet.",
+"a": "Agree",
+"b": "Disagree",
+"p": 0.4,
+"orig": {
 "q": "Is an IT job still the safest bet?",
 "a": "Yes",
-"b": "No",
-"p": 0.4
+"b": "No"
+},
+"emoji": "💼",
+"kind": "take"
 },
 {
 "id": "q073",
@@ -803,7 +1307,14 @@
 "q": "Property or mutual funds for ten years?",
 "a": "Property",
 "b": "Mutual funds",
-"p": 0.47
+"p": 0.47,
+"orig": {
+"q": "Property or mutual funds for ten years?",
+"a": "Property",
+"b": "Mutual funds"
+},
+"emoji": "🏠",
+"kind": "vs"
 },
 {
 "id": "q074",
@@ -811,10 +1322,17 @@
 "circles": [
 "US"
 ],
-"q": "Tipping culture. Gone too far or fair?",
+"q": "Tipping culture.",
 "a": "Too far",
 "b": "Fair",
-"p": 0.72
+"p": 0.72,
+"orig": {
+"q": "Tipping culture. Gone too far or fair?",
+"a": "Too far",
+"b": "Fair"
+},
+"emoji": "💳",
+"kind": "headline"
 },
 {
 "id": "q075",
@@ -822,10 +1340,17 @@
 "circles": [
 "US"
 ],
-"q": "A college degree. Worth the debt or not?",
+"q": "A college degree.",
 "a": "Worth it",
 "b": "Not worth it",
-"p": 0.45
+"p": 0.45,
+"orig": {
+"q": "A college degree. Worth the debt or not?",
+"a": "Worth it",
+"b": "Not worth it"
+},
+"emoji": "🎓",
+"kind": "headline"
 },
 {
 "id": "q076",
@@ -833,10 +1358,17 @@
 "circles": [
 "US"
 ],
+"q": "Breaking up big tech companies.",
+"a": "Right call",
+"b": "Wrong call",
+"p": 0.5,
+"orig": {
 "q": "Breaking up big tech companies. Right or wrong?",
 "a": "Right",
-"b": "Wrong",
-"p": 0.5
+"b": "Wrong"
+},
+"emoji": "💰",
+"kind": "headline"
 },
 {
 "id": "q077",
@@ -844,10 +1376,17 @@
 "circles": [
 "US"
 ],
-"q": "Four days at the same pay. Would it work?",
+"q": "Four days at the same pay.",
 "a": "Would work",
 "b": "Wouldn't",
-"p": 0.6
+"p": 0.6,
+"orig": {
+"q": "Four days at the same pay. Would it work?",
+"a": "Would work",
+"b": "Wouldn't"
+},
+"emoji": "💼",
+"kind": "headline"
 },
 {
 "id": "q078",
@@ -858,7 +1397,14 @@
 "q": "Work from home or the office?",
 "a": "Home",
 "b": "Office",
-"p": 0.62
+"p": 0.62,
+"orig": {
+"q": "Work from home or the office?",
+"a": "Home",
+"b": "Office"
+},
+"emoji": "🏠",
+"kind": "vs"
 },
 {
 "id": "q079",
@@ -866,10 +1412,17 @@
 "circles": [
 "W"
 ],
+"q": "A 70-hour work week is sometimes right.",
+"a": "Agree",
+"b": "Disagree",
+"p": 0.27,
+"orig": {
 "q": "Is a 70-hour work week ever right?",
 "a": "Yes",
-"b": "No",
-"p": 0.27
+"b": "No"
+},
+"emoji": "💼",
+"kind": "take"
 },
 {
 "id": "q080",
@@ -877,10 +1430,17 @@
 "circles": [
 "W"
 ],
-"q": "Crypto. Future of money or bubble?",
+"q": "Crypto.",
 "a": "Future",
 "b": "Bubble",
-"p": 0.36
+"p": 0.36,
+"orig": {
+"q": "Crypto. Future of money or bubble?",
+"a": "Future",
+"b": "Bubble"
+},
+"emoji": "🪙",
+"kind": "headline"
 },
 {
 "id": "q081",
@@ -888,10 +1448,17 @@
 "circles": [
 "W"
 ],
+"q": "Capping CEO pay.",
+"a": "Right call",
+"b": "Wrong call",
+"p": 0.58,
+"orig": {
 "q": "Capping CEO pay. Right or wrong?",
 "a": "Right",
-"b": "Wrong",
-"p": 0.58
+"b": "Wrong"
+},
+"emoji": "💼",
+"kind": "headline"
 },
 {
 "id": "q082",
@@ -902,7 +1469,14 @@
 "q": "Buy a home, or rent and invest?",
 "a": "Buy",
 "b": "Rent and invest",
-"p": 0.57
+"p": 0.57,
+"orig": {
+"q": "Buy a home, or rent and invest?",
+"a": "Buy",
+"b": "Rent and invest"
+},
+"emoji": "🏠",
+"kind": "vs"
 },
 {
 "id": "q083",
@@ -913,7 +1487,14 @@
 "q": "Gold or stocks for the next ten years?",
 "a": "Gold",
 "b": "Stocks",
-"p": 0.4
+"p": 0.4,
+"orig": {
+"q": "Gold or stocks for the next ten years?",
+"a": "Gold",
+"b": "Stocks"
+},
+"emoji": "🪙",
+"kind": "vs"
 },
 {
 "id": "q084",
@@ -924,7 +1505,14 @@
 "q": "Cash or cashless?",
 "a": "Cash",
 "b": "Cashless",
-"p": 0.3
+"p": 0.3,
+"orig": {
+"q": "Cash or cashless?",
+"a": "Cash",
+"b": "Cashless"
+},
+"emoji": "💳",
+"kind": "vs"
 },
 {
 "id": "q085",
@@ -932,10 +1520,17 @@
 "circles": [
 "W"
 ],
-"q": "Subscriptions for everything. Fine or fed up?",
+"q": "Subscriptions for everything.",
 "a": "Fine",
 "b": "Fed up",
-"p": 0.3
+"p": 0.3,
+"orig": {
+"q": "Subscriptions for everything. Fine or fed up?",
+"a": "Fine",
+"b": "Fed up"
+},
+"emoji": "💳",
+"kind": "headline"
 },
 {
 "id": "q086",
@@ -943,10 +1538,17 @@
 "circles": [
 "IN"
 ],
-"q": "Should India build its own AI models or use global ones?",
+"q": "Should India build its own AI models or use global ones.",
 "a": "Build",
 "b": "Use global",
-"p": 0.68
+"p": 0.68,
+"orig": {
+"q": "Should India build its own AI models or use global ones?",
+"a": "Build",
+"b": "Use global"
+},
+"emoji": "🤖",
+"kind": "headline"
 },
 {
 "id": "q087",
@@ -954,10 +1556,17 @@
 "circles": [
 "IN"
 ],
+"q": "Aadhaar linked to everything is a good thing.",
+"a": "Agree",
+"b": "Disagree",
+"p": 0.5,
+"orig": {
 "q": "Aadhaar linked to everything. Good or bad?",
 "a": "Good",
-"b": "Bad",
-"p": 0.5
+"b": "Bad"
+},
+"emoji": "🇮🇳",
+"kind": "take"
 },
 {
 "id": "q088",
@@ -965,10 +1574,17 @@
 "circles": [
 "IN"
 ],
+"q": "Coding in school from class six is a good thing.",
+"a": "Agree",
+"b": "Disagree",
+"p": 0.7,
+"orig": {
 "q": "Coding in school from class six. Good or bad?",
 "a": "Good",
-"b": "Bad",
-"p": 0.7
+"b": "Bad"
+},
+"emoji": "🎓",
+"kind": "take"
 },
 {
 "id": "q089",
@@ -976,10 +1592,17 @@
 "circles": [
 "US"
 ],
+"q": "Banning TikTok was the right call.",
+"a": "Agree",
+"b": "Disagree",
+"p": 0.45,
+"orig": {
 "q": "Banning TikTok. Right or wrong?",
 "a": "Right",
-"b": "Wrong",
-"p": 0.45
+"b": "Wrong"
+},
+"emoji": "🌐",
+"kind": "take"
 },
 {
 "id": "q090",
@@ -987,10 +1610,17 @@
 "circles": [
 "US"
 ],
+"q": "ID checks for kids on social media are the right call.",
+"a": "Agree",
+"b": "Disagree",
+"p": 0.6,
+"orig": {
 "q": "ID checks for kids on social media. Right or wrong?",
 "a": "Right",
-"b": "Wrong",
-"p": 0.6
+"b": "Wrong"
+},
+"emoji": "🌐",
+"kind": "take"
 },
 {
 "id": "q091",
@@ -998,10 +1628,17 @@
 "circles": [
 "US"
 ],
+"q": "Robotaxis in every city are ready.",
+"a": "Agree",
+"b": "Disagree",
+"p": 0.38,
+"orig": {
 "q": "Robotaxis in every city. Ready or not yet?",
 "a": "Ready",
-"b": "Not yet",
-"p": 0.38
+"b": "Not yet"
+},
+"emoji": "🚗",
+"kind": "take"
 },
 {
 "id": "q092",
@@ -1009,10 +1646,17 @@
 "circles": [
 "W"
 ],
-"q": "AI at work. Helper or threat?",
+"q": "AI at work.",
 "a": "Helper",
 "b": "Threat",
-"p": 0.55
+"p": 0.55,
+"orig": {
+"q": "AI at work. Helper or threat?",
+"a": "Helper",
+"b": "Threat"
+},
+"emoji": "🤖",
+"kind": "headline"
 },
 {
 "id": "q093",
@@ -1023,7 +1667,14 @@
 "q": "iPhone or Android?",
 "a": "iPhone",
 "b": "Android",
-"p": 0.5
+"p": 0.5,
+"orig": {
+"q": "iPhone or Android?",
+"a": "iPhone",
+"b": "Android"
+},
+"emoji": "📱",
+"kind": "vs"
 },
 {
 "id": "q094",
@@ -1031,10 +1682,17 @@
 "circles": [
 "W"
 ],
+"q": "AI-made content should carry a label by law.",
+"a": "Agree",
+"b": "Disagree",
+"p": 0.74,
+"orig": {
 "q": "A legal label on AI-made content. Yes or no?",
 "a": "Yes",
-"b": "No",
-"p": 0.74
+"b": "No"
+},
+"emoji": "🤖",
+"kind": "take"
 },
 {
 "id": "q095",
@@ -1042,10 +1700,17 @@
 "circles": [
 "W"
 ],
+"q": "Social media is a good thing.",
+"a": "Agree",
+"b": "Disagree",
+"p": 0.42,
+"orig": {
 "q": "Social media. Net good or net bad?",
 "a": "Good",
-"b": "Bad",
-"p": 0.42
+"b": "Bad"
+},
+"emoji": "🌐",
+"kind": "take"
 },
 {
 "id": "q096",
@@ -1053,10 +1718,17 @@
 "circles": [
 "W"
 ],
+"q": "Electric cars are ready.",
+"a": "Agree",
+"b": "Disagree",
+"p": 0.5,
+"orig": {
 "q": "Electric cars. Ready now or not yet?",
 "a": "Ready",
-"b": "Not yet",
-"p": 0.5
+"b": "Not yet"
+},
+"emoji": "🚗",
+"kind": "take"
 },
 {
 "id": "q097",
@@ -1064,10 +1736,17 @@
 "circles": [
 "W"
 ],
+"q": "Phones in classrooms should be banned.",
+"a": "Agree",
+"b": "Disagree",
+"p": 0.66,
+"orig": {
 "q": "Phones in classrooms. Ban or allow?",
 "a": "Ban",
-"b": "Allow",
-"p": 0.66
+"b": "Allow"
+},
+"emoji": "📱",
+"kind": "take"
 },
 {
 "id": "q098",
@@ -1075,10 +1754,17 @@
 "circles": [
 "W"
 ],
+"q": "An AI doctor's first opinion can be trusted.",
+"a": "Agree",
+"b": "Disagree",
+"p": 0.45,
+"orig": {
 "q": "Would you trust an AI doctor's first opinion?",
 "a": "Trust",
-"b": "Don't",
-"p": 0.45
+"b": "Don't"
+},
+"emoji": "🤖",
+"kind": "take"
 },
 {
 "id": "q099",
@@ -1089,7 +1775,14 @@
 "q": "Go to Mars, or fix Earth first?",
 "a": "Mars",
 "b": "Earth first",
-"p": 0.27
+"p": 0.27,
+"orig": {
+"q": "Go to Mars, or fix Earth first?",
+"a": "Mars",
+"b": "Earth first"
+},
+"emoji": "🚀",
+"kind": "vs"
 },
 {
 "id": "q100",
@@ -1097,10 +1790,17 @@
 "circles": [
 "W"
 ],
+"q": "Foldable phones are a hit.",
+"a": "Agree",
+"b": "Disagree",
+"p": 0.46,
+"orig": {
 "q": "Foldable phones. Hit or flop?",
 "a": "Hit",
-"b": "Flop",
-"p": 0.46
+"b": "Flop"
+},
+"emoji": "📱",
+"kind": "take"
 },
 {
 "id": "q101",
@@ -1108,10 +1808,17 @@
 "circles": [
 "W"
 ],
-"q": "Smart glasses. Next big thing or gimmick?",
+"q": "Smart glasses.",
 "a": "Next big thing",
 "b": "Gimmick",
-"p": 0.37
+"p": 0.37,
+"orig": {
+"q": "Smart glasses. Next big thing or gimmick?",
+"a": "Next big thing",
+"b": "Gimmick"
+},
+"emoji": "🕶️",
+"kind": "headline"
 },
 {
 "id": "q102",
@@ -1119,10 +1826,17 @@
 "circles": [
 "W"
 ],
+"q": "Robot surgeons operating from another city can be trusted.",
+"a": "Agree",
+"b": "Disagree",
+"p": 0.48,
+"orig": {
 "q": "Robot surgeons operating from another city. Trust or not?",
 "a": "Trust",
-"b": "Not",
-"p": 0.48
+"b": "Not"
+},
+"emoji": "🤖",
+"kind": "take"
 }
 ]
 }
