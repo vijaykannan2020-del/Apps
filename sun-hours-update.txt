@@ -59,3 +59,4 @@ update 38: icons v2, sky 2026-12-07T05:21:01Z
 2026-12-07T23:03:45Z update 58: restart only after a loss
 2026-12-07T23:56:12Z update 59: picture instructions
 2026-12-08T00:07:23Z update 60: how to play pages
+2026-12-08T01:56:12Z update 61: play-test fixes
