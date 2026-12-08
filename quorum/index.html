@@ -640,7 +640,7 @@ const Room = (() => {
   let lights = {}, cones = {};
   let target = { c: 0, a: 0, b: 0, w: 0 }, cur = { c: 0, a: 0, b: 0, w: 0 };
   let running = false, last = 0, reduce = false, userId = 0, W = 300, H = 300, clock = 0;
-  let winnerSpot = null, spotId = null;
+  let winnerSpot = null, spotId = null, fxToken = 0;
 
   /* Seats: a sunflower disc so a crowd of any size looks natural. */
   function disc(i, n, cx, cz, radius) {
@@ -726,6 +726,11 @@ const Room = (() => {
     const benchMat = new THREE.MeshStandardMaterial({ color: 0x1f1f24, roughness: .7 });
     [-SIDE_X, SIDE_X].forEach(x => { const b = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.5, 0.5), benchMat); b.position.set(x, 0.25, -2.6); b.castShadow = true; b.receiveShadow = true; scene.add(b); });
 
+    // A banner behind each side of the field.
+    [[-SIDE_X, 0xb9a4ff], [SIDE_X, 0xffd84d]].forEach(([x, col]) => {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 3, 8), new THREE.MeshStandardMaterial({ color: 0x55555f, roughness: .5 })); pole.position.set(x, 1.5, -2.35); scene.add(pole);
+      const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.6), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .8, side: THREE.DoubleSide })); flag.position.set(x + (x < 0 ? 0.5 : -0.5), 2.62, -2.35); scene.add(flag);
+    });
     scene.add(new THREE.HemisphereLight(0x9a8cff, 0x05060a, 0.22));
     lights.c = makeSpot(0xfff0b0, 0, 0, 0.36);
     lights.a = makeSpot(0xb9a4ff, -SIDE_X, 0, 0.3);
@@ -739,25 +744,28 @@ const Room = (() => {
     cones.w = makeCone(0xffffff, 0, 0, 0.8, tex);
   }
 
-  let bodyGeo, headGeo, ringGeo;
+  /* A miniature soldier: tunic, head, helmet with crest, round shield and spear.
+     The shield and crest take the colour of the side the soldier ends up on. */
+  let G3 = null;
   function makeFigure(isUser) {
-    if (!bodyGeo) {
-      const pts = [[0, 0], [0.25, 0], [0.26, 0.05], [0.21, 0.38], [0.15, 0.68], [0.1, 0.78], [0, 0.8]].map(p => new THREE.Vector2(p[0], p[1]));
-      bodyGeo = new THREE.LatheGeometry(pts, 20);
-      headGeo = new THREE.SphereGeometry(0.165, 20, 16);
-      ringGeo = new THREE.RingGeometry(0.34, 0.4, 40);
+    if (!G3) {
+      const pts = [[0, 0], [0.22, 0], [0.24, 0.05], [0.19, 0.36], [0.17, 0.62], [0.1, 0.76], [0, 0.78]].map(p => new THREE.Vector2(p[0], p[1]));
+      G3 = { body: new THREE.LatheGeometry(pts, 18), head: new THREE.SphereGeometry(0.15, 18, 14), helm: new THREE.SphereGeometry(0.175, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.55),
+        crest: new THREE.BoxGeometry(0.04, 0.13, 0.3), shield: new THREE.CylinderGeometry(0.2, 0.2, 0.045, 22), boss: new THREE.SphereGeometry(0.055, 10, 8),
+        spear: new THREE.CylinderGeometry(0.014, 0.014, 1.3, 6), tip: new THREE.ConeGeometry(0.04, 0.16, 8), ring: new THREE.RingGeometry(0.34, 0.4, 40) };
     }
-    const mat = new THREE.MeshStandardMaterial({ color: isUser ? 0xffffff : 0xb9bfce, roughness: isUser ? .35 : .62, metalness: .05, transparent: true, opacity: 1, emissive: isUser ? 0x555555 : 0x000000 });
-    const g = new THREE.Group();
-    const body = new THREE.Mesh(bodyGeo, mat); body.castShadow = true;
-    const head = new THREE.Mesh(headGeo, mat); head.position.y = 0.95; head.castShadow = true;
-    g.add(body, head);
-    let lock = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0 }));
-    lock.position.y = 1.28; g.add(lock);
-    if (isUser) { const r = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .9 })); r.rotation.x = -Math.PI / 2; r.position.y = 0.02; g.add(r); }
-    g.scale.setScalar(1.22);
+    const mat = new THREE.MeshStandardMaterial({ color: isUser ? 0xffffff : 0xb4b4c2, roughness: isUser ? .35 : .6, metalness: .1, transparent: true, opacity: 1, emissive: isUser ? 0x555555 : 0x000000 });
+    const smat = new THREE.MeshStandardMaterial({ color: 0x7d7d8a, roughness: .4, metalness: .35, transparent: true, opacity: 1 });
+    const g = new THREE.Group(); g.rotation.order = 'YXZ';
+    const add = (geo, m, x, y, z, shadow) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); if (shadow) o.castShadow = true; g.add(o); return o; };
+    add(G3.body, mat, 0, 0, 0, true); add(G3.head, mat, 0, 0.9, 0, true); add(G3.helm, smat, 0, 0.92, 0, false); add(G3.crest, smat, 0, 1.12, 0, false);
+    const sh = add(G3.shield, smat, -0.2, 0.48, 0.2, true); sh.rotation.x = Math.PI / 2; add(G3.boss, mat, -0.2, 0.48, 0.235, false);
+    add(G3.spear, mat, 0.25, 0.68, 0.05, false); add(G3.tip, smat, 0.25, 1.4, 0.05, false);
+    const lock = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0 })); lock.position.y = 1.62; g.add(lock);
+    if (isUser) { const r = new THREE.Mesh(G3.ring, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .9 })); r.rotation.x = -Math.PI / 2; r.position.y = 0.02; g.add(r); }
+    g.scale.setScalar(1.15);
     scene.add(g);
-    return { g, mat, lock };
+    return { g, mat, smat, lock };
   }
 
   /* Fill the room. Figures walk in from the dark at the back. */
@@ -765,25 +773,41 @@ const Room = (() => {
     clear(); userId = uid; spotId = null;
     players.forEach((p, i) => {
       const seat = disc(i, players.length, 0, 0, 1.85);
-      const f = { id: p.id, isUser: p.isUser, x: (Math.random() - .5) * 9, z: -7.5 - Math.random() * 2, tx: seat.x, tz: seat.z, op: 0, top: 1, delay: 999, moving: false, locked: 0, gone: false, phase: Math.random() * 6 };
+      const f = { id: p.id, isUser: p.isUser, x: (Math.random() - .5) * 9, z: -7.5 - Math.random() * 2, tx: seat.x, tz: seat.z, op: 0, top: 1, delay: 999, moving: false, locked: 0, gone: false, side: null, ry: 0, fall: false, fadeAt: 0, phase: Math.random() * 6 };
       if (three) Object.assign(f, makeFigure(p.isUser));
       figs.set(p.id, f);
     });
   }
   function enter(id, delayMs) { const f = figs.get(id); if (f) { f.delay = delayMs / 1000; f.top = 1; if (reduce) { f.x = f.tx; f.z = f.tz; } } }
   function clear() {
-    if (three) figs.forEach(f => { scene.remove(f.g); f.mat.dispose(); });
+    fxToken++; if (three) figs.forEach(f => { scene.remove(f.g); f.mat.dispose(); f.smat.dispose(); });
     figs.clear();
   }
 
+  /* Turn soldiers to face the enemy and paint their shields in their side's colour. */
+  function face(ids, side) {
+    ids.forEach(id => { const f = figs.get(id); if (!f) return; f.side = side; f.ry = side === 'a' ? Math.PI / 2 : side === 'b' ? -Math.PI / 2 : 0; if (three) f.smat.color.setHex(side === 'a' ? 0xb9a4ff : side === 'b' ? 0xffd84d : 0x7d7d8a); });
+  }
+  /* The two sides charge, the losing soldiers fall, and the winners march back to their ground. */
+  function battle(outIds) {
+    const tk = ++fxToken;
+    const sided = [...figs.values()].filter(f => f.side && !f.gone);
+    const both = sided.some(f => f.side === 'a') && sided.some(f => f.side === 'b');
+    const topple = () => outIds.forEach(id => { const f = figs.get(id); if (!f) return; f.fall = true; f.gone = true; f.fadeAt = clock + 1.0; if (reduce) f.top = 0; });
+    if (!both || reduce) { topple(); return; }
+    sided.forEach(f => { f.hx = f.tx; f.hz = f.tz; f.tx = (f.side === 'a' ? -1 : 1) * (0.32 + Math.random() * 0.95); f.tz = f.tz * 0.9 + (Math.random() - .5) * 0.3; f.delay = Math.random() * 0.18; });
+    setTimeout(() => { if (tk === fxToken) topple(); }, 800);
+    setTimeout(() => { if (tk === fxToken) sided.forEach(f => { if (!f.fall) { f.tx = f.hx; f.tz = f.hz; } }); }, 1700);
+  }
   function arrange(ids, cx, cz, radius) { ids.forEach((id, i) => { const f = figs.get(id); if (!f) return; const s = disc(i, ids.length, cx, cz, radius); f.tx = s.x; f.tz = s.z; f.delay = Math.random() * 0.35; }); }
-  function gather(aliveIds) { arrange(aliveIds, 0, 0, Math.min(1.85, 0.55 + aliveIds.length * 0.07)); clearLocks(); }
+  function gather(aliveIds) { fxToken++; face(aliveIds, null); arrange(aliveIds, 0, 0, Math.min(1.85, 0.55 + aliveIds.length * 0.07)); clearLocks(); }
   function split(aIds, bIds) {
+    fxToken++; face(aIds, 'a'); face(bIds, 'b');
     arrange(aIds, -SIDE_X, 0, Math.min(1.4, 0.45 + aIds.length * 0.075));
     arrange(bIds, SIDE_X, 0, Math.min(1.4, 0.45 + bIds.length * 0.075));
     clearLocks();
   }
-  function finalStage(ids) { // three on a triangle under one hard light
+  function finalStage(ids) { fxToken++; face(ids, null); // three on a triangle under one hard light
     const pts = [[0, 0.9], [-1.05, -0.6], [1.05, -0.6]];
     ids.forEach((id, i) => { const f = figs.get(id); if (f) { f.tx = pts[i % 3][0]; f.tz = pts[i % 3][1]; f.delay = i * 0.12; } });
     clearLocks();
@@ -831,6 +855,7 @@ const Room = (() => {
     const k = reduce ? 1 : Math.min(1, dt * 3.2);
     for (const key of ['c', 'a', 'b', 'w']) cur[key] += (target[key] - cur[key]) * k;
     figs.forEach(f => {
+      if (f.fall && clock >= f.fadeAt) f.top = 0;
       if (f.delay > 0) { f.delay -= dt; return; }
       const dx = f.tx - f.x, dz = f.tz - f.z, d = Math.hypot(dx, dz);
       f.moving = d > 0.03;
@@ -855,6 +880,9 @@ const Room = (() => {
         f.g.position.set(f.x, bob, f.z);
         f.g.visible = f.op > 0.02;
         f.mat.opacity = f.op;
+        f.smat.opacity = f.op;
+        f.g.rotation.y += (f.ry - f.g.rotation.y) * (reduce ? 1 : 0.14);
+        f.g.rotation.x += ((f.fall ? -1.45 : 0) - f.g.rotation.x) * (reduce ? 1 : 0.11);
         f.lock.material.opacity += ((f.locked ? .95 : 0) - f.lock.material.opacity) * 0.25;
         if (!f.moving && !reduce) f.g.rotation.z = Math.sin(clock * 1.3 + f.phase) * 0.02; else f.g.rotation.z = 0;
       });
@@ -862,7 +890,7 @@ const Room = (() => {
       const me = figs.get(userId);
       if (labelEl) {
         if (me && me.op > 0.5 && !me.gone) {
-          const v = new THREE.Vector3(me.x, 1.78, me.z).project(camera);
+          const v = new THREE.Vector3(me.x, 2.0, me.z).project(camera);
           labelEl.style.transform = `translate(${((v.x + 1) / 2 * W).toFixed(1)}px, ${((1 - v.y) / 2 * H).toFixed(1)}px) translate(-50%,-100%)`;
           labelEl.style.opacity = 1;
         } else labelEl.style.opacity = 0;
@@ -906,12 +934,12 @@ const Room = (() => {
   function stop() { running = false; }
   function setReduce(v) { reduce = !!v; }
 
-  return { idle, init, setPlayers, enter, gather, split, finalStage, leave, setLocked, spotlightOn, mood, start, stop, resize, clear, setReduce, is3d: () => three };
+  return { battle, idle, init, setPlayers, enter, gather, split, finalStage, leave, setLocked, spotlightOn, mood, start, stop, resize, clear, setReduce, is3d: () => three };
 })();
 
 /* ---------- App: saved data, server link, screens, and the flow of a room ---------- */
 (() => {
-  const APP_VERSION = 5;
+  const APP_VERSION = 6;
   const $ = (id) => document.getElementById(id);
   const { TIMER, clamp, rand, shuffle, blankStats, applySummary } = QCore;
   const KEY = 'quorum.v2';
@@ -1085,7 +1113,7 @@ const Room = (() => {
   const COACH = [
     { t: 'A room of strangers', p: 'One tap places you in a random room of up to 25 people. Nobody picks who is in it, and nothing needs choosing first.', run: (ids) => { Room.gather(ids); Room.mood('lobby'); } },
     { t: 'One question, two answers', p: 'It comes from the news or from history. You get 10 seconds, and nobody can see what anyone else picked.', run: (ids) => { Room.gather(ids); Room.mood('ask'); ids.forEach((id, i) => setTimeout(() => Room.setLocked(id), 300 + i * 140)); } },
-    { t: 'The bigger side stays', p: 'When time is up the room splits. If you picked with most people, you stay. The smaller side walks out. No answer, you walk out too.', run: (ids) => { Room.split(ids.slice(0, 8), ids.slice(8)); Room.mood('reveal'); coachTimer = setTimeout(() => { Room.mood('sideA'); Room.leave(ids.slice(8)); }, 1700); } },
+    { t: 'The bigger side stays', p: 'When time is up the room splits. The two sides face each other and the bigger side wins. If you picked with most people, you stay. No answer, you fall too.', run: (ids) => { Room.split(ids.slice(0, 8), ids.slice(8)); Room.mood('reveal'); coachTimer = setTimeout(() => { Room.mood('sideA'); Room.battle(ids.slice(8)); }, 1700); } },
     { t: 'Last three: it flips', p: 'Now agreeing loses. Two pick the same, one stands alone, and the one who stands alone wins the room.', run: (ids) => { Room.leave(ids.slice(3)); Room.finalStage(ids.slice(0, 3)); Room.mood('final'); coachTimer = setTimeout(() => { Room.split([ids[1], ids[2]], [ids[0]]); Room.spotlightOn(ids[0]); Room.mood('winner'); }, 2000); } },
   ];
   let coachStep = 0, coachFirst = false, coachTimer = 0, coachIds = [];
@@ -1297,33 +1325,34 @@ const Room = (() => {
   document.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') choose('a'); if (e.key === 'ArrowRight') choose('b'); });
 
   async function reveal(v) {
-    const r = v.result, q = r.q, me = v.you ? v.you.seat : -1, wasAlive = G.youAlive;
+    const r = v.result, q = r.q, me = v.you ? v.you.seat : -1, wasAlive = G.youAlive, key0 = G.key;
+    // On a slow phone the next question can arrive before this finishes: then skip the rest of the show.
+    const live = () => G && G.key === key0, pause = (ms) => (live() ? wait(ms) : Promise.resolve());
     $('optA').disabled = $('optB').disabled = true; $('verdict').textContent = 'Answers are in.';
     if (G.answered) { $(G.answered === 'a' ? 'optA' : 'optB').classList.add('picked'); }
-    await wait(350);
-    Room.split(r.a, r.b); Room.mood('reveal');
-    await wait(1500);
+    await pause(350);
+    if (live()) { Room.split(r.a, r.b); Room.mood('reveal'); }
+    await pause(1500);
     const total = Math.max(1, r.counts.a + r.counts.b);
-    [['optA', 'a'], ['optB', 'b']].forEach(([id, k]) => { const b = $(id); b.classList.add('shown'); b.classList.remove('dim'); b.querySelector('.cnt').textContent = `${r.counts[k]} picked this`; b.querySelector('.bar').style.width = (r.counts[k] / total * 100) + '%'; });
+    if (live()) [['optA', 'a'], ['optB', 'b']].forEach(([id, k]) => { const b = $(id); b.classList.add('shown'); b.classList.remove('dim'); b.querySelector('.cnt').textContent = `${r.counts[k]} picked this`; b.querySelector('.bar').style.width = (r.counts[k] / total * 100) + '%'; });
     if (r.counts.a + r.counts.b >= 4) { S.pulse.unshift({ q: q.q, a: q.a, b: q.b, ca: r.counts.a, cb: r.counts.b, ts: Date.now() }); S.pulse = S.pulse.slice(0, 30); save(); }
-    await wait(700);
+    await pause(700);
     const side = r.side === 'a' ? q.a : r.side === 'b' ? q.b : '', leaving = r.out.length, wn = r.winner === me ? 'You' : (v.winnerName || 'One player');
     let text = ({
-      majority: `The room said <b>${esc(side)}</b>. ${leaving} ${leaving === 1 ? 'leaves' : 'leave'}.`, tieSpeed: `Dead even. The quicker side stays: <b>${esc(side)}</b>.`,
-      unanimous: `The whole room said <b>${esc(side)}</b>. Nobody leaves.`, replay4: 'Two against two. Nobody leaves. New question.', void: 'Nobody answered. Asking again.',
+      majority: `The room said <b>${esc(side)}</b>. ${leaving} ${leaving === 1 ? 'falls' : 'fall'}.`, tieSpeed: `Dead even. The quicker side stays: <b>${esc(side)}</b>.`,
+      unanimous: `The whole room said <b>${esc(side)}</b>. Nobody falls.`, replay4: 'Two against two. Nobody falls. New question.', void: 'Nobody answered. Asking again.',
       toFinal: 'Time ran out for some. The rest go on.', toDuel: 'Time ran out for some. The rest go on.', finalWin: `Two agreed. <b>${esc(wn)}</b> stood alone.`,
       finalAgain: 'All three agreed. Asking again.', duel: `<b>${esc(wn)}</b> answered first.`, lastStanding: `Only <b>${esc(wn)}</b> answered in time.`,
     })[r.kind] || '';
-    if (r.kind === 'majority' || r.kind === 'tieSpeed') Room.mood(r.side === 'a' ? 'sideA' : 'sideB');
-    if (r.winner !== null) { Room.spotlightOn(r.winner); Room.mood('winner'); }
+    if (live() && (r.kind === 'majority' || r.kind === 'tieSpeed')) Room.mood(r.side === 'a' ? 'sideA' : 'sideB');
+    if (live() && r.winner !== null) { Room.spotlightOn(r.winner); Room.mood('winner'); }
     const outNow = wasAlive && r.out.includes(me);
     if (wasAlive) text += outNow ? ' <span class="bad">You are out.</span>' : r.winner === me ? ' <span class="good">You win the room.</span>' : leaving ? ' <span class="good">You stay.</span>' : '';
-    $('verdict').innerHTML = text;
-    Room.leave(r.out.filter(id => id !== r.winner));
-    $('aliveLabel').textContent = `${v.alive.length} in the room`;
+    if (live()) { $('verdict').innerHTML = text; Room.battle(r.out.filter(id => id !== r.winner)); $('aliveLabel').textContent = `${v.alive.length} in the room`; }
+    else Room.leave(r.out.filter(id => id !== r.winner));
     G.youAlive = v.you ? v.you.alive : false;
     if (r.winner !== null) { await wait(1100); finishRoom(v); return; }
-    if (outNow) { await wait(1700); const s = v.you.summary || {}; fillSheet(({ timeout: 'Out of time', finalMajority: 'You lost the final', duel: 'Beaten to it' })[v.you.outReason] || 'You are out', `Round ${v.you.outRound} · ${v.alive.length} still in the room`, pick(LINES[v.you.outReason] || LINES.minority), s, true); }
+    if (outNow) { await pause(1700); const s = v.you.summary || {}; fillSheet(({ timeout: 'Out of time', finalMajority: 'You lost the final', duel: 'Beaten to it' })[v.you.outReason] || 'You are out', `Round ${v.you.outRound} · ${v.alive.length} still in the room`, pick(LINES[v.you.outReason] || LINES.minority), s, true); }
   }
   function fillSheet(title, who, line, s, canWatch) {
     $('endTitle').textContent = title; $('endWho').textContent = who; $('endLine').textContent = line;
