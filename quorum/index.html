@@ -436,6 +436,8 @@ button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulati
 
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
 <script>
 /* ---------- Built-in copy of the questions and feed, used when the server cannot be reached ---------- */
 const CONTENT = {"questions":[{"id":"q001","topic":"Politics","circles":["W"],"q":"Should voting be compulsory?","a":"Yes","b":"No","p":0.38},{"id":"q002","topic":"Politics","circles":["W"],"q":"A four-day work week made law. Good decision or bad?","a":"Good","b":"Bad","p":0.62},{"id":"q003","topic":"Politics","circles":["W"],"q":"Should heads of government have an upper age limit?","a":"Yes","b":"No","p":0.68},{"id":"q004","topic":"Politics","circles":["W"],"q":"Banning social media for under-16s. Right or wrong?","a":"Right","b":"Wrong","p":0.63},{"id":"q005","topic":"Politics","circles":["W"],"q":"Should a universal basic income be tried nationwide?","a":"Yes","b":"No","p":0.5},{"id":"q006","topic":"Politics","circles":["W"],"q":"Should every elected leader face a term limit?","a":"Yes","b":"No","p":0.72},{"id":"q007","topic":"Politics","circles":["IN"],"q":"One Nation, One Election. Good decision or bad?","a":"Good","b":"Bad","p":0.55},{"id":"q008","topic":"Politics","circles":["IN"],"q":"The 2016 note ban. Right call or wrong call?","a":"Right","b":"Wrong","p":0.42},{"id":"q009","topic":"Politics","circles":["IN"],"q":"Women's reservation in legislatures. Good move or bad?","a":"Good","b":"Bad","p":0.72},{"id":"q010","topic":"Politics","circles":["IN"],"q":"GST as one national tax. Hit or flop?","a":"Hit","b":"Flop","p":0.56},{"id":"q011","topic":"Politics","circles":["IN"],"q":"Free bus travel for women. Good policy or bad?","a":"Good","b":"Bad","p":0.6},{"id":"q012","topic":"Politics","circles":["IN"],"q":"Should Hindi be compulsory in every state’s schools?","a":"Yes","b":"No","p":0.34},{"id":"q013","topic":"Politics","circles":["US"],"q":"Replace the Electoral College with the popular vote?","a":"Replace","b":"Keep","p":0.58},{"id":"q014","topic":"Politics","circles":["US"],"q":"Tariffs on most imports. Good decision or bad?","a":"Good","b":"Bad","p":0.4},{"id":"q015","topic":"Politics","circles":["US"],"q":"Term limits for Supreme Court justices. Yes or no?","a":"Yes","b":"No","p":0.68},{"id":"q016","topic":"Politics","circles":["US"],"q":"Ending daylight saving time. Right or wrong?","a":"Right","b":"Wrong","p":0.64},{"id":"q017","topic":"Politics","circles":["US"],"q":"A higher federal minimum wage. Good decision or bad?","a":"Good","b":"Bad","p":0.6},{"id":"q018","topic":"History","circles":["IN"],"q":"Was Partition in 1947 the right decision?","a":"Right","b":"Wrong","p":0.36},{"id":"q019","topic":"History","circles":["IN"],"q":"The 1991 economic reforms. Hit or flop?","a":"Hit","b":"Flop","p":0.76},{"id":"q020","topic":"History","circles":["IN"],"q":"Reorganising states by language in 1956. Good or bad?","a":"Good","b":"Bad","p":0.66},{"id":"q021","topic":"History","circles":["IN"],"q":"Nationalising banks in 1969. Right or wrong?","a":"Right","b":"Wrong","p":0.55},{"id":"q022","topic":"History","circles":["IN"],"q":"Staying non-aligned in the Cold War. Right or wrong?","a":"Right","b":"Wrong","p":0.62},{"id":"q023","topic":"History","circles":["IN"],"q":"Moving the capital from Calcutta to Delhi in 1911. Right or wrong?","a":"Right","b":"Wrong","p":0.6},{"id":"q024","topic":"History","circles":["US"],"q":"The 2008 bank bailouts. Right or wrong?","a":"Right","b":"Wrong","p":0.45},{"id":"q025","topic":"History","circles":["US"],"q":"Building highways instead of railways. Right or wrong?","a":"Right","b":"Wrong","p":0.56},{"id":"q026","topic":"History","circles":["US"],"q":"Leaving the gold standard in 1971. Right or wrong?","a":"Right","b":"Wrong","p":0.5},{"id":"q027","topic":"History","circles":["US"],"q":"Prohibition in 1920. Worth trying or never should have?","a":"Worth trying","b":"Never","p":0.3},{"id":"q028","topic":"History","circles":["W"],"q":"Brexit. Right call or wrong call?","a":"Right","b":"Wrong","p":0.37},{"id":"q029","topic":"History","circles":["W"],"q":"Creating the euro. Hit or flop?","a":"Hit","b":"Flop","p":0.58},{"id":"q030","topic":"History","circles":["W"],"q":"The Moon landings. Worth the money or not?","a":"Worth it","b":"Not worth it","p":0.7},{"id":"q031","topic":"History","circles":["W"],"q":"The United Nations. Hit or flop?","a":"Hit","b":"Flop","p":0.45},{"id":"q032","topic":"History","circles":["W"],"q":"Nuclear power. Good for the world or bad?","a":"Good","b":"Bad","p":0.57},{"id":"q033","topic":"History","circles":["W"],"q":"Bigger change: the printing press or the internet?","a":"Printing press","b":"Internet","p":0.42},{"id":"q034","topic":"History","circles":["W"],"q":"A free, ad-funded internet. Right path or wrong path?","a":"Right","b":"Wrong","p":0.46},{"id":"q035","topic":"Sports","circles":["IN"],"q":"The Impact Player rule in the IPL. Hit or flop?","a":"Hit","b":"Flop","p":0.45},{"id":"q036","topic":"Sports","circles":["IN"],"q":"Should India play bilateral cricket with Pakistan?","a":"Yes","b":"No","p":0.45},{"id":"q037","topic":"Sports","circles":["IN"],"q":"More teams in the IPL. Good or bad?","a":"Good","b":"Bad","p":0.48},{"id":"q038","topic":"Sports","circles":["IN"],"q":"Bigger match-winner: Dhoni or Kohli?","a":"Dhoni","b":"Kohli","p":0.5},{"id":"q039","topic":"Sports","circles":["IN"],"q":"Two-month IPL window. Good for cricket or bad?","a":"Good","b":"Bad","p":0.55},{"id":"q040","topic":"Sports","circles":["US"],"q":"Paying college athletes. Good or bad?","a":"Good","b":"Bad","p":0.66},{"id":"q041","topic":"Sports","circles":["US"],"q":"Resting healthy NBA stars. Fair to fans or unfair?","a":"Fair","b":"Unfair","p":0.32},{"id":"q042","topic":"Sports","circles":["US"],"q":"LeBron or Jordan?","a":"LeBron","b":"Jordan","p":0.4},{"id":"q043","topic":"Sports","circles":["US"],"q":"An 18th NFL regular-season game. Good or bad?","a":"Good","b":"Bad","p":0.46},{"id":"q044","topic":"Sports","circles":["W"],"q":"Umpire's call in DRS. Keep or scrap?","a":"Keep","b":"Scrap","p":0.48},{"id":"q045","topic":"Sports","circles":["W"],"q":"Which is real cricket: T20 or Tests?","a":"T20","b":"Tests","p":0.36},{"id":"q046","topic":"Sports","circles":["W"],"q":"VAR in football. Hit or flop?","a":"Hit","b":"Flop","p":0.42},{"id":"q047","topic":"Sports","circles":["W"],"q":"A 48-team World Cup. Good decision or bad?","a":"Good","b":"Bad","p":0.45},{"id":"q048","topic":"Sports","circles":["W"],"q":"Messi or Ronaldo?","a":"Messi","b":"Ronaldo","p":0.58},{"id":"q049","topic":"Sports","circles":["W"],"q":"Esports at the Olympics. Yes or no?","a":"Yes","b":"No","p":0.37},{"id":"q050","topic":"Sports","circles":["W"],"q":"Day-night Tests. Hit or flop?","a":"Hit","b":"Flop","p":0.58},{"id":"q051","topic":"Sports","circles":["W"],"q":"Sprint races in F1. Better or worse?","a":"Better","b":"Worse","p":0.43},{"id":"q052","topic":"Movies","circles":["IN"],"q":"Pan-India films. Still a hit trend or tired?","a":"Hit","b":"Tired","p":0.52},{"id":"q053","topic":"Movies","circles":["IN"],"q":"Remaking South hits in Hindi. Good idea or bad?","a":"Good","b":"Bad","p":0.3},{"id":"q054","topic":"Movies","circles":["IN"],"q":"Governments capping ticket prices. Good or bad?","a":"Good","b":"Bad","p":0.68},{"id":"q055","topic":"Movies","circles":["IN"],"q":"Songs in every film. Keep or drop?","a":"Keep","b":"Drop","p":0.6},{"id":"q056","topic":"Movies","circles":["IN"],"q":"Rajini or Kamal?","a":"Rajini","b":"Kamal","p":0.56},{"id":"q057","topic":"Movies","circles":["IN"],"q":"Two-part films. Fair to the audience or unfair?","a":"Fair","b":"Unfair","p":0.4},{"id":"q058","topic":"Movies","circles":["US"],"q":"Superhero films. Still a hit or fading?","a":"Hit","b":"Fading","p":0.32},{"id":"q059","topic":"Movies","circles":["US"],"q":"The Oscars. Still matter or not?","a":"Matter","b":"Not","p":0.4},{"id":"q060","topic":"Movies","circles":["US"],"q":"Rebooting 90s shows. Good or bad?","a":"Good","b":"Bad","p":0.38},{"id":"q061","topic":"Movies","circles":["US"],"q":"Live-action remakes of animated classics. Hit or flop?","a":"Hit","b":"Flop","p":0.35},{"id":"q062","topic":"Movies","circles":["W"],"q":"AI-made actors in films. Accept or reject?","a":"Accept","b":"Reject","p":0.3},{"id":"q063","topic":"Movies","circles":["W"],"q":"Are there too many sequels?","a":"Yes","b":"No","p":0.7},{"id":"q064","topic":"Movies","circles":["W"],"q":"A big release: theatre or streaming?","a":"Theatre","b":"Streaming","p":0.55},{"id":"q065","topic":"Movies","circles":["W"],"q":"Three-hour films. Worth it or too long?","a":"Worth it","b":"Too long","p":0.45},{"id":"q066","topic":"Movies","circles":["W"],"q":"Subtitles or dubbing?","a":"Subtitles","b":"Dubbing","p":0.6},{"id":"q067","topic":"Movies","circles":["W"],"q":"A new season: all at once or weekly?","a":"All at once","b":"Weekly","p":0.52},{"id":"q068","topic":"Movies","circles":["W"],"q":"Book first or film first?","a":"Book","b":"Film","p":0.48},{"id":"q069","topic":"Money","circles":["IN"],"q":"Small fees on UPI payments. Fair or unfair?","a":"Fair","b":"Unfair","p":0.27},{"id":"q070","topic":"Money","circles":["IN"],"q":"Ten-minute delivery. Good for cities or bad?","a":"Good","b":"Bad","p":0.5},{"id":"q071","topic":"Money","circles":["IN"],"q":"At 25: a startup or a steady job?","a":"Startup","b":"Steady job","p":0.45},{"id":"q072","topic":"Money","circles":["IN"],"q":"Is an IT job still the safest bet?","a":"Yes","b":"No","p":0.4},{"id":"q073","topic":"Money","circles":["IN"],"q":"Property or mutual funds for ten years?","a":"Property","b":"Mutual funds","p":0.47},{"id":"q074","topic":"Money","circles":["US"],"q":"Tipping culture. Gone too far or fair?","a":"Too far","b":"Fair","p":0.72},{"id":"q075","topic":"Money","circles":["US"],"q":"A college degree. Worth the debt or not?","a":"Worth it","b":"Not worth it","p":0.45},{"id":"q076","topic":"Money","circles":["US"],"q":"Breaking up big tech companies. Right or wrong?","a":"Right","b":"Wrong","p":0.5},{"id":"q077","topic":"Money","circles":["US"],"q":"Four days at the same pay. Would it work?","a":"Would work","b":"Wouldn't","p":0.6},{"id":"q078","topic":"Money","circles":["W"],"q":"Work from home or the office?","a":"Home","b":"Office","p":0.62},{"id":"q079","topic":"Money","circles":["W"],"q":"Is a 70-hour work week ever right?","a":"Yes","b":"No","p":0.27},{"id":"q080","topic":"Money","circles":["W"],"q":"Crypto. Future of money or bubble?","a":"Future","b":"Bubble","p":0.36},{"id":"q081","topic":"Money","circles":["W"],"q":"Capping CEO pay. Right or wrong?","a":"Right","b":"Wrong","p":0.58},{"id":"q082","topic":"Money","circles":["W"],"q":"Buy a home, or rent and invest?","a":"Buy","b":"Rent and invest","p":0.57},{"id":"q083","topic":"Money","circles":["W"],"q":"Gold or stocks for the next ten years?","a":"Gold","b":"Stocks","p":0.4},{"id":"q084","topic":"Money","circles":["W"],"q":"Cash or cashless?","a":"Cash","b":"Cashless","p":0.3},{"id":"q085","topic":"Money","circles":["W"],"q":"Subscriptions for everything. Fine or fed up?","a":"Fine","b":"Fed up","p":0.3},{"id":"q086","topic":"Tech","circles":["IN"],"q":"Should India build its own AI models or use global ones?","a":"Build","b":"Use global","p":0.68},{"id":"q087","topic":"Tech","circles":["IN"],"q":"Aadhaar linked to everything. Good or bad?","a":"Good","b":"Bad","p":0.5},{"id":"q088","topic":"Tech","circles":["IN"],"q":"Coding in school from class six. Good or bad?","a":"Good","b":"Bad","p":0.7},{"id":"q089","topic":"Tech","circles":["US"],"q":"Banning TikTok. Right or wrong?","a":"Right","b":"Wrong","p":0.45},{"id":"q090","topic":"Tech","circles":["US"],"q":"ID checks for kids on social media. Right or wrong?","a":"Right","b":"Wrong","p":0.6},{"id":"q091","topic":"Tech","circles":["US"],"q":"Robotaxis in every city. Ready or not yet?","a":"Ready","b":"Not yet","p":0.38},{"id":"q092","topic":"Tech","circles":["W"],"q":"AI at work. Helper or threat?","a":"Helper","b":"Threat","p":0.55},{"id":"q093","topic":"Tech","circles":["W"],"q":"iPhone or Android?","a":"iPhone","b":"Android","p":0.5},{"id":"q094","topic":"Tech","circles":["W"],"q":"A legal label on AI-made content. Yes or no?","a":"Yes","b":"No","p":0.74},{"id":"q095","topic":"Tech","circles":["W"],"q":"Social media. Net good or net bad?","a":"Good","b":"Bad","p":0.42},{"id":"q096","topic":"Tech","circles":["W"],"q":"Electric cars. Ready now or not yet?","a":"Ready","b":"Not yet","p":0.5},{"id":"q097","topic":"Tech","circles":["W"],"q":"Phones in classrooms. Ban or allow?","a":"Ban","b":"Allow","p":0.66},{"id":"q098","topic":"Tech","circles":["W"],"q":"Would you trust an AI doctor's first opinion?","a":"Trust","b":"Don't","p":0.45},{"id":"q099","topic":"Tech","circles":["W"],"q":"Go to Mars, or fix Earth first?","a":"Mars","b":"Earth first","p":0.27},{"id":"q100","topic":"Tech","circles":["W"],"q":"Foldable phones. Hit or flop?","a":"Hit","b":"Flop","p":0.46},{"id":"q101","topic":"Tech","circles":["W"],"q":"Smart glasses. Next big thing or gimmick?","a":"Next big thing","b":"Gimmick","p":0.37},{"id":"q102","topic":"Tech","circles":["W"],"q":"Robot surgeons operating from another city. Trust or not?","a":"Trust","b":"Not","p":0.48}],"feed":[{"topic":"Politics","circles":["IN"],"text":"Parliament passed the women's quota Bills with support from across parties, and the Prime Minister thanked MPs who backed them.","source":"Business Standard","date":"Dec 3"},{"topic":"Politics","circles":["IN"],"text":"Kerala announced a lifelong care plan covering about 8.73 lakh people with disabilities in the state.","source":"Business Standard","date":"Dec 2"},{"topic":"Money","circles":["IN"],"text":"The Supreme Court ruled that the fraud office does not need a police FIR before investigating a company under the Companies Act.","source":"Business Standard","date":"Dec 2"},{"topic":"Politics","circles":["W"],"text":"A US F-16 went down near the Strait of Hormuz. The pilot was recovered and is reported to be in good condition.","source":"Business Standard","date":"Dec 5"},{"topic":"Tech","circles":["US"],"text":"US officials believe hackers linked to China probably used AI tools to get into sensitive FBI and CIA networks.","source":"Business Standard","date":"Dec 5"},{"topic":"Money","circles":["US"],"text":"The US is moving to change how long premium processing takes for foreign worker petitions.","source":"Business Standard","date":"Dec 5"},{"topic":"Tech","circles":["W"],"text":"The UN weather agency says the strongest El Niño in its records since 1950 will likely last well into next year.","source":"Reuters","date":"Dec"},{"topic":"Movies","circles":["IN"],"text":"Ramayana crossed ₹500 crore at the box office, pushing PVR Inox shares to a one-year high.","source":"Business Standard","date":"Nov 9"},{"topic":"Movies","circles":["W"],"text":"Christopher Nolan's The Odyssey has earned more than $1 billion in cinemas worldwide.","source":"Business Standard","date":"Nov"},{"topic":"Money","circles":["IN"],"text":"India closed the 16th BRICS trade ministers’ meeting in Jaipur, held during its 2026 turn as BRICS chair.","source":"PTI","date":"2026"}],"names":{"IN":["Arjun K","Priya S","Karthik R","Meera N","Rohan D","Ananya I","Vikram P","Divya M","Sanjay T","Lakshmi V","Aditya B","Neha G","Rahul J","Kavya R","Imran H","Fatima Z","Harpreet S","Nikhil A","Pooja C","Ganesh L","Deepa K","Ashwin M","Ritu B","Manoj P","Sneha T","Farhan Q","Gauri D","Naveen E","Swati R","Tarun V","Ishaan G","Revathi S","Joseph M","Anjali W","Prakash N","Shreya H"],"US":["Jake M","Emily R","Marcus T","Sofia L","Tyler B","Hannah W","Devon C","Olivia P","Noah F","Grace H","Luis G","Brianna J","Ethan S","Chloe D","Andre W","Megan K","Caleb R","Jasmine T","Owen P","Natalie V","Diego A","Riley N","Trevor H","Alyssa C","Malik B","Paige E","Connor O","Vanessa I"],"W":["Kenji T","Amara O","Lucas F","Elena V","Omar K","Mateo R","Ingrid S","Wei L","Zara A","Tomas H","Aisha B","Felix N","Yuki M","Leila D","Pedro C","Nadia E","Sven J","Thandi G","Marco P","Hana I","Kofi A","Irina Z","Rafael S","Mina Y"]},"lines":{"win":["You stayed with the room until it mattered. Then you left it.","Everyone follows. One person knows when to stop.","You read them all the way to the end, then stood alone."],"finalMajority":["Two of you agreed. In the final, agreeing is how you lose.","You were safe in a pair. Safe does not win the last round."],"finalAgainOut":["So close that speed decided it. Next time, be first."],"minority":["Most of the room saw it another way. That tells you where they stand, not who was right.","You stood apart one round too early.","The room moved one way. You moved the other. Now you know this room."],"timeout":["The room does not wait. No answer is still an answer."],"speed":["Split down the middle, and the quicker half stayed."],"duel":["Two left, one faster. It was not you this time."],"left":["You walked out. The room carried on."]}};
@@ -660,6 +662,7 @@ const Room = (() => {
       renderer.outputEncoding = THREE.sRGBEncoding;
       buildScene();
       three = true;
+      loadSoldier();
     } catch (e) {
       three = false; renderer = null;
       ctx2d = canvas.getContext('2d');
@@ -747,7 +750,7 @@ const Room = (() => {
   /* A miniature soldier: tunic, head, helmet with crest, round shield and spear.
      The shield and crest take the colour of the side the soldier ends up on. */
   let G3 = null;
-  function makeFigure(isUser) {
+  function makeSimple(isUser) {
     if (!G3) {
       const pts = [[0, 0], [0.22, 0], [0.24, 0.05], [0.19, 0.36], [0.17, 0.62], [0.1, 0.76], [0, 0.78]].map(p => new THREE.Vector2(p[0], p[1]));
       G3 = { body: new THREE.LatheGeometry(pts, 18), head: new THREE.SphereGeometry(0.15, 18, 14), helm: new THREE.SphereGeometry(0.175, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.55),
@@ -768,36 +771,73 @@ const Room = (() => {
     return { g, mat, smat, lock };
   }
 
+  /* The rigged soldier made in Blender (assets/soldier.glb) with one animation per action.
+     Until it has loaded, or if it cannot load, the shape-built soldier above is used. */
+  let SOLD = null;
+  const CLAMP = { Fall: 1, Collapse: 1, Champion: 1, Ready: 1 };
+  function loadSoldier() {
+    if (!THREE.GLTFLoader || !THREE.SkeletonUtils) return;
+    new THREE.GLTFLoader().load('assets/soldier.glb', (gltf) => {
+      SOLD = { scene: gltf.scene, clips: {} }; gltf.animations.forEach(c => { SOLD.clips[c.name] = c; });
+      figs.forEach(f => { scene.remove(f.g); f.mat.dispose(); f.smat.dispose(); Object.assign(f, { mixer: null, cur: null }, makeFigure(f.isUser)); if (f.side) face([f.id], f.side); });
+    }, undefined, () => { SOLD = null; });
+  }
+  function makeFigure(isUser) {
+    if (!SOLD) return makeSimple(isUser);
+    const g = THREE.SkeletonUtils.clone(SOLD.scene); let mat, smat, mx;
+    g.traverse(o => {
+      if (!o.isMesh) return; o.castShadow = true; o.frustumCulled = false;
+      const m = o.material.clone(); m.transparent = true; o.material = m;
+      if (m.name === 'Team') { smat = m; m.color.setHex(0x7d7d8a); } else if (m.name === 'Metal') mx = m; else { mat = m; if (isUser) { m.color.setHex(0xffffff); m.emissive = new THREE.Color(0x555555); } }
+    });
+    const lock = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0 })); lock.position.y = 1.5; g.add(lock);
+    if (isUser) { if (!G3) makeSimpleGeo(); const r = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.36, 40), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .9 })); r.rotation.x = -Math.PI / 2; r.position.y = 0.02; g.add(r); }
+    g.scale.setScalar(1.45); g.rotation.order = 'YXZ'; scene.add(g);
+    const mixer = new THREE.AnimationMixer(g), acts = {};
+    Object.keys(SOLD.clips).forEach(n => { const a = mixer.clipAction(SOLD.clips[n]); if (CLAMP[n]) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; } acts[n] = a; });
+    return { g, mat: mat || smat, smat: smat || mat, mx: mx || null, lock, mixer, acts, cur: null };
+  }
+  function makeSimpleGeo() { /* the ring is made inline above; nothing else is needed */ }
+  function setAnim(f, name) {
+    if (f.cur === name || !f.acts[name]) return;
+    const next = f.acts[name], prev = f.cur && f.acts[f.cur];
+    next.reset().fadeIn(0.14).play(); if (prev) prev.fadeOut(0.14);
+    f.cur = name;
+  }
+
   /* Fill the room. Figures walk in from the dark at the back. */
   function setPlayers(players, uid) {
     clear(); userId = uid; spotId = null;
     players.forEach((p, i) => {
       const seat = disc(i, players.length, 0, 0, 1.85);
-      const f = { id: p.id, isUser: p.isUser, x: (Math.random() - .5) * 9, z: -7.5 - Math.random() * 2, tx: seat.x, tz: seat.z, op: 0, top: 1, delay: 999, moving: false, locked: 0, gone: false, side: null, ry: 0, fall: false, fadeAt: 0, phase: Math.random() * 6 };
+      const f = { id: p.id, isUser: p.isUser, x: (Math.random() - .5) * 9, z: -7.5 - Math.random() * 2, tx: seat.x, tz: seat.z, op: 0, top: 1, delay: 999, moving: false, locked: 0, gone: false, side: null, ry: 0, fall: false, fadeAt: 0, pose: null, shot: null, charging: false, collapse: false, mixer: null, mx: null, cur: null, phase: Math.random() * 6 };
       if (three) Object.assign(f, makeFigure(p.isUser));
       figs.set(p.id, f);
     });
   }
   function enter(id, delayMs) { const f = figs.get(id); if (f) { f.delay = delayMs / 1000; f.top = 1; if (reduce) { f.x = f.tx; f.z = f.tz; } } }
   function clear() {
-    fxToken++; if (three) figs.forEach(f => { scene.remove(f.g); f.mat.dispose(); f.smat.dispose(); });
+    fxToken++; if (three) figs.forEach(f => { if (f.mixer) f.mixer.stopAllAction(); scene.remove(f.g); f.mat.dispose(); f.smat.dispose(); if (f.mx) f.mx.dispose(); });
     figs.clear();
   }
 
   /* Turn soldiers to face the enemy and paint their shields in their side's colour. */
   function face(ids, side) {
-    ids.forEach(id => { const f = figs.get(id); if (!f) return; f.side = side; f.ry = side === 'a' ? Math.PI / 2 : side === 'b' ? -Math.PI / 2 : 0; if (three) f.smat.color.setHex(side === 'a' ? 0xb9a4ff : side === 'b' ? 0xffd84d : 0x7d7d8a); });
+    ids.forEach(id => { const f = figs.get(id); if (!f) return; f.side = side; f.pose = side ? 'Ready' : null; f.charging = false; f.ry = side === 'a' ? Math.PI / 2 : side === 'b' ? -Math.PI / 2 : 0; if (three) f.smat.color.setHex(side === 'a' ? 0xb9a4ff : side === 'b' ? 0xffd84d : 0x7d7d8a); });
   }
   /* The two sides charge, the losing soldiers fall, and the winners march back to their ground. */
   function battle(outIds) {
-    const tk = ++fxToken;
+    const tk = ++fxToken, outs = new Set(outIds);
     const sided = [...figs.values()].filter(f => f.side && !f.gone);
     const both = sided.some(f => f.side === 'a') && sided.some(f => f.side === 'b');
-    const topple = () => outIds.forEach(id => { const f = figs.get(id); if (!f) return; f.fall = true; f.gone = true; f.fadeAt = clock + 1.0; if (reduce) f.top = 0; });
+    const topple = () => {
+      outIds.forEach(id => { const f = figs.get(id); if (!f) return; f.collapse = !f.side; f.fall = true; f.gone = true; f.charging = false; f.fadeAt = clock + 1.7; if (reduce) f.top = 0; });
+      sided.forEach(f => { if (!outs.has(f.id)) { f.charging = false; f.shot = both ? { name: 'Attack', until: clock + 0.75 } : null; f.pose = 'Cheer'; } });
+    };
     if (!both || reduce) { topple(); return; }
-    sided.forEach(f => { f.hx = f.tx; f.hz = f.tz; f.tx = (f.side === 'a' ? -1 : 1) * (0.32 + Math.random() * 0.95); f.tz = f.tz * 0.9 + (Math.random() - .5) * 0.3; f.delay = Math.random() * 0.18; });
-    setTimeout(() => { if (tk === fxToken) topple(); }, 800);
-    setTimeout(() => { if (tk === fxToken) sided.forEach(f => { if (!f.fall) { f.tx = f.hx; f.tz = f.hz; } }); }, 1700);
+    sided.forEach(f => { f.hx = f.tx; f.hz = f.tz; f.charging = true; f.tx = (f.side === 'a' ? -1 : 1) * (0.34 + Math.random() * 0.95); f.tz = f.tz * 0.9 + (Math.random() - .5) * 0.3; f.delay = Math.random() * 0.18; });
+    setTimeout(() => { if (tk === fxToken) topple(); }, 850);
+    setTimeout(() => { if (tk === fxToken) sided.forEach(f => { if (!f.fall) { f.tx = f.hx; f.tz = f.hz; } }); }, 2000);
   }
   function arrange(ids, cx, cz, radius) { ids.forEach((id, i) => { const f = figs.get(id); if (!f) return; const s = disc(i, ids.length, cx, cz, radius); f.tx = s.x; f.tz = s.z; f.delay = Math.random() * 0.35; }); }
   function gather(aliveIds) { fxToken++; face(aliveIds, null); arrange(aliveIds, 0, 0, Math.min(1.85, 0.55 + aliveIds.length * 0.07)); clearLocks(); }
@@ -807,15 +847,15 @@ const Room = (() => {
     arrange(bIds, SIDE_X, 0, Math.min(1.4, 0.45 + bIds.length * 0.075));
     clearLocks();
   }
-  function finalStage(ids) { fxToken++; face(ids, null); // three on a triangle under one hard light
+  function finalStage(ids) { fxToken++; face(ids, null); ids.forEach(id => { const f = figs.get(id); if (f) f.pose = 'Guard'; }); // three on a triangle under one hard light
     const pts = [[0, 0.9], [-1.05, -0.6], [1.05, -0.6]];
     ids.forEach((id, i) => { const f = figs.get(id); if (f) { f.tx = pts[i % 3][0]; f.tz = pts[i % 3][1]; f.delay = i * 0.12; } });
     clearLocks();
   }
   function leave(ids) { ids.forEach(id => { const f = figs.get(id); if (!f) return; f.tx = f.x + (f.x < 0 ? -1 : 1) * (3 + Math.random() * 2); f.tz = -8 - Math.random() * 2; f.top = 0; f.delay = Math.random() * 0.4; f.gone = true; }); }
-  function setLocked(id) { const f = figs.get(id); if (f) f.locked = 1; }
+  function setLocked(id) { const f = figs.get(id); if (f && !f.locked) { f.locked = 1; f.shot = { name: 'Lock', until: clock + 0.66 }; } }
   function clearLocks() { figs.forEach(f => { f.locked = 0; }); }
-  function spotlightOn(id) { spotId = id; }
+  function spotlightOn(id) { spotId = id; const f = figs.get(id); if (f) { f.pose = 'Champion'; f.ry = 0; f.side = null; } }
   function aimSpot() { const f = figs.get(spotId); if (f && three) { winnerSpot.position.set(f.x, 8.5, f.z + 1.6); winnerSpot.target.position.set(f.x, 0, f.z); cones.w.position.set(f.x, 4.25, f.z + 0.2); } }
 
   /* Lighting moods. Values are spotlight strengths for centre, side A, side B and the winner beam. */
@@ -856,6 +896,7 @@ const Room = (() => {
     for (const key of ['c', 'a', 'b', 'w']) cur[key] += (target[key] - cur[key]) * k;
     figs.forEach(f => {
       if (f.fall && clock >= f.fadeAt) f.top = 0;
+      if (f.mixer) f.mixer.update(dt);
       if (f.delay > 0) { f.delay -= dt; return; }
       const dx = f.tx - f.x, dz = f.tz - f.z, d = Math.hypot(dx, dz);
       f.moving = d > 0.03;
@@ -876,21 +917,25 @@ const Room = (() => {
       if (spotId !== null) aimSpot();
       for (const key of ['c', 'a', 'b', 'w']) { lights[key].intensity = cur[key]; cones[key].material.opacity = Math.min(.5, cur[key] * 0.17); }
       figs.forEach(f => {
-        const bob = f.moving && !reduce ? Math.abs(Math.sin(clock * 11 + f.phase)) * 0.06 : 0;
+        const bob = f.moving && !reduce && !f.mixer ? Math.abs(Math.sin(clock * 11 + f.phase)) * 0.06 : 0;
         f.g.position.set(f.x, bob, f.z);
         f.g.visible = f.op > 0.02;
         f.mat.opacity = f.op;
         f.smat.opacity = f.op;
-        f.g.rotation.y += (f.ry - f.g.rotation.y) * (reduce ? 1 : 0.14);
-        f.g.rotation.x += ((f.fall ? -1.45 : 0) - f.g.rotation.x) * (reduce ? 1 : 0.11);
+        if (f.mx) f.mx.opacity = f.op;
+        if (f.mixer) setAnim(f, f.shot && clock < f.shot.until ? f.shot.name : f.fall ? (f.collapse ? 'Collapse' : 'Fall') : f.moving ? (f.charging ? 'Charge' : 'March') : (f.pose || 'Idle'));
+        const want = f.moving && !f.side && !f.fall ? Math.atan2(f.tx - f.x, f.tz - f.z) : f.ry;
+        let dy = want - f.g.rotation.y; dy = ((dy + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+        f.g.rotation.y += dy * (reduce ? 1 : 0.16);
+        f.g.rotation.x += ((f.fall && !f.mixer ? -1.45 : 0) - f.g.rotation.x) * (reduce ? 1 : 0.11);
         f.lock.material.opacity += ((f.locked ? .95 : 0) - f.lock.material.opacity) * 0.25;
-        if (!f.moving && !reduce) f.g.rotation.z = Math.sin(clock * 1.3 + f.phase) * 0.02; else f.g.rotation.z = 0;
+        f.g.rotation.z = !f.moving && !reduce && !f.mixer ? Math.sin(clock * 1.3 + f.phase) * 0.02 : 0;
       });
       renderer.render(scene, camera);
       const me = figs.get(userId);
       if (labelEl) {
         if (me && me.op > 0.5 && !me.gone) {
-          const v = new THREE.Vector3(me.x, 2.0, me.z).project(camera);
+          const v = new THREE.Vector3(me.x, SOLD ? 2.45 : 2.0, me.z).project(camera);
           labelEl.style.transform = `translate(${((v.x + 1) / 2 * W).toFixed(1)}px, ${((1 - v.y) / 2 * H).toFixed(1)}px) translate(-50%,-100%)`;
           labelEl.style.opacity = 1;
         } else labelEl.style.opacity = 0;
