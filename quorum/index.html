@@ -774,7 +774,10 @@ const Room = (() => {
   /* The rigged soldier made in Blender (assets/soldier.glb) with one animation per action.
      Until it has loaded, or if it cannot load, the shape-built soldier above is used. */
   let SOLD = null;
-  const CLAMP = { Fall: 1, Collapse: 1, Champion: 1, Ready: 1 };
+  const CLAMP = { Fall: 1, Fall2: 1, Collapse: 1, Champion: 1, Ready: 1 };
+  /* So the army never moves as one: each soldier has its own version of an action, its own speed and its own timing. */
+  const VAR = { Idle: ['Idle', 'Idle2'], Attack: ['Attack', 'Attack2', 'Attack3'], Fall: ['Fall', 'Fall2'], Cheer: ['Cheer', 'Cheer2', 'Taunt'] };
+  const LOOPS = { March: 1, Charge: 1, Idle: 1, Idle2: 1, Cheer: 1, Cheer2: 1, Taunt: 1, Guard: 1 };
   function loadSoldier() {
     if (!THREE.GLTFLoader || !THREE.SkeletonUtils) return;
     new THREE.GLTFLoader().load('assets/soldier.glb', (gltf) => {
@@ -784,24 +787,29 @@ const Room = (() => {
   }
   function makeFigure(isUser) {
     if (!SOLD) return makeSimple(isUser);
-    const g = THREE.SkeletonUtils.clone(SOLD.scene); let mat, smat, mx;
+    const g = THREE.SkeletonUtils.clone(SOLD.scene); let mat, smat; const ms = [];
     g.traverse(o => {
       if (!o.isMesh) return; o.castShadow = true; o.frustumCulled = false;
-      const m = o.material.clone(); m.transparent = true; o.material = m;
-      if (m.name === 'Team') { smat = m; m.color.setHex(0x7d7d8a); } else if (m.name === 'Metal') mx = m; else { mat = m; if (isUser) { m.color.setHex(0xffffff); m.emissive = new THREE.Color(0x555555); } }
+      const m = o.material.clone(); o.material = m; ms.push(m);
+      if (m.name === 'Team') { smat = m; m.color.setHex(0x7d7d8a); }
+      else if (m.name === 'Body') { mat = m; if (isUser) { m.color.setHex(0xffffff); m.emissive = new THREE.Color(0x666666); } }
+      else if (m.name === 'Metal' && isUser) m.color.setHex(0xffffff);
     });
     const lock = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0 })); lock.position.y = 1.5; g.add(lock);
     if (isUser) { if (!G3) makeSimpleGeo(); const r = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.36, 40), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .9 })); r.rotation.x = -Math.PI / 2; r.position.y = 0.02; g.add(r); }
     g.scale.setScalar(1.45); g.rotation.order = 'YXZ'; scene.add(g);
     const mixer = new THREE.AnimationMixer(g), acts = {};
     Object.keys(SOLD.clips).forEach(n => { const a = mixer.clipAction(SOLD.clips[n]); if (CLAMP[n]) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; } acts[n] = a; });
-    return { g, mat: mat || smat, smat: smat || mat, mx: mx || null, lock, mixer, acts, cur: null };
+    return { g, mat: mat || smat, smat: smat || mat, ms, lock, mixer, acts, cur: null, vi: {}, ts: 0.85 + Math.random() * 0.35 };
   }
   function makeSimpleGeo() { /* the ring is made inline above; nothing else is needed */ }
-  function setAnim(f, name) {
+  function setAnim(f, base) {
+    const opts = VAR[base]; if (opts && f.vi[base] === undefined) f.vi[base] = Math.floor(Math.random() * opts.length);
+    const name = opts ? opts[f.vi[base]] : base;
     if (f.cur === name || !f.acts[name]) return;
     const next = f.acts[name], prev = f.cur && f.acts[f.cur];
-    next.reset().fadeIn(0.14).play(); if (prev) prev.fadeOut(0.14);
+    next.reset(); next.timeScale = f.ts; if (LOOPS[name]) next.time = Math.random() * next.getClip().duration;
+    next.fadeIn(0.16).play(); if (prev) prev.fadeOut(0.16);
     f.cur = name;
   }
 
@@ -810,14 +818,14 @@ const Room = (() => {
     clear(); userId = uid; spotId = null;
     players.forEach((p, i) => {
       const seat = disc(i, players.length, 0, 0, 1.85);
-      const f = { id: p.id, isUser: p.isUser, x: (Math.random() - .5) * 9, z: -7.5 - Math.random() * 2, tx: seat.x, tz: seat.z, op: 0, top: 1, delay: 999, moving: false, locked: 0, gone: false, side: null, ry: 0, fall: false, fadeAt: 0, pose: null, shot: null, charging: false, collapse: false, mixer: null, mx: null, cur: null, phase: Math.random() * 6 };
+      const f = { id: p.id, isUser: p.isUser, x: (Math.random() - .5) * 9, z: -7.5 - Math.random() * 2, tx: seat.x, tz: seat.z, op: 0, top: 1, delay: 999, moving: false, locked: 0, gone: false, side: null, ry: 0, fall: false, fadeAt: 0, pose: null, shot: null, charging: false, collapse: false, mixer: null, ms: null, vi: {}, ts: 1, fallAt: 0, cur: null, phase: Math.random() * 6 };
       if (three) Object.assign(f, makeFigure(p.isUser));
       figs.set(p.id, f);
     });
   }
   function enter(id, delayMs) { const f = figs.get(id); if (f) { f.delay = delayMs / 1000; f.top = 1; if (reduce) { f.x = f.tx; f.z = f.tz; } } }
   function clear() {
-    fxToken++; if (three) figs.forEach(f => { if (f.mixer) f.mixer.stopAllAction(); scene.remove(f.g); f.mat.dispose(); f.smat.dispose(); if (f.mx) f.mx.dispose(); });
+    fxToken++; if (three) figs.forEach(f => { if (f.mixer) f.mixer.stopAllAction(); scene.remove(f.g); f.mat.dispose(); f.smat.dispose(); if (f.ms) f.ms.forEach(m => m.dispose()); });
     figs.clear();
   }
 
@@ -831,8 +839,8 @@ const Room = (() => {
     const sided = [...figs.values()].filter(f => f.side && !f.gone);
     const both = sided.some(f => f.side === 'a') && sided.some(f => f.side === 'b');
     const topple = () => {
-      outIds.forEach(id => { const f = figs.get(id); if (!f) return; f.collapse = !f.side; f.fall = true; f.gone = true; f.charging = false; f.fadeAt = clock + 1.7; if (reduce) f.top = 0; });
-      sided.forEach(f => { if (!outs.has(f.id)) { f.charging = false; f.shot = both ? { name: 'Attack', until: clock + 0.75 } : null; f.pose = 'Cheer'; } });
+      outIds.forEach(id => { const f = figs.get(id); if (!f) return; f.collapse = !f.side; f.fallAt = clock + 0.01 + Math.random() * 0.45; f.gone = true; f.charging = false; f.fadeAt = clock + 2.3; if (reduce) { f.fall = true; f.top = 0; } });
+      sided.forEach(f => { if (!outs.has(f.id)) { f.charging = false; const t0 = clock + Math.random() * 0.3; f.vi = {}; f.shot = both ? { name: 'Attack', from: t0, until: t0 + 0.85 } : null; f.pose = 'Cheer'; } });
     };
     if (!both || reduce) { topple(); return; }
     sided.forEach(f => { f.hx = f.tx; f.hz = f.tz; f.charging = true; f.tx = (f.side === 'a' ? -1 : 1) * (0.34 + Math.random() * 0.95); f.tz = f.tz * 0.9 + (Math.random() - .5) * 0.3; f.delay = Math.random() * 0.18; });
@@ -895,6 +903,7 @@ const Room = (() => {
     const k = reduce ? 1 : Math.min(1, dt * 3.2);
     for (const key of ['c', 'a', 'b', 'w']) cur[key] += (target[key] - cur[key]) * k;
     figs.forEach(f => {
+      if (f.fallAt && clock >= f.fallAt) { f.fall = true; f.fallAt = 0; }
       if (f.fall && clock >= f.fadeAt) f.top = 0;
       if (f.mixer) f.mixer.update(dt);
       if (f.delay > 0) { f.delay -= dt; return; }
@@ -922,8 +931,8 @@ const Room = (() => {
         f.g.visible = f.op > 0.02;
         f.mat.opacity = f.op;
         f.smat.opacity = f.op;
-        if (f.mx) f.mx.opacity = f.op;
-        if (f.mixer) setAnim(f, f.shot && clock < f.shot.until ? f.shot.name : f.fall ? (f.collapse ? 'Collapse' : 'Fall') : f.moving ? (f.charging ? 'Charge' : 'March') : (f.pose || 'Idle'));
+        if (f.ms) { const tr = f.op < 0.99; for (const m of f.ms) { if (m.transparent !== tr) { m.transparent = tr; m.needsUpdate = true; } m.opacity = f.op; } }
+        if (f.mixer) setAnim(f, f.shot && clock >= (f.shot.from || 0) && clock < f.shot.until ? f.shot.name : f.fall ? (f.collapse ? 'Collapse' : 'Fall') : f.moving ? (f.charging ? 'Charge' : 'March') : (f.pose || 'Idle'));
         const want = f.moving && !f.side && !f.fall ? Math.atan2(f.tx - f.x, f.tz - f.z) : f.ry;
         let dy = want - f.g.rotation.y; dy = ((dy + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
         f.g.rotation.y += dy * (reduce ? 1 : 0.16);
@@ -935,7 +944,7 @@ const Room = (() => {
       const me = figs.get(userId);
       if (labelEl) {
         if (me && me.op > 0.5 && !me.gone) {
-          const v = new THREE.Vector3(me.x, SOLD ? 2.45 : 2.0, me.z).project(camera);
+          const v = new THREE.Vector3(me.x, SOLD ? 2.6 : 2.0, me.z).project(camera);
           labelEl.style.transform = `translate(${((v.x + 1) / 2 * W).toFixed(1)}px, ${((1 - v.y) / 2 * H).toFixed(1)}px) translate(-50%,-100%)`;
           labelEl.style.opacity = 1;
         } else labelEl.style.opacity = 0;
@@ -984,7 +993,7 @@ const Room = (() => {
 
 /* ---------- App: saved data, server link, screens, and the flow of a room ---------- */
 (() => {
-  const APP_VERSION = 7;
+  const APP_VERSION = 8;
   const $ = (id) => document.getElementById(id);
   const { TIMER, clamp, rand, shuffle, blankStats, applySummary } = QCore;
   const KEY = 'quorum.v2';
