@@ -74,3 +74,4 @@ update 72 2026-12-08T23:39:18Z
 73 2026-12-08 solve story card, play style, labels, twins, first neighbour
 74 2026-12-09 free first neighbour, mark+undo, calm win card
 75 2026-12-09 neighbours you can talk to, harder dailies, shade reminder
+76 2026-12-09 pots keep their own number, progress dots
