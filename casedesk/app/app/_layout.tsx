@@ -11,6 +11,10 @@ import { Guide } from '../src/screens/guide';
 import { NotifyPrompt } from '../src/screens/notify';
 import { native } from '../src/native/safe';
 import { diag, startDiag } from '../src/native/diag';
+import { installNativeAes } from '../src/native/aes';
+
+// Backups and family shares: use the phone's own AES (off the JS thread) when the build has it.
+installNativeAes();
 startDiag().catch(() => {});
 
 function Themed({ children }: { children: React.ReactNode }) {

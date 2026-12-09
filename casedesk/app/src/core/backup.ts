@@ -36,7 +36,12 @@ export function backupLabel(name: string): string {
 export const KDF = { N: 2 ** 13, r: 8, p: 1, dkLen: 32 };
 
 // ---- bytes helpers (no Buffer / TextEncoder dependency) ----
+// Fast paths: the engine's own UTF-8 encoder/decoder (Hermes has them). The loops below are the fallback;
+// on a phone with many document photos they took tens of seconds and froze the app (Dec 2026).
+const TE: any = (globalThis as any).TextEncoder ? new (globalThis as any).TextEncoder() : null;
+const TD: any = (() => { try { return (globalThis as any).TextDecoder ? new (globalThis as any).TextDecoder('utf-8', { fatal: false }) : null; } catch { return null; } })();
 export function utf8(s: string): Uint8Array {
+  if (TE) return TE.encode(s);
   const out: number[] = [];
   for (let i = 0; i < s.length; i++) {
     let c = s.charCodeAt(i);
@@ -49,6 +54,7 @@ export function utf8(s: string): Uint8Array {
   return Uint8Array.from(out);
 }
 export function fromUtf8(b: Uint8Array): string {
+  if (TD) return TD.decode(b);
   let s = '';
   const parts: string[] = [];
   for (let i = 0; i < b.length;) {
@@ -106,6 +112,16 @@ export type Progress = (fraction: number) => void;
  *  bindHeader: the exact header line is also authenticated (GCM associated data), so changing any
  *  header field (for a share: the expiry date) makes the file fail to open. Backups keep
  *  bindHeader off so files made by older versions still restore. */
+/** The phone's own AES-256-GCM (CryptoKit on iPhone), set by the app at start. Same bytes as the JS
+ *  version (ciphertext then the 16-byte tag), so files stay compatible both ways. Runs off the JS thread:
+ *  the JS cipher over a large backup froze the app for many seconds. */
+export type AesImpl = {
+  seal(key: Uint8Array, nonce: Uint8Array, plain: Uint8Array, aad?: Uint8Array): Promise<string>; // base64 ct||tag
+  open(key: Uint8Array, nonce: Uint8Array, ctWithTagB64: string, aad?: Uint8Array): Promise<Uint8Array>;
+};
+let nativeAes: AesImpl | null = null;
+export function setNativeAes(a: AesImpl | null) { nativeAes = a; }
+
 export type SealOptions = { kdf?: typeof KDF; onProgress?: Progress; extra?: Record<string, string | number>; bindHeader?: boolean };
 
 export async function sealText(magic: string, payload: string, secret: string, o: SealOptions = {}): Promise<string> {
@@ -114,7 +130,12 @@ export async function sealText(magic: string, payload: string, secret: string, o
   const key = await scryptAsync(utf8(secret), salt, { ...kdf, onProgress: o.onProgress });
   const header: Header = { v: 1, kdf: 'scrypt', N: kdf.N, r: kdf.r, p: kdf.p, salt: toBase64(salt), nonce: toBase64(nonce), createdAt: new Date().toISOString(), ...(o.extra ?? {}) } as Header;
   const head = JSON.stringify(header);
-  const ct = o.bindHeader ? gcm(key, nonce, utf8(`${magic}\n${head}`)).encrypt(utf8(payload)) : gcm(key, nonce).encrypt(utf8(payload));
+  const aad = o.bindHeader ? utf8(`${magic}\n${head}`) : undefined;
+  const plain = utf8(payload);
+  if (nativeAes) {
+    try { return `${magic}\n${head}\n${await nativeAes.seal(key, nonce, plain, aad)}`; } catch { /* fall back to the JS cipher */ }
+  }
+  const ct = aad ? gcm(key, nonce, aad).encrypt(plain) : gcm(key, nonce).encrypt(plain);
   return `${magic}\n${head}\n${toBase64(ct)}`;
 }
 
@@ -140,9 +161,15 @@ export async function openSealed(text: string, magic: string, secret: string, o:
   if (h.v !== 1 || h.kdf !== 'scrypt') throw new Error('This file was made by a newer Immigration Wallet — update the app first');
   if (o.bindHeader) checkKdf(h);
   const key = await scryptAsync(utf8(secret), fromBase64(h.salt), { N: h.N, r: h.r, p: h.p, dkLen: 32, onProgress: o.onProgress });
+  const nonce = fromBase64(h.nonce);
+  const aad = o.bindHeader ? utf8(`${magic}\n${head}`) : undefined;
+  if (nativeAes) {
+    let plain: Uint8Array;
+    try { plain = await nativeAes.open(key, nonce, body.replace(/[^A-Za-z0-9+/=]/g, ''), aad); } catch { throw new Error(o.wrong); }
+    return fromUtf8(plain);
+  }
   try {
-    const nonce = fromBase64(h.nonce);
-    const c = o.bindHeader ? gcm(key, nonce, utf8(`${magic}\n${head}`)) : gcm(key, nonce);
+    const c = aad ? gcm(key, nonce, aad) : gcm(key, nonce);
     return fromUtf8(c.decrypt(fromBase64(body)));
   } catch {
     throw new Error(o.wrong);
