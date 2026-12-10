@@ -2,3 +2,4 @@
 2 — retry: JSI package pinned to the version Sideline TV uses
 3 — retry: Swift package name for FluidAudio
 4 — shortcut description without the word iPhone (Apple ITMS-90626)
+5 — on-screen error display, model loads after first paint (black screen on build 4)

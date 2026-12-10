@@ -1,4 +1,4 @@
-import { requireNativeModule, type EventSubscription } from 'expo';
+import { requireOptionalNativeModule, type EventSubscription } from 'expo';
 
 type Events = { onToggle: () => void };
 
@@ -13,4 +13,5 @@ interface SayItEngineNative {
   addListener<K extends keyof Events>(name: K, cb: Events[K]): EventSubscription;
 }
 
-export default requireNativeModule<SayItEngineNative>('SayItEngine');
+// null if the native part is missing, so the app can show an error instead of a black screen.
+export default requireOptionalNativeModule<SayItEngineNative>('SayItEngine');

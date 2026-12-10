@@ -7,7 +7,34 @@ import { StatusBar } from 'expo-status-bar';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import Engine from '../modules/sayit-engine';
+import NativeEngine from '../modules/sayit-engine';
+import { Component, type ReactNode } from 'react';
+
+const Engine = NativeEngine!;
+let fatal = '';
+const g: any = globalThis as any;
+if (g.ErrorUtils?.setGlobalHandler) {
+  const prev = g.ErrorUtils.getGlobalHandler?.();
+  g.ErrorUtils.setGlobalHandler((e: any, isFatal: boolean) => {
+    fatal = String(e?.stack ?? e?.message ?? e);
+    if (!isFatal && prev) prev(e, isFatal);
+  });
+}
+
+class Boundary extends Component<{ children: ReactNode }, { error: string }> {
+  state = { error: '' };
+  static getDerivedStateFromError(e: any) { return { error: String(e?.stack ?? e?.message ?? e) }; }
+  render() {
+    const err = this.state.error || fatal;
+    if (!err) return this.props.children;
+    return (
+      <View style={{ flex: 1, backgroundColor: '#0A0A0D', padding: 24, paddingTop: 80 }}>
+        <Text style={{ color: '#FF5A5F', fontSize: 17, fontWeight: '600', marginBottom: 12 }}>SayIt hit an error</Text>
+        <Text selectable style={{ color: '#F4F4F6', fontSize: 12 }}>{err.slice(0, 1500)}</Text>
+      </View>
+    );
+  }
+}
 
 const C = {
   bg: '#0A0A0D',
@@ -29,7 +56,13 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <StatusBar style="light" />
-      <Main />
+      <Boundary>
+        {NativeEngine ? <Main /> : (
+          <View style={{ flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', padding: 32 }}>
+            <Text style={{ color: C.rec, textAlign: 'center' }}>The speech engine is missing from this build.</Text>
+          </View>
+        )}
+      </Boundary>
     </SafeAreaProvider>
   );
 }
@@ -60,14 +93,14 @@ function Main() {
       } catch {}
     })();
     const slow = setTimeout(() => setMessage('Downloading the speech model — first time only, about a minute on Wi-Fi…'), 4000);
-    Engine.prepare()
+    const kick = setTimeout(() => Engine.prepare()
       .then(() => {
         clearTimeout(slow);
         go('idle');
         if (pendingStart.current) { pendingStart.current = false; start(); }
       })
-      .catch((e) => { clearTimeout(slow); setMessage(`Couldn't load the speech model. ${String(e?.message ?? e)}`); go('error'); });
-    return () => clearTimeout(slow);
+      .catch((e) => { clearTimeout(slow); setMessage(`Couldn't load the speech model. ${String(e?.message ?? e)}`); go('error'); }), 600);
+    return () => { clearTimeout(slow); clearTimeout(kick); };
   }, []);
 
   const saveHistory = (list: Clip[]) => {
