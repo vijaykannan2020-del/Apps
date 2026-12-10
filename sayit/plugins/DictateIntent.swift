@@ -2,7 +2,7 @@ import ActivityKit
 import AppIntents
 import AVFoundation
 import Foundation
-import SayItEngine
+internal import SayItEngine
 import UIKit
 
 /// "Dictate with SayIt": starts listening WITHOUT opening the app (run again to stop).
@@ -37,7 +37,7 @@ enum DictationError: Error, CustomLocalizedStringResourceConvertible {
   var localizedStringResource: LocalizedStringResource {
     switch self {
     case .micOff: return "Open SayIt once and allow the microphone."
-    case .start(let m): return "\(m)"
+    case .start(let m): return LocalizedStringResource(stringLiteral: m)
     }
   }
 }
