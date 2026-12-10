@@ -8,3 +8,4 @@
 7 — shortcut records in the background (AudioRecordingIntent + Live Activity with Stop), no longer opens the app
 8 — fix Live Activity compile error (name clash with SwiftUI tint)
 9 — internal import of the speech module in the shortcut (Swift access-level import)
+10 — start the Live Activity before the mic (fixes 'Session activation failed' from the shortcut)

@@ -33,10 +33,12 @@ struct SayItShortcuts: AppShortcutsProvider {
 
 enum DictationError: Error, CustomLocalizedStringResourceConvertible {
   case micOff
+  case liveActivitiesOff
   case start(String)
   var localizedStringResource: LocalizedStringResource {
     switch self {
     case .micOff: return "Open SayIt once and allow the microphone."
+    case .liveActivitiesOff: return "Turn on Live Activities for SayIt (Settings › SayIt › Live Activities)."
     case .start(let m): return LocalizedStringResource(stringLiteral: m)
     }
   }
@@ -74,18 +76,31 @@ final class BackgroundDictation {
   func toggle() async throws {
     if recording { _ = await finish(); return }
     if busy { return }
-    try start()
+    try await start()
   }
 
-  private func start() throws {
+  private func start() async throws {
     guard AVAudioApplication.shared.recordPermission == .granted else { throw DictationError.micOff }
-    do { try engine.startRecording() } catch { throw DictationError.start(error.localizedDescription) }
+    // iOS only lets a background app turn the mic on while its Live Activity is showing,
+    // so start the Live Activity first, then the mic (with a couple of retries while it settles).
+    startedAt = Date()
+    guard startActivity() else { throw DictationError.liveActivitiesOff }
+    var lastError: Error?
+    for attempt in 0..<4 {
+      do { try engine.startRecording(); lastError = nil; break } catch {
+        lastError = error
+        engine.cancel()
+        try? await Task.sleep(nanoseconds: UInt64(150_000_000 * (attempt + 1)))
+      }
+    }
+    if let lastError {
+      end("failed", "Couldn't start the mic")
+      throw DictationError.start(lastError.localizedDescription)
+    }
     recording = true
     heard = false
     quietSince = nil
-    startedAt = Date()
     defaults.set(true, forKey: "sayit.bg.recording")
-    startActivity()
     announce("listening")
     // Load the model while you talk, so the text is ready sooner.
     Task.detached(priority: .userInitiated) { try? await SpeechEngine.shared.prepare() }
@@ -161,11 +176,13 @@ final class BackgroundDictation {
     ActivityContent(state: .init(phase: phase, text: String(text.prefix(140)), startedAt: startedAt), staleDate: nil)
   }
 
-  private func startActivity() {
+  private func startActivity() -> Bool {
     for old in Activity<SayItAttributes>.activities {
       Task { await old.end(nil, dismissalPolicy: .immediate) }
     }
+    guard ActivityAuthorizationInfo().areActivitiesEnabled else { return false }
     activity = try? Activity.request(attributes: SayItAttributes(), content: state("listening", ""), pushType: nil)
+    return activity != nil
   }
 
   private func update(_ phase: String, _ text: String) {

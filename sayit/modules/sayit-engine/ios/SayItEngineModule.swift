@@ -153,7 +153,7 @@ public final class SpeechEngine: @unchecked Sendable {
       throw NSError(domain: "SayIt", code: 2, userInfo: [NSLocalizedDescriptionKey: "SayIt is already listening."])
     }
     let session = AVAudioSession.sharedInstance()
-    try session.setCategory(.playAndRecord, mode: .spokenAudio, options: [.defaultToSpeaker])
+    try session.setCategory(.playAndRecord, mode: .spokenAudio, options: [.defaultToSpeaker, .mixWithOthers])
     try session.setActive(true)
 
     let url = FileManager.default.temporaryDirectory
