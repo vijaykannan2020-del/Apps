@@ -1,6 +1,7 @@
 import ExpoModulesCore
 import AVFoundation
 import FluidAudio
+import WhisperKit
 
 /// Mic recording + on-device Parakeet speech-to-text, exposed to JavaScript.
 public class SayItEngineModule: Module {
@@ -23,6 +24,12 @@ public class SayItEngineModule: Module {
       try await engine.prepare()
       return true
     }
+
+    // "en" = Parakeet (English, fastest) · "ta" = Whisper in Tamil · "auto" = Whisper detects the language.
+    Function("getLanguage") { () -> String in SpeechEngine.language }
+    Function("setLanguage") { (lang: String) in SpeechEngine.language = lang }
+    // 0...1 while a Whisper model downloads the first time; -1 when not downloading.
+    Function("downloadProgress") { () -> Double in engine.downloadProgress }
 
     Function("start") { () throws in
       try engine.startRecording()
@@ -116,6 +123,20 @@ public final class SpeechEngine: @unchecked Sendable {
   private var manager: AsrManager?
   private var decoderLayers = 2
   private var loading: Task<Void, Error>?
+  private var whisper: WhisperKit?
+  private var whisperLoading: Task<WhisperKit, Error>?
+  private var progress: Double = -1
+
+  /// Whisper large-v3 (compressed, ~630 MB) — handles Tamil, like Handy's Whisper models.
+  static let whisperModel = "openai_whisper-large-v3-v20240930_turbo_632MB"
+
+  public static var language: String {
+    get { UserDefaults.standard.string(forKey: "sayit.language") ?? "en" }
+    set { UserDefaults.standard.set(newValue, forKey: "sayit.language") }
+  }
+  static var usesWhisper: Bool { language != "en" }
+
+  public var downloadProgress: Double { lock.withLock { progress } }
 
   public static func requestPermission() async -> Bool {
     await withCheckedContinuation { cont in
@@ -124,6 +145,7 @@ public final class SpeechEngine: @unchecked Sendable {
   }
 
   public func prepare() async throws {
+    if Self.usesWhisper { _ = try await prepareWhisper(); return }
     if lock.withLock({ manager != nil }) { return }
     let task: Task<Void, Error> = lock.withLock {
       if let loading { return loading }
@@ -135,6 +157,9 @@ public final class SpeechEngine: @unchecked Sendable {
         self.lock.withLock {
           self.decoderLayers = models.version.decoderLayers
           self.manager = mgr
+          // Free Whisper's memory while English (Parakeet) is in use.
+          self.whisper = nil
+          self.whisperLoading = nil
         }
       }
       loading = t
@@ -142,6 +167,31 @@ public final class SpeechEngine: @unchecked Sendable {
     }
     do { try await task.value } catch {
       lock.withLock { loading = nil }
+      throw error
+    }
+  }
+
+  /// Downloads Whisper the first time (with progress), then loads it from disk.
+  private func prepareWhisper() async throws -> WhisperKit {
+    if let w = lock.withLock({ whisper }) { return w }
+    let task: Task<WhisperKit, Error> = lock.withLock {
+      if let whisperLoading { return whisperLoading }
+      let t = Task<WhisperKit, Error>.detached(priority: .userInitiated) {
+        let folder = try await WhisperKit.download(variant: SpeechEngine.whisperModel) { p in
+          self.lock.withLock { self.progress = p.fractionCompleted }
+        }
+        self.lock.withLock { self.progress = -1 }
+        let config = WhisperKitConfig(modelFolder: folder.path, verbose: false, logLevel: .error, prewarm: true, load: true, download: false)
+        let w = try await WhisperKit(config)
+        // Free Parakeet's memory while Whisper is in use.
+        self.lock.withLock { self.whisper = w; self.manager = nil; self.loading = nil }
+        return w
+      }
+      whisperLoading = t
+      return t
+    }
+    do { return try await task.value } catch {
+      lock.withLock { whisperLoading = nil; progress = -1 }
       throw error
     }
   }
@@ -191,6 +241,23 @@ public final class SpeechEngine: @unchecked Sendable {
     try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     guard let url else { return "" }
     defer { try? FileManager.default.removeItem(at: url) }
+
+    if Self.usesWhisper {
+      let w = try await prepareWhisper()
+      let lang = Self.language
+      let options = DecodingOptions(
+        task: .transcribe,
+        language: lang == "auto" ? nil : lang,
+        temperatureFallbackCount: 3,
+        usePrefillPrompt: lang != "auto",
+        detectLanguage: lang == "auto",
+        skipSpecialTokens: true,
+        withoutTimestamps: true,
+        chunkingStrategy: .vad
+      )
+      let results = try await w.transcribe(audioPath: url.path, decodeOptions: options)
+      return results.map(\.text).joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
 
     try await prepare()
     guard let pair = lock.withLock({ manager.map { ($0, decoderLayers) } }) else { return "" }

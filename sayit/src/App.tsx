@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Animated, AppState, Easing, FlatList, Linking, Modal, Pressable, StyleSheet, Switch, Text, View,
+  Animated, AppState, Easing, FlatList, Linking, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -95,16 +95,41 @@ function Main() {
       } catch {}
       mergeClips();
     })();
-    const slow = setTimeout(() => setMessage('Downloading the speech model — first time only, about a minute on Wi-Fi…'), 4000);
-    const kick = setTimeout(() => Engine.prepare()
+    const kick = setTimeout(load, 600);
+    return () => clearTimeout(kick);
+  }, []);
+
+  // Loads the model for the chosen language (downloads it the first time, with progress).
+  const loadTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const load = () => {
+    if (!bgRef.current) go('loading');
+    setMessage('Loading…');
+    const t0 = Date.now();
+    if (loadTimer.current) clearInterval(loadTimer.current);
+    loadTimer.current = setInterval(() => {
+      const p = Engine.downloadProgress();
+      if (p >= 0) setMessage(`Downloading the ${Engine.getLanguage() === 'en' ? 'English' : 'Whisper'} model — first time only · ${Math.round(p * 100)}%`);
+      else if (Date.now() - t0 > 4000) setMessage(Engine.getLanguage() === 'en'
+        ? 'Downloading the speech model — first time only, about a minute on Wi-Fi…'
+        : 'Getting Whisper ready — the first time takes a few minutes…');
+    }, 300);
+    const done = () => { if (loadTimer.current) { clearInterval(loadTimer.current); loadTimer.current = null; } };
+    Engine.prepare()
       .then(() => {
-        clearTimeout(slow);
+        done();
         if (!bgRef.current) go('idle');
         if (pendingStart.current) { pendingStart.current = false; start(); }
       })
-      .catch((e) => { clearTimeout(slow); setMessage(`Couldn't load the speech model. ${String(e?.message ?? e)}`); go('error'); }), 600);
-    return () => { clearTimeout(slow); clearTimeout(kick); };
-  }, []);
+      .catch((e) => { done(); setMessage(`Couldn't load the speech model. ${String(e?.message ?? e)}`); go('error'); });
+  };
+
+  const [language, setLanguageState] = useState(Engine.getLanguage());
+  const setLanguage = (l: string) => {
+    if (l === language) return;
+    Engine.setLanguage(l);
+    setLanguageState(l);
+    load();
+  };
 
   // Dictations the shortcut finished while SayIt was in the background.
   const mergeClips = () => {
@@ -267,7 +292,7 @@ function Main() {
         ListEmptyComponent={<Text style={s.empty}>Your recent dictations show up here. Tap one to copy it again.</Text>}
       />
 
-      <Settings visible={showSettings} onClose={() => setShowSettings(false)} autoStop={autoStop} setAutoStop={setAuto} />
+      <Settings visible={showSettings} onClose={() => setShowSettings(false)} autoStop={autoStop} setAutoStop={setAuto} language={language} setLanguage={setLanguage} />
     </SafeAreaView>
   );
 }
@@ -337,10 +362,19 @@ function MicGlyph() {
   );
 }
 
-function Settings({ visible, onClose, autoStop, setAutoStop }: { visible: boolean; onClose: () => void; autoStop: boolean; setAutoStop: (v: boolean) => void }) {
+const LANGS: [string, string, string][] = [
+  ['en', 'English', 'Parakeet · fastest, best for English'],
+  ['ta', 'Tamil', 'Whisper · Tamil, written in Tamil script'],
+  ['auto', 'Auto-detect', 'Whisper · picks the language for each clip'],
+];
+
+function Settings({ visible, onClose, autoStop, setAutoStop, language, setLanguage }: {
+  visible: boolean; onClose: () => void; autoStop: boolean; setAutoStop: (v: boolean) => void;
+  language: string; setLanguage: (l: string) => void;
+}) {
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <View style={s.sheet}>
+      <ScrollView style={s.sheet} contentContainerStyle={{ paddingBottom: 40 }}>
         <View style={s.sheetHead}>
           <Text style={s.sheetTitle}>Settings</Text>
           <Pressable onPress={onClose} hitSlop={10}><Text style={s.done}>Done</Text></Pressable>
@@ -352,6 +386,21 @@ function Settings({ visible, onClose, autoStop, setAutoStop }: { visible: boolea
             <Switch value={autoStop} onValueChange={setAutoStop} trackColor={{ true: C.accent }} />
           </View>
         </View>
+
+        <Text style={s.groupLabel}>LANGUAGE</Text>
+        <View style={s.group}>
+          {LANGS.map(([id, name, sub], i) => (
+            <Pressable key={id} onPress={() => setLanguage(id)}
+              style={[s.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.line }]}>
+              <View style={{ flex: 1 }}>
+                <Text style={s.rowText}>{name}</Text>
+                <Text style={s.stepText}>{sub}</Text>
+              </View>
+              {language === id && <Text style={{ color: C.accent, fontSize: 18, fontWeight: '600' }}>✓</Text>}
+            </Pressable>
+          ))}
+        </View>
+        <Text style={[s.foot, { marginTop: 8, marginBottom: 4 }]}>Tamil and Auto use Whisper (about 630 MB, downloaded once).</Text>
 
         <Text style={s.groupLabel}>TRIGGER FROM ANYWHERE</Text>
         <View style={s.group}>
@@ -368,9 +417,9 @@ function Settings({ visible, onClose, autoStop, setAutoStop }: { visible: boolea
           ))}
         </View>
 
-        <Text style={s.foot}>Everything runs on your iPhone with NVIDIA Parakeet. No internet after the first download, no API, no cost.</Text>
+        <Text style={s.foot}>Everything runs on your iPhone (NVIDIA Parakeet for English, OpenAI Whisper for Tamil). No internet after the first download, no API, no cost.</Text>
         <Text style={[s.foot, { marginTop: 8 }]}>Version 1.{release.n}</Text>
-      </View>
+      </ScrollView>
     </Modal>
   );
 }

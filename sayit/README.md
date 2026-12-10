@@ -6,6 +6,9 @@ to the clipboard, ready to paste in any app.
 - Speech-to-text: NVIDIA **Parakeet TDT v2** (English) running on the iPhone's Neural Engine through
   [FluidAudio](https://github.com/FluidInference/FluidAudio) (pinned to `v0.18.6` in `plugins/withSayItNative.js`).
   No server, no API key. The model (about 450 MB) downloads on first launch.
+- Language (Settings, like Handy): **English** uses Parakeet; **Tamil** and **Auto-detect** use Whisper large-v3
+  (WhisperKit, `openai_whisper-large-v3-v20240930_turbo_632MB`, downloaded once). WhisperKit comes in as a Swift
+  package through React Native's `spm_dependency` in the module's podspec.
 - Trigger: the **Dictate with SayIt** shortcut (`plugins/DictateIntent.swift`, an `AudioRecordingIntent`, iOS 18+).
   Put it on Back Tap (via a shortcut in the Shortcuts app), the Action Button or Siri. It does **not** open the app:
   it records in the background while a Live Activity (`targets/recording`) shows in the Dynamic Island.

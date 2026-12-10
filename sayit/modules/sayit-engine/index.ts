@@ -14,6 +14,9 @@ interface SayItEngineNative {
   stopAndTranscribe(): Promise<string>;
   cancel(): void;
   consumePending(): boolean;
+  getLanguage(): string;
+  setLanguage(lang: string): void;
+  downloadProgress(): number;
   isBackgroundRecording(): boolean;
   stopBackground(): void;
   setAutoStop(on: boolean): void;
