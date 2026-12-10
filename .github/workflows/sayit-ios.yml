@@ -75,9 +75,9 @@ jobs:
           fi
       - name: Build (on this Mac, 20–40 min)
         run: |
-          npx -y eas-cli@latest build --platform ios --profile production --non-interactive --local --output "$GITHUB_WORKSPACE/build.ipa" > /tmp/build.log 2>&1 || { tail -150 /tmp/build.log; exit 1; }
+          npx -y eas-cli@latest build --platform ios --profile production --non-interactive --local --output "$GITHUB_WORKSPACE/build.ipa" > /tmp/build.log 2>&1 || { tail -60 /tmp/build.log; echo '----- Xcode errors -----'; find /var/folders /tmp -name 'SayIt-SayIt.log' 2>/dev/null | head -1 | xargs -I{} grep -n -E 'error:|error |failed|Error' {} | head -80; exit 1; }
           tail -5 /tmp/build.log; ls -la "$GITHUB_WORKSPACE/build.ipa"
-        env: { EAS_BUILD_NO_EXPO_GO_WARNING: 'true' }
+        env: { EAS_BUILD_NO_EXPO_GO_WARNING: 'true', EAS_LOCAL_BUILD_SKIP_CLEANUP: '1' }
       - name: Find the app in App Store Connect
         run: |
           if [ -n "$ASC_APP_ID" ]; then echo "Using SAYIT_ASC_APP_ID=$ASC_APP_ID"; exit 0; fi

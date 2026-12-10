@@ -1,1 +1,2 @@
 1 — first build: Parakeet on-device dictation, Dictate with SayIt shortcut
+2 — retry: JSI package pinned to the version Sideline TV uses
