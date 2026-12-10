@@ -1,3 +1,4 @@
 1 — first build: Parakeet on-device dictation, Dictate with SayIt shortcut
 2 — retry: JSI package pinned to the version Sideline TV uses
 3 — retry: Swift package name for FluidAudio
+4 — shortcut description without the word iPhone (Apple ITMS-90626)

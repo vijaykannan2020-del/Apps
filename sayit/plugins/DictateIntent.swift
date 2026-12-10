@@ -6,7 +6,7 @@ import Foundation
 @available(iOS 16.0, *)
 struct DictateIntent: AppIntent {
   static var title: LocalizedStringResource = "Dictate with SayIt"
-  static var description = IntentDescription("Talk; your words are transcribed on this iPhone and copied to the clipboard.")
+  static var description = IntentDescription("Talk, and your words are turned into text on this device and copied to the clipboard.")
   static var openAppWhenRun: Bool = true
 
   @MainActor
