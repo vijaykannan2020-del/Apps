@@ -9,7 +9,8 @@ import UIKit
 /// It's an AudioRecordingIntent (iOS 18), so iOS lets it use the mic from the background as long as
 /// a Live Activity runs (targets/recording). Text is copied to the clipboard when it stops.
 /// Shows up in Shortcuts, the Action Button, Back Tap and Siri.
-struct DictateIntent: AudioRecordingIntent {
+// Also a LiveActivityIntent: that's what lets a background app start its Live Activity.
+struct DictateIntent: AudioRecordingIntent, LiveActivityIntent {
   static var title: LocalizedStringResource = "Dictate with SayIt"
   static var description = IntentDescription("Talk, and your words are turned into text on this device and copied to the clipboard.")
 
@@ -84,7 +85,7 @@ final class BackgroundDictation {
     // iOS only lets a background app turn the mic on while its Live Activity is showing,
     // so start the Live Activity first, then the mic (with a couple of retries while it settles).
     startedAt = Date()
-    guard startActivity() else { throw DictationError.liveActivitiesOff }
+    try startActivity()
     var lastError: Error?
     for attempt in 0..<4 {
       do { try engine.startRecording(); lastError = nil; break } catch {
@@ -176,13 +177,17 @@ final class BackgroundDictation {
     ActivityContent(state: .init(phase: phase, text: String(text.prefix(140)), startedAt: startedAt), staleDate: nil)
   }
 
-  private func startActivity() -> Bool {
+  private func startActivity() throws {
     for old in Activity<SayItAttributes>.activities {
       Task { await old.end(nil, dismissalPolicy: .immediate) }
     }
-    guard ActivityAuthorizationInfo().areActivitiesEnabled else { return false }
-    activity = try? Activity.request(attributes: SayItAttributes(), content: state("listening", ""), pushType: nil)
-    return activity != nil
+    guard ActivityAuthorizationInfo().areActivitiesEnabled else { throw DictationError.liveActivitiesOff }
+    do {
+      activity = try Activity.request(attributes: SayItAttributes(), content: state("listening", ""), pushType: nil)
+    } catch {
+      // Show iOS's own reason so we can tell what's blocking it.
+      throw DictationError.start("Couldn't show the recording pill: \(error.localizedDescription) [\(String(describing: error))]")
+    }
   }
 
   private func update(_ phase: String, _ text: String) {
