@@ -1,0 +1,29 @@
+# Sends SayIt code changes straight to the installed iPhone app (no new TestFlight build needed),
+# as long as no native parts changed (runtimeVersion in app.json stays the same).
+name: SayIt app update
+on:
+  push:
+    branches: [main]
+    paths: ['sayit/src/**', '.github/workflows/sayit-update.yml']
+  workflow_dispatch:
+concurrency: { group: sayit-update, cancel-in-progress: true }
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: sayit } }
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: sayit/package-lock.json }
+      - run: npm ci
+      - name: Stamp the version number (the app shows v1.<this run number>)
+        run: |
+          printf '{ "n": %s, "at": "%s" }\n' "${{ github.run_number }}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > src/release.json
+          cat src/release.json
+      - run: npx -y eas-cli@latest init --non-interactive --force --id "$(jq -r '.expo.extra.eas.projectId' app.json)"
+      - name: Publish update
+        env:
+          MSG: ${{ github.event.head_commit.message || 'manual' }}
+        run: npx -y eas-cli@latest update --channel main --platform ios --message "$(printf '%s' "$MSG" | head -n 1 | cut -c1-200)" --non-interactive

@@ -27,3 +27,9 @@ secrets. TestFlight upload needs SayIt to exist in App Store Connect with bundle
 the workflow finds its Apple ID by itself.
 
 iPhone only for now (`platforms: ["ios"]`). An Android version would need its own speech engine (for example sherpa-onnx).
+
+## Over-the-air updates
+
+Changes in `sayit/src/` go straight to the installed app (workflow **SayIt app update**), no new TestFlight
+build needed. The app picks them up the next time it's opened (close and reopen it). Native changes (Swift,
+plugins, new packages) still need a TestFlight build; raise `runtimeVersion` in `app.json` when you make one.

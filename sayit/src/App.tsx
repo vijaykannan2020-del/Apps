@@ -11,6 +11,7 @@ import NativeEngine from '../modules/sayit-engine';
 import { Component, type ReactNode } from 'react';
 
 const Engine = NativeEngine!;
+const release: { n: number } = require('./release.json');
 let fatal = '';
 const g: any = globalThis as any;
 if (g.ErrorUtils?.setGlobalHandler) {
@@ -329,6 +330,7 @@ function Settings({ visible, onClose, autoStop, setAutoStop }: { visible: boolea
         </View>
 
         <Text style={s.foot}>Everything runs on your iPhone with NVIDIA Parakeet. No internet after the first download, no API, no cost.</Text>
+        <Text style={[s.foot, { marginTop: 8 }]}>Version 1.{release.n}</Text>
       </View>
     </Modal>
   );
