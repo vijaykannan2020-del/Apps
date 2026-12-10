@@ -107,9 +107,9 @@ function Main() {
     const t0 = Date.now();
     if (loadTimer.current) clearInterval(loadTimer.current);
     loadTimer.current = setInterval(() => {
-      const p = Engine.downloadProgress();
-      if (p >= 0) setMessage(`Downloading the ${Engine.getLanguage() === 'en' ? 'English' : 'Whisper'} model — first time only · ${Math.round(p * 100)}%`);
-      else if (Date.now() - t0 > 4000) setMessage(Engine.getLanguage() === 'en'
+      const p = Engine.downloadProgress?.() ?? -1;
+      if (p >= 0) setMessage(`Downloading the ${(Engine.getLanguage?.() ?? 'en') === 'en' ? 'English' : 'Whisper'} model — first time only · ${Math.round(p * 100)}%`);
+      else if (Date.now() - t0 > 4000) setMessage((Engine.getLanguage?.() ?? 'en') === 'en'
         ? 'Downloading the speech model — first time only, about a minute on Wi-Fi…'
         : 'Getting Whisper ready — the first time takes a few minutes…');
     }, 300);
@@ -123,9 +123,10 @@ function Main() {
       .catch((e) => { done(); setMessage(`Couldn't load the speech model. ${String(e?.message ?? e)}`); go('error'); });
   };
 
-  const [language, setLanguageState] = useState(Engine.getLanguage());
+  const [language, setLanguageState] = useState(Engine.getLanguage?.() ?? 'en');
   const setLanguage = (l: string) => {
     if (l === language) return;
+    if (!Engine.setLanguage) return; // older app build without Whisper
     Engine.setLanguage(l);
     setLanguageState(l);
     load();

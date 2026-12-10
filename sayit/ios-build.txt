@@ -11,3 +11,4 @@
 10 — start the Live Activity before the mic (fixes 'Session activation failed' from the shortcut)
 11 — shortcut is also a LiveActivityIntent so it may start the Live Activity from the background; show iOS's real error
 12 — language setting like Handy: English (Parakeet) · Tamil · Auto (on-device Whisper via WhisperKit)
+13 — same as 12, runtimeVersion 3 (new native Whisper code) so app updates don't reach older builds

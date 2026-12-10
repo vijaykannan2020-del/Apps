@@ -48,7 +48,7 @@
         "projectId": "2fc71bc3-0596-47ee-80db-efa09ceab0af"
       }
     },
-    "runtimeVersion": "2",
+    "runtimeVersion": "3",
     "updates": {
       "url": "https://u.expo.dev/2fc71bc3-0596-47ee-80db-efa09ceab0af",
       "checkAutomatically": "ON_LOAD",
