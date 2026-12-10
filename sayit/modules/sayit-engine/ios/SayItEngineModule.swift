@@ -1,0 +1,172 @@
+import ExpoModulesCore
+import AVFoundation
+import FluidAudio
+
+/// Mic recording + on-device Parakeet speech-to-text, exposed to JavaScript.
+public class SayItEngineModule: Module {
+  private let engine = SpeechEngine()
+  private var observer: NSObjectProtocol?
+
+  public func definition() -> ModuleDefinition {
+    let engine = self.engine
+
+    Name("SayItEngine")
+    Events("onToggle")
+
+    AsyncFunction("requestPermission") { () async -> Bool in
+      await SpeechEngine.requestPermission()
+    }
+
+    // Downloads Parakeet the first time (~450 MB), then loads it from disk.
+    AsyncFunction("prepare") { () async throws -> Bool in
+      try await engine.prepare()
+      return true
+    }
+
+    Function("start") { () throws in
+      try engine.startRecording()
+    }
+
+    Function("level") { () -> Double in
+      engine.level()
+    }
+
+    AsyncFunction("stopAndTranscribe") { () async throws -> String in
+      try await engine.stopAndTranscribe()
+    }
+
+    Function("cancel") {
+      engine.cancel()
+    }
+
+    // The "Dictate with SayIt" shortcut leaves a flag; whoever reads it first acts on it.
+    Function("consumePending") { () -> Bool in
+      PendingToggle.consume()
+    }
+
+    OnStartObserving {
+      self.observer = NotificationCenter.default.addObserver(
+        forName: Notification.Name("SayItToggle"), object: nil, queue: .main
+      ) { [weak self] _ in
+        if PendingToggle.consume() { self?.sendEvent("onToggle", [:]) }
+      }
+    }
+
+    OnStopObserving {
+      if let observer = self.observer { NotificationCenter.default.removeObserver(observer) }
+      self.observer = nil
+    }
+  }
+}
+
+enum PendingToggle {
+  static let key = "sayit.pendingToggle"
+  private static let lock = NSLock()
+
+  /// True if the shortcut ran in the last 30 seconds and nobody has handled it yet.
+  static func consume() -> Bool {
+    lock.lock(); defer { lock.unlock() }
+    let d = UserDefaults.standard
+    let t = d.double(forKey: key)
+    guard t > 0 else { return false }
+    d.removeObject(forKey: key)
+    return Date().timeIntervalSince1970 - t < 30
+  }
+}
+
+final class SpeechEngine: @unchecked Sendable {
+  private let lock = NSLock()
+  private var recorder: AVAudioRecorder?
+  private var fileURL: URL?
+  private var manager: AsrManager?
+  private var decoderLayers = 2
+  private var loading: Task<Void, Error>?
+
+  static func requestPermission() async -> Bool {
+    await withCheckedContinuation { cont in
+      AVAudioApplication.requestRecordPermission { cont.resume(returning: $0) }
+    }
+  }
+
+  func prepare() async throws {
+    if lock.withLock({ manager != nil }) { return }
+    let task: Task<Void, Error> = lock.withLock {
+      if let loading { return loading }
+      let t = Task<Void, Error>.detached(priority: .userInitiated) {
+        // Parakeet TDT v2: English, highest accuracy.
+        let models = try await AsrModels.downloadAndLoad(version: .v2)
+        let mgr = AsrManager(config: .default)
+        try await mgr.loadModels(models)
+        self.lock.withLock {
+          self.decoderLayers = models.version.decoderLayers
+          self.manager = mgr
+        }
+      }
+      loading = t
+      return t
+    }
+    do { try await task.value } catch {
+      lock.withLock { loading = nil }
+      throw error
+    }
+  }
+
+  func startRecording() throws {
+    let session = AVAudioSession.sharedInstance()
+    try session.setCategory(.playAndRecord, mode: .spokenAudio, options: [.defaultToSpeaker])
+    try session.setActive(true)
+
+    let url = FileManager.default.temporaryDirectory
+      .appendingPathComponent("sayit-\(UUID().uuidString).wav")
+    let settings: [String: Any] = [
+      AVFormatIDKey: Int(kAudioFormatLinearPCM),
+      AVSampleRateKey: 16_000,
+      AVNumberOfChannelsKey: 1,
+      AVLinearPCMBitDepthKey: 16,
+      AVLinearPCMIsFloatKey: false,
+      AVLinearPCMIsBigEndianKey: false,
+    ]
+    let rec = try AVAudioRecorder(url: url, settings: settings)
+    rec.isMeteringEnabled = true
+    guard rec.record() else {
+      throw NSError(domain: "SayIt", code: 1, userInfo: [NSLocalizedDescriptionKey: "Could not start the microphone."])
+    }
+    lock.withLock { recorder = rec; fileURL = url }
+  }
+
+  /// 0...1 loudness for the waveform and pause detection.
+  func level() -> Double {
+    guard let rec = lock.withLock({ recorder }) else { return 0 }
+    rec.updateMeters()
+    let db = Double(rec.averagePower(forChannel: 0))   // -160...0 dB
+    return max(0, min(1, (db + 50) / 50))
+  }
+
+  func stopAndTranscribe() async throws -> String {
+    let (rec, url) = lock.withLock { () -> (AVAudioRecorder?, URL?) in
+      defer { recorder = nil; fileURL = nil }
+      return (recorder, fileURL)
+    }
+    rec?.stop()
+    try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    guard let url else { return "" }
+    defer { try? FileManager.default.removeItem(at: url) }
+
+    try await prepare()
+    guard let pair = lock.withLock({ manager.map { ($0, decoderLayers) } }) else { return "" }
+    let (mgr, layers) = pair
+    var state = TdtDecoderState.make(decoderLayers: layers)
+    let result = try await mgr.transcribe(url, decoderState: &state)
+    return result.text.trimmingCharacters(in: .whitespacesAndNewlines)
+  }
+
+  func cancel() {
+    let (rec, url) = lock.withLock { () -> (AVAudioRecorder?, URL?) in
+      defer { recorder = nil; fileURL = nil }
+      return (recorder, fileURL)
+    }
+    rec?.stop()
+    if let url { try? FileManager.default.removeItem(at: url) }
+    try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+  }
+}
