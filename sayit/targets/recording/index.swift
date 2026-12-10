@@ -16,7 +16,7 @@ private func icon(_ phase: String) -> String {
   }
 }
 
-private func tint(_ phase: String) -> Color {
+private func phaseColor(_ phase: String) -> Color {
   switch phase {
   case "listening": return rec
   case "copied", "working": return accent
@@ -47,7 +47,7 @@ struct LockView: View {
   let s: SayItAttributes.ContentState
   var body: some View {
     HStack(spacing: 12) {
-      Image(systemName: icon(s.phase)).font(.title2).foregroundStyle(tint(s.phase))
+      Image(systemName: icon(s.phase)).font(.title2).foregroundStyle(phaseColor(s.phase))
         .symbolEffect(.variableColor.iterative, isActive: s.phase == "listening")
       VStack(alignment: .leading, spacing: 2) {
         Text("SayIt").font(.headline).foregroundStyle(.white)
@@ -76,7 +76,7 @@ struct SayItLiveActivity: Widget {
       let s = ctx.state
       return DynamicIsland {
         DynamicIslandExpandedRegion(.leading) {
-          Image(systemName: icon(s.phase)).font(.title2).foregroundStyle(tint(s.phase)).padding(.leading, 6)
+          Image(systemName: icon(s.phase)).font(.title2).foregroundStyle(phaseColor(s.phase)).padding(.leading, 6)
         }
         DynamicIslandExpandedRegion(.trailing) {
           if s.phase == "listening" {
@@ -92,19 +92,19 @@ struct SayItLiveActivity: Widget {
           .padding(.horizontal, 6)
         }
       } compactLeading: {
-        Image(systemName: icon(s.phase)).foregroundStyle(tint(s.phase))
+        Image(systemName: icon(s.phase)).foregroundStyle(phaseColor(s.phase))
           .symbolEffect(.variableColor.iterative, isActive: s.phase == "listening")
       } compactTrailing: {
         if s.phase == "listening" {
           Text(s.startedAt, style: .timer).monospacedDigit().frame(width: 40).foregroundStyle(rec)
         } else {
-          Image(systemName: s.phase == "copied" ? "doc.on.clipboard" : "hourglass").foregroundStyle(tint(s.phase))
+          Image(systemName: s.phase == "copied" ? "doc.on.clipboard" : "hourglass").foregroundStyle(phaseColor(s.phase))
         }
       } minimal: {
-        Image(systemName: icon(s.phase)).foregroundStyle(tint(s.phase))
+        Image(systemName: icon(s.phase)).foregroundStyle(phaseColor(s.phase))
       }
       .widgetURL(URL(string: "sayit://open"))
-      .keylineTint(tint(s.phase))
+      .keylineTint(phaseColor(s.phase))
     }
   }
 }
