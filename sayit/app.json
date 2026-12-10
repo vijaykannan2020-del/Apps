@@ -8,8 +8,14 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#0A0A0D",
-    "splash": { "image": "./assets/splash-icon.png", "resizeMode": "contain", "backgroundColor": "#0A0A0D" },
-    "platforms": ["ios"],
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0A0A0D"
+    },
+    "platforms": [
+      "ios"
+    ],
     "ios": {
       "supportsTablet": false,
       "requireFullScreen": false,
@@ -18,13 +24,27 @@
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NSMicrophoneUsageDescription": "SayIt listens only while you dictate. Your voice is turned into text on this iPhone and never leaves it.",
-        "UIBackgroundModes": ["audio"]
+        "UIBackgroundModes": [
+          "audio"
+        ]
       }
     },
     "plugins": [
-      ["expo-build-properties", { "ios": { "deploymentTarget": "17.0" } }],
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "deploymentTarget": "17.0"
+          }
+        }
+      ],
       "./plugins/withSayItNative.js"
     ],
-    "owner": "vijayakannankrishnans-team"
+    "owner": "vijayakannankrishnans-team",
+    "extra": {
+      "eas": {
+        "projectId": "2fc71bc3-0596-47ee-80db-efa09ceab0af"
+      }
+    }
   }
 }
