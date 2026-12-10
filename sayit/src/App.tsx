@@ -79,6 +79,7 @@ function Main() {
   const [showSettings, setShowSettings] = useState(false);
 
   const phaseRef = useRef<Phase>('loading');
+  const bgRef = useRef(false); // true while the shortcut is recording in the background
   const pendingStart = useRef(false);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   const autoStopRef = useRef(true);
@@ -90,19 +91,32 @@ function Main() {
       try {
         const [h, a] = await Promise.all([AsyncStorage.getItem('history'), AsyncStorage.getItem('autoStop')]);
         if (h) setHistory(JSON.parse(h));
-        if (a !== null) { setAutoStop(a === '1'); autoStopRef.current = a === '1'; }
+        if (a !== null) { setAutoStop(a === '1'); autoStopRef.current = a === '1'; Engine.setAutoStop(a === '1'); }
       } catch {}
+      mergeClips();
     })();
     const slow = setTimeout(() => setMessage('Downloading the speech model — first time only, about a minute on Wi-Fi…'), 4000);
     const kick = setTimeout(() => Engine.prepare()
       .then(() => {
         clearTimeout(slow);
-        go('idle');
+        if (!bgRef.current) go('idle');
         if (pendingStart.current) { pendingStart.current = false; start(); }
       })
       .catch((e) => { clearTimeout(slow); setMessage(`Couldn't load the speech model. ${String(e?.message ?? e)}`); go('error'); }), 600);
     return () => { clearTimeout(slow); clearTimeout(kick); };
   }, []);
+
+  // Dictations the shortcut finished while SayIt was in the background.
+  const mergeClips = () => {
+    const clips = Engine.takeClips();
+    if (!clips.length) return;
+    setHistory((prev) => {
+      const add = clips.map((c, i) => ({ id: `${c.at}-${i}`, text: c.text, at: c.at })).reverse();
+      const list = [...add, ...prev].slice(0, 50);
+      AsyncStorage.setItem('history', JSON.stringify(list)).catch(() => {});
+      return list;
+    });
+  };
 
   const saveHistory = (list: Clip[]) => {
     setHistory(list);
@@ -161,6 +175,7 @@ function Main() {
   };
 
   const toggle = useCallback(() => {
+    if (bgRef.current || Engine.isBackgroundRecording()) { Engine.stopBackground(); return; }
     switch (phaseRef.current) {
       case 'recording': stop(); break;
       case 'transcribing': break;
@@ -174,21 +189,45 @@ function Main() {
     const check = () => { if (Engine.consumePending()) toggle(); };
     check();
     const sub1 = Engine.addListener('onToggle', toggle);
-    const sub2 = AppState.addEventListener('change', (s) => { if (s === 'active') check(); });
+    const sub2 = AppState.addEventListener('change', (s) => { if (s === 'active') { check(); mergeClips(); } });
     const onUrl = (url?: string | null) => { if (url && url.includes('dictate')) toggle(); };
     Linking.getInitialURL().then(onUrl);
     const sub3 = Linking.addEventListener('url', (e) => onUrl(e.url));
     return () => { sub1.remove(); sub2.remove(); sub3.remove(); };
   }, [toggle]);
 
+  // Mirror background dictation on screen when SayIt is open (same mic, same engine).
+  useEffect(() => {
+    let wave: ReturnType<typeof setInterval> | null = null;
+    const sub = Engine.addListener('onBackground', ({ phase: p, text }) => {
+      if (p === 'listening') {
+        bgRef.current = true;
+        go('recording');
+        const t0 = Date.now();
+        setLevels(Array(BARS).fill(0));
+        if (wave) clearInterval(wave);
+        wave = setInterval(() => { setElapsed(Date.now() - t0); setLevels((prev) => [...prev.slice(1), Engine.level()]); }, 50);
+        return;
+      }
+      if (wave) { clearInterval(wave); wave = null; }
+      if (p === 'working') { go('transcribing'); return; }
+      bgRef.current = false;
+      if (p === 'copied') { setLastText(text); go('copied'); mergeClips(); }
+      else if (p === 'empty') { setMessage("Didn't catch that — try again."); go('error'); }
+      else { setMessage(text || 'Something went wrong.'); go('error'); }
+    });
+    if (Engine.isBackgroundRecording()) { bgRef.current = true; go('recording'); }
+    return () => { sub.remove(); if (wave) clearInterval(wave); };
+  }, []);
+
   const setAuto = (v: boolean) => {
-    setAutoStop(v); autoStopRef.current = v;
+    setAutoStop(v); autoStopRef.current = v; Engine.setAutoStop(v);
     AsyncStorage.setItem('autoStop', v ? '1' : '0').catch(() => {});
   };
 
   const hint =
     phase === 'recording' ? (autoStop ? 'Stops when you pause · or tap' : 'Tap to stop')
-    : phase === 'copied' ? 'Tap ◀ at the top-left to go back and paste'
+    : phase === 'copied' ? 'Copied — paste it in any app'
     : ' ';
 
   return (
@@ -317,10 +356,10 @@ function Settings({ visible, onClose, autoStop, setAutoStop }: { visible: boolea
         <Text style={s.groupLabel}>TRIGGER FROM ANYWHERE</Text>
         <View style={s.group}>
           {[
-            ['Back Tap', 'Settings › Accessibility › Touch › Back Tap › Double Tap › Dictate with SayIt'],
+            ['Back Tap', 'Shortcuts app › + › add “Dictate with SayIt” › Done. Then Settings › Accessibility › Touch › Back Tap › Double Tap › Shortcuts › pick it'],
             ['Action Button', 'Settings › Action Button › Shortcut › Dictate with SayIt'],
-            ['Control Center', 'Edit › Add a Control › search SayIt'],
             ['Siri', '“Dictate with SayIt”'],
+            ['How it works', 'Runs without opening SayIt. A red pill shows in the Dynamic Island while it listens; pause or tap Stop, and the text is copied.'],
           ].map(([t, d], i) => (
             <View key={t} style={[s.step, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.line }]}>
               <Text style={s.rowText}>{t}</Text>

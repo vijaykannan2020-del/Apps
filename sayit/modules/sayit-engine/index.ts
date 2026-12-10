@@ -1,6 +1,10 @@
 import { requireOptionalNativeModule, type EventSubscription } from 'expo';
 
-type Events = { onToggle: () => void };
+type Events = {
+  onToggle: () => void;
+  /** Background dictation (shortcut without opening the app): listening · working · copied · empty · failed */
+  onBackground: (e: { phase: string; text: string }) => void;
+};
 
 interface SayItEngineNative {
   requestPermission(): Promise<boolean>;
@@ -10,6 +14,10 @@ interface SayItEngineNative {
   stopAndTranscribe(): Promise<string>;
   cancel(): void;
   consumePending(): boolean;
+  isBackgroundRecording(): boolean;
+  stopBackground(): void;
+  setAutoStop(on: boolean): void;
+  takeClips(): { text: string; at: number }[];
   addListener<K extends keyof Events>(name: K, cb: Events[K]): EventSubscription;
 }
 

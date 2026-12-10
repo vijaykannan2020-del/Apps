@@ -26,7 +26,8 @@
         "NSMicrophoneUsageDescription": "SayIt listens only while you dictate. Your voice is turned into text on this iPhone and never leaves it.",
         "UIBackgroundModes": [
           "audio"
-        ]
+        ],
+        "NSSupportsLiveActivities": true
       }
     },
     "plugins": [
@@ -34,11 +35,12 @@
         "expo-build-properties",
         {
           "ios": {
-            "deploymentTarget": "17.0"
+            "deploymentTarget": "18.0"
           }
         }
       ],
-      "./plugins/withSayItNative.js"
+      "./plugins/withSayItNative.js",
+      "@bacons/apple-targets"
     ],
     "owner": "vijayakannankrishnans-team",
     "extra": {
@@ -46,7 +48,7 @@
         "projectId": "2fc71bc3-0596-47ee-80db-efa09ceab0af"
       }
     },
-    "runtimeVersion": "1",
+    "runtimeVersion": "2",
     "updates": {
       "url": "https://u.expo.dev/2fc71bc3-0596-47ee-80db-efa09ceab0af",
       "checkAutomatically": "ON_LOAD",

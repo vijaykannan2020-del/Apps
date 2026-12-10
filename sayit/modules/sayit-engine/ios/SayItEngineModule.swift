@@ -4,14 +4,15 @@ import FluidAudio
 
 /// Mic recording + on-device Parakeet speech-to-text, exposed to JavaScript.
 public class SayItEngineModule: Module {
-  private let engine = SpeechEngine()
+  private let engine = SpeechEngine.shared
   private var observer: NSObjectProtocol?
+  private var bgObserver: NSObjectProtocol?
 
   public func definition() -> ModuleDefinition {
     let engine = self.engine
 
     Name("SayItEngine")
-    Events("onToggle")
+    Events("onToggle", "onBackground")
 
     AsyncFunction("requestPermission") { () async -> Bool in
       await SpeechEngine.requestPermission()
@@ -39,6 +40,28 @@ public class SayItEngineModule: Module {
       engine.cancel()
     }
 
+    // Background dictation (shortcut / Back Tap without opening the app) lives in the app target
+    // (DictateIntent.swift); it talks to this module through UserDefaults + notifications.
+    Function("isBackgroundRecording") { () -> Bool in
+      UserDefaults.standard.bool(forKey: "sayit.bg.recording")
+    }
+
+    Function("stopBackground") {
+      NotificationCenter.default.post(name: Notification.Name("SayItStop"), object: nil)
+    }
+
+    Function("setAutoStop") { (on: Bool) in
+      UserDefaults.standard.set(on, forKey: "sayit.autoStop")
+    }
+
+    // Dictations finished in the background, oldest first; cleared once read.
+    Function("takeClips") { () -> [[String: Any]] in
+      let d = UserDefaults.standard
+      let list = d.array(forKey: "sayit.bg.clips") as? [[String: Any]] ?? []
+      d.removeObject(forKey: "sayit.bg.clips")
+      return list
+    }
+
     // The "Dictate with SayIt" shortcut leaves a flag; whoever reads it first acts on it.
     Function("consumePending") { () -> Bool in
       PendingToggle.consume()
@@ -50,11 +73,19 @@ public class SayItEngineModule: Module {
       ) { [weak self] _ in
         if PendingToggle.consume() { self?.sendEvent("onToggle", [:]) }
       }
+      self.bgObserver = NotificationCenter.default.addObserver(
+        forName: Notification.Name("SayItBackground"), object: nil, queue: .main
+      ) { [weak self] note in
+        let info = note.userInfo ?? [:]
+        self?.sendEvent("onBackground", ["phase": info["phase"] as? String ?? "", "text": info["text"] as? String ?? ""])
+      }
     }
 
     OnStopObserving {
       if let observer = self.observer { NotificationCenter.default.removeObserver(observer) }
+      if let bg = self.bgObserver { NotificationCenter.default.removeObserver(bg) }
       self.observer = nil
+      self.bgObserver = nil
     }
   }
 }
@@ -74,7 +105,11 @@ enum PendingToggle {
   }
 }
 
-final class SpeechEngine: @unchecked Sendable {
+/// One engine per app, shared by the in-app mic button and background dictation (DictateIntent.swift).
+public final class SpeechEngine: @unchecked Sendable {
+  public static let shared = SpeechEngine()
+  private init() {}
+
   private let lock = NSLock()
   private var recorder: AVAudioRecorder?
   private var fileURL: URL?
@@ -82,13 +117,13 @@ final class SpeechEngine: @unchecked Sendable {
   private var decoderLayers = 2
   private var loading: Task<Void, Error>?
 
-  static func requestPermission() async -> Bool {
+  public static func requestPermission() async -> Bool {
     await withCheckedContinuation { cont in
       AVAudioApplication.requestRecordPermission { cont.resume(returning: $0) }
     }
   }
 
-  func prepare() async throws {
+  public func prepare() async throws {
     if lock.withLock({ manager != nil }) { return }
     let task: Task<Void, Error> = lock.withLock {
       if let loading { return loading }
@@ -111,7 +146,12 @@ final class SpeechEngine: @unchecked Sendable {
     }
   }
 
-  func startRecording() throws {
+  public var isRecording: Bool { lock.withLock { recorder != nil } }
+
+  public func startRecording() throws {
+    if isRecording {
+      throw NSError(domain: "SayIt", code: 2, userInfo: [NSLocalizedDescriptionKey: "SayIt is already listening."])
+    }
     let session = AVAudioSession.sharedInstance()
     try session.setCategory(.playAndRecord, mode: .spokenAudio, options: [.defaultToSpeaker])
     try session.setActive(true)
@@ -135,14 +175,14 @@ final class SpeechEngine: @unchecked Sendable {
   }
 
   /// 0...1 loudness for the waveform and pause detection.
-  func level() -> Double {
+  public func level() -> Double {
     guard let rec = lock.withLock({ recorder }) else { return 0 }
     rec.updateMeters()
     let db = Double(rec.averagePower(forChannel: 0))   // -160...0 dB
     return max(0, min(1, (db + 50) / 50))
   }
 
-  func stopAndTranscribe() async throws -> String {
+  public func stopAndTranscribe() async throws -> String {
     let (rec, url) = lock.withLock { () -> (AVAudioRecorder?, URL?) in
       defer { recorder = nil; fileURL = nil }
       return (recorder, fileURL)
@@ -160,7 +200,7 @@ final class SpeechEngine: @unchecked Sendable {
     return result.text.trimmingCharacters(in: .whitespacesAndNewlines)
   }
 
-  func cancel() {
+  public func cancel() {
     let (rec, url) = lock.withLock { () -> (AVAudioRecorder?, URL?) in
       defer { recorder = nil; fileURL = nil }
       return (recorder, fileURL)

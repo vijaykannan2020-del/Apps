@@ -6,10 +6,12 @@ to the clipboard, ready to paste in any app.
 - Speech-to-text: NVIDIA **Parakeet TDT v2** (English) running on the iPhone's Neural Engine through
   [FluidAudio](https://github.com/FluidInference/FluidAudio) (pinned to `v0.18.6` in `plugins/withSayItNative.js`).
   No server, no API key. The model (about 450 MB) downloads on first launch.
-- Trigger: the **Dictate with SayIt** shortcut (App Intent in `plugins/DictateIntent.swift`). Put it on Back Tap,
-  the Action Button, Control Center or Siri. Run it once to start, and again to stop (it also stops by itself on a pause).
-  The link `sayit://dictate` does the same thing.
-- Flow: trigger → SayIt opens already listening → speak → pause → text copied (haptic) → tap ◀ top-left → paste.
+- Trigger: the **Dictate with SayIt** shortcut (`plugins/DictateIntent.swift`, an `AudioRecordingIntent`, iOS 18+).
+  Put it on Back Tap (via a shortcut in the Shortcuts app), the Action Button or Siri. It does **not** open the app:
+  it records in the background while a Live Activity (`targets/recording`) shows in the Dynamic Island.
+  Run it again, tap Stop on the Live Activity, or just pause, and the text is copied.
+- Flow: trigger → red pill in the Dynamic Island → speak → pause → "Copied" → paste in the app you're in.
+  Background dictations show up in the app's history next time it opens.
 
 ## Code
 
@@ -17,6 +19,7 @@ to the clipboard, ready to paste in any app.
 |---|---|
 | `src/App.tsx` | The whole UI: mic button, timer, waveform, history, settings |
 | `modules/sayit-engine/ios/SayItEngineModule.swift` | Native module: mic recording (16 kHz WAV), Parakeet transcription, shortcut events |
+| `targets/recording/` | Live Activity extension (Dynamic Island / Lock Screen), built by `@bacons/apple-targets`; `_shared/` is linked into the app too |
 | `plugins/withSayItNative.js` | Adds FluidAudio to the Podfile and the App Intent to the app target |
 | `scripts/ios-credentials.py` | Signing on GitHub without a Mac (same as Sideline TV) |
 

@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
 """SayIt iPhone signing on GitHub (no Mac), same method as Immigration Wallet.
 Reuses Inbox's App Store distribution certificate, registers the App ID com.vijaykannan.sayit,
-makes an App Store provisioning profile, and saves it encrypted in credentials/ios.enc."""
+makes an App Store provisioning profile, and saves it encrypted in credentials/ios.enc.
+v2: also the Live Activity extension (targets/recording) — its own App ID com.vijaykannan.sayit.recording
+and profile; credentials.json then lists both Xcode targets (SayIt + recording). No App Group needed."""
 import base64, hashlib, json, os, subprocess, sys, tarfile, time, urllib.request, urllib.error
 import jwt  # pyjwt
 
 BUNDLE = 'com.vijaykannan.sayit'
-VERSION = 'v1'
+VERSION = 'v2-live-activity'
+EXT_BUNDLE = BUNDLE + '.recording'
+EXT = os.path.isdir('targets/recording')
+MAIN_TARGET, EXT_TARGET = 'SayIt', 'recording'  # Xcode target names made by prebuild
 KEY_ID, ISSUER, KEY_PATH = os.environ['EXPO_ASC_KEY_ID'], os.environ['EXPO_ASC_ISSUER_ID'], os.environ['EXPO_ASC_API_KEY_PATH']
 PRIV = open(KEY_PATH).read()
 KEYSTR = ''.join(PRIV.split())
@@ -31,8 +36,13 @@ def api(method, path, body=None, tries=5):
             print(f'Apple API {method} {path} -> {e.code}: {msg}', file=sys.stderr); raise SystemExit(1)
 
 def write_credentials_json(pw):
-    json.dump({'ios': {'provisioningProfilePath': f'{OUT}/profile.mobileprovision', 'distributionCertificate': {'path': f'{OUT}/dist.p12', 'password': pw}}},
-              open('credentials.json', 'w'), indent=2)
+    cert = {'path': f'{OUT}/dist.p12', 'password': pw}
+    if not EXT:
+        doc = {'ios': {'provisioningProfilePath': f'{OUT}/profile.mobileprovision', 'distributionCertificate': cert}}
+    else:  # one entry per Xcode target (docs.expo.dev/app-signing/local-credentials, multi-target)
+        doc = {'ios': {MAIN_TARGET: {'provisioningProfilePath': f'{OUT}/profile.mobileprovision', 'distributionCertificate': cert},
+                       EXT_TARGET: {'provisioningProfilePath': f'{OUT}/recording.mobileprovision', 'distributionCertificate': dict(cert)}}}
+    json.dump(doc, open('credentials.json', 'w'), indent=2)
 
 def decrypt(src, pw, dest):
     run('openssl', 'enc', '-d', '-aes-256-cbc', '-pbkdf2', '-iter', '200000', '-in', src, '-out', '/tmp/c.tar', '-pass', 'env:P', env={**os.environ, 'P': pw})
@@ -42,7 +52,7 @@ def decrypt(src, pw, dest):
 # 0. Saved and current? reuse
 if os.path.exists(ENC):
     decrypt(ENC, PASS, OUT)
-    if open(f'{OUT}/version').read().strip() == VERSION and os.path.exists(f'{OUT}/profile.mobileprovision'):
+    if open(f'{OUT}/version').read().strip() == VERSION and os.path.exists(f'{OUT}/profile.mobileprovision') and (not EXT or os.path.exists(f'{OUT}/recording.mobileprovision')):
         write_credentials_json(open(f'{OUT}/p12pass').read().strip()); print('Reusing saved SayIt signing ✓'); sys.exit(0)
 
 # 1. Certificate: Inbox's distribution certificate
@@ -77,10 +87,20 @@ prof = api('POST', '/v1/profiles', {'data': {'type': 'profiles', 'attributes': {
 open(f'{OUT}/profile.mobileprovision', 'wb').write(base64.b64decode(prof['attributes']['profileContent']))
 print('Created provisioning profile ✓')
 
+# 3b. Live Activity extension: its own App ID + App Store profile
+if EXT:
+    wfound = [b for b in api('GET', f'/v1/bundleIds?filter[identifier]={EXT_BUNDLE}&limit=20')['data'] if b['attributes']['identifier'] == EXT_BUNDLE]
+    wid = wfound[0]['id'] if wfound else api('POST', '/v1/bundleIds', {'data': {'type': 'bundleIds', 'attributes': {'identifier': EXT_BUNDLE, 'name': 'SayIt Live Activity', 'platform': 'IOS'}}})['data']['id']
+    print(f'App ID {EXT_BUNDLE} ' + ('✓' if wfound else 'registered ✓'))
+    wprof = api('POST', '/v1/profiles', {'data': {'type': 'profiles', 'attributes': {'name': f'SayIt Live Activity App Store {int(time.time())}', 'profileType': 'IOS_APP_STORE'},
+        'relationships': {'bundleId': {'data': {'type': 'bundleIds', 'id': wid}}, 'certificates': {'data': [{'type': 'certificates', 'id': cert_id}]}}}})['data']
+    open(f'{OUT}/recording.mobileprovision', 'wb').write(base64.b64decode(wprof['attributes']['profileContent']))
+    print('Created Live Activity provisioning profile ✓')
+
 # 4. Save encrypted
 open(f'{OUT}/version', 'w').write(VERSION)
 with tarfile.open('/tmp/c.tar', 'w') as t:
-    for f in ['dist.p12', 'p12pass', 'version', 'profile.mobileprovision']: t.add(f'{OUT}/{f}', arcname=f)
+    for f in ['dist.p12', 'p12pass', 'version', 'profile.mobileprovision'] + (['recording.mobileprovision'] if EXT else []): t.add(f'{OUT}/{f}', arcname=f)
 run('openssl', 'enc', '-aes-256-cbc', '-pbkdf2', '-iter', '200000', '-salt', '-in', '/tmp/c.tar', '-out', ENC, '-pass', 'env:P', env={**os.environ, 'P': PASS})
 write_credentials_json(pw)
 print('NEW_CREDENTIALS=1')

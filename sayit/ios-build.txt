@@ -5,3 +5,4 @@
 5 — on-screen error display, model loads after first paint (black screen on build 4)
 5 — over-the-air updates built in, on-screen errors instead of black screen, model loads after first paint
 6 — include the speech module's Swift files (were git-ignored)
+7 — shortcut records in the background (AudioRecordingIntent + Live Activity with Stop), no longer opens the app
