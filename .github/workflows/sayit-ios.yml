@@ -1,0 +1,107 @@
+# Builds the SayIt iPhone app on GitHub's Mac and sends it to TestFlight (same Apple setup as Sideline TV / Immigration Wallet).
+# Start it by changing sayit/ios-build.txt (or Actions -> "SayIt iPhone build" -> Run workflow).
+# Secrets (shared): EXPO_TOKEN, ASC_KEY_ID, ASC_ISSUER_ID, APPLE_TEAM_ID, ASC_KEY_P8.
+# TestFlight upload needs the app to exist in App Store Connect (bundle ID com.vijaykannan.sayit).
+# Its Apple ID is found automatically; repo variable SAYIT_ASC_APP_ID overrides it.
+name: SayIt iPhone build
+on:
+  push:
+    branches: [main]
+    paths: ['sayit/ios-build.txt', '.github/workflows/sayit-ios.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: sayit-ios, cancel-in-progress: false }
+jobs:
+  ios:
+    runs-on: xcode-27
+    timeout-minutes: 120
+    defaults: { run: { working-directory: sayit } }
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      EXPO_ASC_API_KEY_PATH: ${{ github.workspace }}/sayit/asc.p8
+      EXPO_ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      EXPO_ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      EXPO_APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      EXPO_APPLE_TEAM_TYPE: INDIVIDUAL
+      INBOX_CRED: ${{ github.workspace }}/inbox-app/credentials/ios.enc
+      ASC_APP_ID: ${{ vars.SAYIT_ASC_APP_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check secrets
+        run: |
+          for v in EXPO_TOKEN ASC_KEY_P8 EXPO_ASC_KEY_ID EXPO_ASC_ISSUER_ID EXPO_APPLE_TEAM_ID; do
+            if [ -z "${!v}" ]; then echo "::error::Missing secret for $v"; missing=1; else echo "$v ✓"; fi
+          done
+          [ -z "$missing" ]
+      - name: Write App Store Connect key
+        run: |
+          python3 - <<'PY'
+          import os, re
+          raw = os.environ['ASC_KEY_P8'].strip()
+          body = re.sub(r'\s+', '', re.sub(r'-----(BEGIN|END) PRIVATE KEY-----', '', raw))
+          open('asc.p8', 'w').write('-----BEGIN PRIVATE KEY-----\n' + '\n'.join(body[i:i+64] for i in range(0, len(body), 64)) + '\n-----END PRIVATE KEY-----\n')
+          PY
+          openssl pkey -in asc.p8 -noout && echo "Key file looks valid ✓"
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Newest released Xcode on the runner
+        run: |
+          X=$(ls -d /Applications/Xcode_*.app | grep -viE 'beta|release_candidate|_rc' | sort -V | tail -1); echo "Using $X"; sudo xcode-select -s "$X"; xcodebuild -version
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: sayit/package-lock.json }
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - name: Link or create the Expo project
+        run: |
+          if jq -e '.expo.extra.eas.projectId' app.json >/dev/null; then
+            npx -y eas-cli@latest init --non-interactive --force --id "$(jq -r '.expo.extra.eas.projectId' app.json)"
+          else
+            npx -y eas-cli@latest init --non-interactive --force
+            echo "New Expo project: $(jq -r '.expo.extra.eas.projectId' app.json)"
+            git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
+            git add app.json && git commit -m "SayIt: link Expo project" && git pull --rebase -q && git push
+          fi
+      - name: Signing (Inbox certificate; App ID + profile made with Apple's API)
+        run: |
+          pip install --quiet pyjwt cryptography
+          set -o pipefail
+          python3 scripts/ios-credentials.py | tee /tmp/cred.log
+          jq '.build.production.ios.credentialsSource = "local"' eas.json > e.json && mv e.json eas.json
+          if grep -q NEW_CREDENTIALS=1 /tmp/cred.log; then
+            git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
+            git add -f credentials/ios.enc && git commit -m "SayIt: save encrypted iPhone signing" && git stash -q && git pull --rebase -q && git push && git stash pop -q
+          fi
+      - name: Build (on this Mac, 20–40 min)
+        run: |
+          npx -y eas-cli@latest build --platform ios --profile production --non-interactive --local --output "$GITHUB_WORKSPACE/build.ipa" > /tmp/build.log 2>&1 || { tail -150 /tmp/build.log; exit 1; }
+          tail -5 /tmp/build.log; ls -la "$GITHUB_WORKSPACE/build.ipa"
+        env: { EAS_BUILD_NO_EXPO_GO_WARNING: 'true' }
+      - name: Find the app in App Store Connect
+        run: |
+          if [ -n "$ASC_APP_ID" ]; then echo "Using SAYIT_ASC_APP_ID=$ASC_APP_ID"; exit 0; fi
+          ID=$(python3 - <<'PY'
+          import json, os, time, urllib.request, jwt
+          tok = jwt.encode({'iss': os.environ['EXPO_ASC_ISSUER_ID'], 'iat': int(time.time()), 'exp': int(time.time()) + 600, 'aud': 'appstoreconnect-v1'},
+                           open(os.environ['EXPO_ASC_API_KEY_PATH']).read(), algorithm='ES256', headers={'kid': os.environ['EXPO_ASC_KEY_ID'], 'typ': 'JWT'})
+          req = urllib.request.Request('https://api.appstoreconnect.apple.com/v1/apps?filter[bundleId]=com.vijaykannan.sayit', headers={'Authorization': 'Bearer ' + tok})
+          data = json.loads(urllib.request.urlopen(req).read()).get('data', [])
+          print(data[0]['id'] if data else '')
+          PY
+          )
+          echo "ASC_APP_ID=$ID" >> "$GITHUB_ENV"
+          [ -n "$ID" ] && echo "Found SayIt in App Store Connect: $ID ✓" || echo "SayIt is not in App Store Connect yet."
+      - name: Keep the app file (if TestFlight isn't linked yet)
+        if: env.ASC_APP_ID == ''
+        uses: actions/upload-artifact@v4
+        with: { name: sayit-ipa, path: build.ipa, retention-days: 7 }
+      - name: Send to TestFlight
+        if: env.ASC_APP_ID != ''
+        run: |
+          jq --arg k "$EXPO_ASC_KEY_ID" --arg i "$EXPO_ASC_ISSUER_ID" --arg t "$EXPO_APPLE_TEAM_ID" --arg a "$ASC_APP_ID" \
+            '.submit.production.ios = {ascApiKeyPath: "./asc.p8", ascApiKeyId: $k, ascApiKeyIssuerId: $i, appleTeamId: $t, ascAppId: $a}' eas.json > e.json && mv e.json eas.json
+          npx -y eas-cli@latest submit --platform ios --profile production --path "$GITHUB_WORKSPACE/build.ipa" --non-interactive --wait
+      - name: Next step
+        if: env.ASC_APP_ID == ''
+        run: echo "::notice::Build done. Create SayIt in App Store Connect (bundle ID com.vijaykannan.sayit), then run this workflow again to upload to TestFlight."

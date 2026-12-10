@@ -1,0 +1,1 @@
+1 — first build: Parakeet on-device dictation, Dictate with SayIt shortcut
