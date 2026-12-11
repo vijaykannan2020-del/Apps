@@ -78,3 +78,4 @@ update 72 2026-12-08T23:39:18Z
 77 2026-12-09 original pressed-in pot numbers, bigger
 78 2026-12-09 remove play-style question
 79 2026-12-10 launch prep: test card removed
+80 2026-12-11 garden look: shadows, closer view
