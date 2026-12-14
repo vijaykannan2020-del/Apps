@@ -60,7 +60,7 @@ function SignIn({ onToken }: { onToken: (t: string) => void }) {
   };
   return (
     <View style={s.pad}>
-      <Text style={s.h1}>VJ</Text>
+      <Text style={s.h1}>Santy</Text>
       <Text style={s.sub}>Sign in with your Forge login. Claude Code runs on your own server.</Text>
       <TextInput style={s.input} placeholder="Username" placeholderTextColor={C.dim} autoCapitalize="none" autoCorrect={false} value={user} onChangeText={setUser} />
       <TextInput style={s.input} placeholder="Password" placeholderTextColor={C.dim} secureTextEntry value={pass} onChangeText={setPass} onSubmitEditing={go} />
@@ -109,7 +109,7 @@ function Home({ token, signOut }: { token: string; signOut: () => void }) {
       return;
     }
     const cur = sessionRef.current;
-    if (!cur) { say('Pick a project in the VJ app first.'); return; }
+    if (!cur) { say('Pick a project in the Santy app first.'); return; }
     if (busy.current) { say('Still working on your last request. Say stop to cancel it.'); return; }
     busy.current = true; setPhase('thinking'); setNote('');
     const ac = new AbortController(); abort.current = ac;
@@ -143,7 +143,7 @@ function Home({ token, signOut }: { token: string; signOut: () => void }) {
       clearTimeout(slow);
       const err = e as ApiError;
       if (err.name === 'AbortError') { setPhase(Engine?.isRunning() ? 'listening' : 'off'); return; }
-      if (err.status === 401) { say('Please sign in again in the VJ app.'); signOut(); return; }
+      if (err.status === 401) { say('Please sign in again in the Santy app.'); signOut(); return; }
       say(err.message || 'I could not reach your server.');
     } finally { clearTimeout(slow); busy.current = false; setNote(''); }
   }, [token, say, signOut]);
@@ -168,11 +168,11 @@ function Home({ token, signOut }: { token: string; signOut: () => void }) {
   const toggle = async () => {
     if (!Engine) return;
     if (phase !== 'off') { abort.current?.abort(); Engine.stop(); setPhase('off'); return; }
-    if (!(await Engine.requestPermission())) { setReply('Allow Microphone and Speech Recognition for VJ in iPhone Settings, then try again.'); return; }
+    if (!(await Engine.requestPermission())) { setReply('Allow Microphone and Speech Recognition for Santy in iPhone Settings, then try again.'); return; }
     try { Engine.start(WAKE_WORDS); setMic(Engine.micName()); } catch (e) { setReply((e as Error).message); }
   };
 
-  const label = phase === 'off' ? 'Tap to start listening' : phase === 'listening' ? 'Say “Hey VJ”' : phase === 'wake' ? 'Listening…' : phase === 'thinking' ? (note || 'Thinking…') : 'Speaking';
+  const label = phase === 'off' ? 'Tap to start listening' : phase === 'listening' ? 'Say “Hey Santy”' : phase === 'wake' ? 'Listening…' : phase === 'thinking' ? (note || 'Thinking…') : 'Speaking';
   if (!Engine) return <View style={s.pad}><Text style={s.err}>This build is missing its listening part. Install the newest TestFlight build.</Text></View>;
   return (
     <View style={s.pad}>

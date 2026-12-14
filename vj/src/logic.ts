@@ -1,12 +1,15 @@
 // Plain helpers (no React Native imports) so they can be tested with Node.
 
-/** Ways the iPhone may spell "Hey Claude" or "Hey VJ" when it hears it. Lower case, no punctuation. */
+/** Ways the iPhone may spell "Hey Claude" or "Hey VJ" when it hears it. Bare "Sandy"/"Santa" are left out on purpose: too common in normal talk. Lower case, no punctuation. */
 export const WAKE_WORDS = [
   'hey claude', 'hey claud', 'hey cloud', 'hey clod', 'hey clawed', 'hey clawd', 'hey clyde', 'hey claudia',
   'hey klaud', 'hay claude', 'hey clade', 'hi claude', 'ok claude', 'okay claude',
   // the app's own name works too
   // "Hey VJ" or just "VJ". (Not "Vijay": people saying his name must not wake it.)
   'hey vj', 'hey v j', 'hey veejay', 'hey vee jay', 'hey vg', 'vj', 'v j', 'veejay', 'vee jay',
+  // "Hey Santy" or just "Santy" (the app's name), with the spellings the iPhone may write for it
+  'hey santy', 'hey santi', 'hey santee', 'hey santie', 'hey shanty', 'hey sandy', 'hey santa',
+  'santy', 'santi', 'santee', 'santie',
 ];
 
 /** Added under every spoken request so Claude Code answers for the ear, not for a screen. */

@@ -1,4 +1,4 @@
-# VJ (iPhone app)
+# Santy (iPhone app; folder and bundle ID are still `vj`)
 
 "Hey VJ" (or "VJ", or "Hey Claude") through Ray-Ban Meta glasses. The glasses are the mic and the speakers (Bluetooth); the iPhone
 does the listening; Claude Code on the Forge server (`forge/server`) is the brain.

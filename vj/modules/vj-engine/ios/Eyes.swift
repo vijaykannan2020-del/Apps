@@ -79,11 +79,11 @@ final class Eyes {
     busy = true
     defer { busy = false }
     let w = Wearables.shared
-    guard w.registrationState == .registered else { throw Fail("Connect your glasses camera in the VJ app first.") }
+    guard w.registrationState == .registered else { throw Fail("Connect your glasses camera in the Santy app first.") }
 
     var permission = try? await w.checkPermissionStatus(.camera)
     if permission != .granted {
-      guard UIApplication.shared.applicationState == .active else { throw Fail("Open the VJ app once to allow the glasses camera.") }
+      guard UIApplication.shared.applicationState == .active else { throw Fail("Open the Santy app once to allow the glasses camera.") }
       permission = try? await w.requestPermission(.camera)
     }
     guard permission == .granted else { throw Fail("The glasses camera is not allowed yet. Allow it in the Meta AI app.") }
