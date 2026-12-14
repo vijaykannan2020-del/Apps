@@ -8,7 +8,7 @@ import * as Haptics from 'expo-haptics';
 import * as SecureStore from 'expo-secure-store';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Engine from '../modules/vj-engine';
-import { cleanForSpeech, EYES_NOTE, isStopWord, nativeReason, pickReply, VOICE_NOTE, wantsEyes, WAKE_WORDS, type ForgeEvent } from './logic';
+import { cleanForSpeech, EYES_NOTE, isStopWord, nativeReason, pickReply, stripWake, VOICE_NOTE, wantsEyes, WAKE_WORDS, type ForgeEvent } from './logic';
 
 const release: { n: number } = require('./release.json');
 const SERVER = 'https://vijayinbox.duckdns.org/forge/api';
@@ -158,7 +158,7 @@ function Home({ token, signOut }: { token: string; signOut: () => void }) {
         setMic(Engine!.micName());
       }),
       Engine.addListener('onPartial', e => setHeard(e.text)),
-      Engine.addListener('onUtterance', e => { setHeard(e.text); ask(e.text); }),
+      Engine.addListener('onUtterance', e => { const t = stripWake(e.text); if (!t) return; setHeard(t); ask(t); }),
       // After an answer, take one follow-up sentence without the wake phrase.
       Engine.addListener('onSpeakDone', () => { if (followUp.current) { followUp.current = false; Engine!.listenNow(); } }),
     ];

@@ -37,6 +37,21 @@ export function nativeReason(message: string): string {
   return parts[parts.length - 1].trim() || 'The glasses camera did not work.';
 }
 
+/** After tapping the circle people still say the wake name out of habit; drop it from the front. */
+export function stripWake(text: string): string {
+  const t = text.trim();
+  const low = t.toLowerCase().replace(/[,.!?;:]/g, ' ').replace(/\s+/g, ' ');
+  for (const w of [...WAKE_WORDS].sort((a, b) => b.length - a.length)) {
+    if (low === w) return '';
+    if (low.startsWith(w + ' ')) {
+      // cut the same number of words from the original text
+      const n = w.split(' ').length;
+      return t.split(/\s+/).slice(n).join(' ').replace(/^[,.!?;:\s]+/, '');
+    }
+  }
+  return t;
+}
+
 export function isStopWord(text: string): boolean {
   return /^(stop|cancel|never ?mind|be quiet|quiet|shut up|that's all|thats all)[.!]?$/i.test(text.trim());
 }
