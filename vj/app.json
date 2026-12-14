@@ -51,7 +51,10 @@
             "OptOut": true
           }
         },
-        "CFBundleDisplayName": "San"
+        "CFBundleDisplayName": "San",
+        "NSPhotoLibraryUsageDescription": "San does not read your photo library. This text is required because the Meta glasses toolkit inside the app can access photos.",
+        "NSPhotoLibraryAddUsageDescription": "San does not save to your photo library. This text is required by the Meta glasses toolkit inside the app.",
+        "NSCameraUsageDescription": "San uses the camera in your Meta glasses, only when you ask it to look at something."
       }
     },
     "plugins": [
