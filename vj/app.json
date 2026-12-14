@@ -68,7 +68,13 @@
     "runtimeVersion": "1",
     "updates": {
       "checkAutomatically": "ON_LOAD",
-      "fallbackToCacheTimeout": 0
+      "fallbackToCacheTimeout": 0,
+      "url": "https://u.expo.dev/e4eb1b66-0be2-400b-91ed-20b10e9e5824"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "e4eb1b66-0be2-400b-91ed-20b10e9e5824"
+      }
     }
   }
 }
