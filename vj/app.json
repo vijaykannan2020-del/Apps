@@ -23,7 +23,7 @@
       "appleTeamId": "95A592GEVD",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
-        "NSMicrophoneUsageDescription": "San listens through your glasses or iPhone for \"Hey San\" and for the question you ask next.",
+        "NSMicrophoneUsageDescription": "San listens through your glasses or iPhone for \"Hey Sangu\" and for the question you ask next.",
         "NSSpeechRecognitionUsageDescription": "San turns what you say into text on this iPhone so it can be sent to your own server.",
         "UIBackgroundModes": [
           "audio",

@@ -172,7 +172,7 @@ function Home({ token, signOut }: { token: string; signOut: () => void }) {
     try { Engine.start(WAKE_WORDS); setMic(Engine.micName()); } catch (e) { setReply((e as Error).message); }
   };
 
-  const label = phase === 'off' ? 'Tap to start listening' : phase === 'listening' ? 'Say “Hey San”' : phase === 'wake' ? 'Listening…' : phase === 'thinking' ? (note || 'Thinking…') : 'Speaking';
+  const label = phase === 'off' ? 'Tap to start listening' : phase === 'listening' ? 'Say “Hey Sangu”' : phase === 'wake' ? 'Listening…' : phase === 'thinking' ? (note || 'Thinking…') : 'Speaking';
   if (!Engine) return <View style={s.pad}><Text style={s.err}>This build is missing its listening part. Install the newest TestFlight build.</Text></View>;
   return (
     <View style={s.pad}>

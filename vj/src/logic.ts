@@ -7,9 +7,11 @@ export const WAKE_WORDS = [
   // the app's own name works too
   // "Hey VJ" or just "VJ". (Not "Vijay": people saying his name must not wake it.)
   'hey vj', 'hey v j', 'hey veejay', 'hey vee jay', 'hey vg', 'vj', 'v j', 'veejay', 'vee jay',
-  // "Hey San" (the app's name). Bare "San" is not a wake word: it is in San Antonio, San Francisco…
-  // "hey son" / "hey sam" are left out too: people say those to each other.
-  'hey san', 'hey sann', 'hey saan', 'hey sahn', 'hey sun', 'hey sen',
+  // "Hey Sangu" or just "Sangu": the wake name. The iPhone's English speech-to-text has no such word,
+  // so these are the spellings it is likely to write for it.
+  'hey sangu', 'hey sangoo', 'hey sango', 'hey sungu', 'hey sangho', 'hey san goo', 'hey sang you', 'hey sung you',
+  'hey son goo', 'hey sun goo', 'hey sanghu',
+  'sangu', 'sangoo', 'sungu', 'sanghu', 'san goo',
 ];
 
 /** Added under every spoken request so Claude Code answers for the ear, not for a screen. */
