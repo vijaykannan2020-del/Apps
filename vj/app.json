@@ -23,15 +23,15 @@
       "appleTeamId": "95A592GEVD",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
-        "NSMicrophoneUsageDescription": "Santy listens through your glasses or iPhone for \"Hey Santy\" and for the question you ask next.",
-        "NSSpeechRecognitionUsageDescription": "Santy turns what you say into text on this iPhone so it can be sent to your own server.",
+        "NSMicrophoneUsageDescription": "San listens through your glasses or iPhone for \"Hey San\" and for the question you ask next.",
+        "NSSpeechRecognitionUsageDescription": "San turns what you say into text on this iPhone so it can be sent to your own server.",
         "UIBackgroundModes": [
           "audio",
           "bluetooth-central",
           "bluetooth-peripheral",
           "external-accessory"
         ],
-        "NSBluetoothAlwaysUsageDescription": "Santy connects to your Meta glasses to use their camera when you ask it to look at something.",
+        "NSBluetoothAlwaysUsageDescription": "San connects to your Meta glasses to use their camera when you ask it to look at something.",
         "NSLocalNetworkUsageDescription": "This lets your iPhone find and connect to your glasses over Wi-Fi.",
         "NSBonjourServices": [
           "_bonjour._tcp"
@@ -51,7 +51,7 @@
             "OptOut": true
           }
         },
-        "CFBundleDisplayName": "Santy"
+        "CFBundleDisplayName": "San"
       }
     },
     "plugins": [

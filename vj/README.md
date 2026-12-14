@@ -1,9 +1,9 @@
-# Santy (iPhone app; folder and bundle ID are still `vj`)
+# San (iPhone app; App Store name Santy; folder and bundle ID are still `vj`)
 
-"Hey VJ" (or "VJ", or "Hey Claude") through Ray-Ban Meta glasses. The glasses are the mic and the speakers (Bluetooth); the iPhone
+"Hey San" (or "Hey VJ", "VJ", "Hey Claude") through Ray-Ban Meta glasses. The glasses are the mic and the speakers (Bluetooth); the iPhone
 does the listening; Claude Code on the Forge server (`forge/server`) is the brain.
 
-Flow: say **Hey VJ** → speak → pause → the words go to the chosen Forge chat → the answer is read aloud →
+Flow: say **Hey San** → speak → pause → the words go to the chosen Forge chat → the answer is read aloud →
 one follow-up sentence is taken without the wake phrase. Say **stop** to cancel. Tapping the circle also listens.
 
 - Ears: Apple speech recognition on the iPhone (`modules/vj-engine/ios/VJEngineModule.swift`). Nothing leaves

@@ -280,7 +280,14 @@ final class Ears: NSObject, AVSpeechSynthesizerDelegate {
     guard lower.count == clean.count else { return nil }
     var best: Range<String.Index>?
     for w in words {
-      if let r = lower.range(of: w, options: .backwards), best == nil || r.upperBound > best!.upperBound { best = r }
+      // every place the phrase occurs as whole words (so "san" never matches inside "thousand")
+      var from = lower.startIndex
+      while from < lower.endIndex, let r = lower.range(of: w, range: from..<lower.endIndex) {
+        let before = r.lowerBound == lower.startIndex || !lower[lower.index(before: r.lowerBound)].isLetter
+        let after = r.upperBound == lower.endIndex || !lower[r.upperBound].isLetter
+        if before && after && (best == nil || r.upperBound > best!.upperBound) { best = r }
+        from = lower.index(after: r.lowerBound)
+      }
     }
     guard let r = best else { return nil }
     let offset = lower.distance(from: lower.startIndex, to: r.upperBound)
