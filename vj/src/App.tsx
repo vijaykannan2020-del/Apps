@@ -99,7 +99,23 @@ function Home({ token, signOut }: { token: string; signOut: () => void }) {
   useEffect(() => { AsyncStorage.getItem('session').then(v => { if (v) setSession(JSON.parse(v)); }).catch(() => {}); }, []);
   const choose = (x: Session) => { setSession(x); AsyncStorage.setItem('session', JSON.stringify(x)).catch(() => {}); setPicker(false); };
 
-  const say = useCallback((text: string) => { setReply(text); Engine?.speak(cleanForSpeech(text)); }, []);
+  // What the native ears last reported, and a safety net for build 4: there the ears can stay stuck in
+  // "speaking" after a reply, so the wake name is never heard again. If they are still "speaking" well after
+  // the sentence should have ended, put them back to listening from here.
+  const nativeState = useRef('off');
+  const unstick = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const speakOut = useCallback((spoken: string) => {
+    if (!Engine) return;
+    Engine.speak(spoken);
+    if (unstick.current) clearTimeout(unstick.current);
+    const ms = Math.max(3000, 1800 + spoken.split(/\s+/).length * 430);
+    unstick.current = setTimeout(() => {
+      if (!Engine || nativeState.current !== 'speaking') return;
+      if (followUp.current && !busy.current) { followUp.current = false; Engine.listenNow(); return; }
+      try { Engine.stop(); Engine.start(WAKE_WORDS); } catch {}
+    }, ms);
+  }, []);
+  const say = useCallback((text: string) => { setReply(text); speakOut(cleanForSpeech(text)); }, [speakOut]);
 
   const ask = useCallback(async (text: string) => {
     if (isStopWord(text)) {
@@ -113,7 +129,7 @@ function Home({ token, signOut }: { token: string; signOut: () => void }) {
     if (busy.current) { say('Still working on your last request. Say stop to cancel it.'); return; }
     busy.current = true; setPhase('thinking'); setNote('');
     const ac = new AbortController(); abort.current = ac;
-    const slow = setTimeout(() => { Engine?.speak('Working on it.'); }, 14000);
+    const slow = setTimeout(() => { speakOut('Working on it.'); }, 14000);
     try {
       const before = await api<{ seq: number; status: string }>(token, `/sessions/${cur.id}`, undefined, ac.signal);
       if (before.status === 'running') { say('That project is still busy with an earlier request.'); return; }
@@ -146,14 +162,15 @@ function Home({ token, signOut }: { token: string; signOut: () => void }) {
       if (err.status === 401) { say('Please sign in again in the San app.'); signOut(); return; }
       say(err.message || 'I could not reach your server.');
     } finally { clearTimeout(slow); busy.current = false; setNote(''); }
-  }, [token, say, signOut]);
+  }, [token, say, speakOut, signOut]);
 
   useEffect(() => {
     if (!Engine) return;
     const subs = [
       Engine.addListener('onState', e => {
+        nativeState.current = e.state;
         if (e.state === 'wake') { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); setHeard(''); }
-        if (busy.current && e.state === 'listening') { setPhase('thinking'); return; }
+        if (busy.current && (e.state === 'listening' || e.state === 'off')) { setPhase('thinking'); return; }
         setPhase(e.state as Phase);
         setMic(Engine!.micName());
       }),

@@ -80,6 +80,7 @@ final class Ears: NSObject, AVSpeechSynthesizerDelegate {
   private var timer: Timer?
   private var tapped = false
   private var observing = false
+  private var current: AVSpeechUtterance?
 
   static func onMain<T>(_ work: () throws -> T) rethrows -> T {
     if Thread.isMainThread { return try work() }
@@ -302,6 +303,7 @@ final class Ears: NSObject, AVSpeechSynthesizerDelegate {
     if synth.isSpeaking { synth.stopSpeaking(at: .immediate) }
     mode = .speaking
     let u = AVSpeechUtterance(string: text)
+    current = u
     u.voice = Ears.bestVoice()
     u.rate = AVSpeechUtteranceDefaultSpeechRate * 1.04
     synth.usesApplicationAudioSession = true
@@ -326,11 +328,13 @@ final class Ears: NSObject, AVSpeechSynthesizerDelegate {
     emit?("onSpeakDone", [:])
   }
 
+  // Build 4 waited for `synth.isSpeaking` to turn false here; it can still be true inside this callback,
+  // so the ears stayed in "speaking" for good and the wake name was never heard again. Go by the utterance.
   func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
-    DispatchQueue.main.async { if !self.synth.isSpeaking { self.doneSpeaking() } }
+    DispatchQueue.main.async { if utterance === self.current { self.current = nil; self.doneSpeaking() } }
   }
   func speechSynthesizer(_ s: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
-    DispatchQueue.main.async { if !self.synth.isSpeaking { self.doneSpeaking() } }
+    DispatchQueue.main.async { if utterance === self.current { self.current = nil; self.doneSpeaking() } }
   }
 
   private func state(_ s: String) { emit?("onState", ["state": s]) }
