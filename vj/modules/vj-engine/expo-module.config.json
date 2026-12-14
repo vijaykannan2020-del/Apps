@@ -1,0 +1,13 @@
+{
+  "platforms": [
+    "apple"
+  ],
+  "apple": {
+    "modules": [
+      "VJEngineModule"
+    ],
+    "appDelegateSubscribers": [
+      "VJAppDelegate"
+    ]
+  }
+}

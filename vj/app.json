@@ -1,0 +1,74 @@
+{
+  "expo": {
+    "name": "VJ",
+    "slug": "vj",
+    "scheme": "vj",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0A0A0D",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0A0A0D"
+    },
+    "platforms": [
+      "ios"
+    ],
+    "ios": {
+      "supportsTablet": false,
+      "requireFullScreen": false,
+      "bundleIdentifier": "com.vijaykannan.vj",
+      "appleTeamId": "95A592GEVD",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSMicrophoneUsageDescription": "VJ listens through your glasses or iPhone for \"Hey VJ\" and for the question you ask next.",
+        "NSSpeechRecognitionUsageDescription": "VJ turns what you say into text on this iPhone so it can be sent to your own server.",
+        "UIBackgroundModes": [
+          "audio",
+          "bluetooth-central",
+          "bluetooth-peripheral",
+          "external-accessory"
+        ],
+        "NSBluetoothAlwaysUsageDescription": "VJ connects to your Meta glasses to use their camera when you ask Claude to look at something.",
+        "NSLocalNetworkUsageDescription": "This lets your iPhone find and connect to your glasses over Wi-Fi.",
+        "NSBonjourServices": [
+          "_bonjour._tcp"
+        ],
+        "UISupportedExternalAccessoryProtocols": [
+          "com.meta.ar.wearable"
+        ],
+        "LSApplicationQueriesSchemes": [
+          "fb-viewapp"
+        ],
+        "MWDAT": {
+          "AppLinkURLScheme": "vj://",
+          "MetaAppID": "",
+          "ClientToken": "",
+          "TeamID": "95A592GEVD",
+          "Analytics": {
+            "OptOut": true
+          }
+        }
+      }
+    },
+    "plugins": [
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "deploymentTarget": "18.0"
+          }
+        }
+      ],
+      "expo-secure-store"
+    ],
+    "owner": "vijayakannankrishnans-team",
+    "runtimeVersion": "1",
+    "updates": {
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    }
+  }
+}
