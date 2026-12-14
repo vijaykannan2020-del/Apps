@@ -11,11 +11,10 @@ Pod::Spec.new do |s|
   s.swift_version  = '5.9'
   s.dependency 'ExpoModulesCore'
   s.frameworks     = 'AVFoundation', 'Speech'
-  # Meta Wearables Device Access Toolkit (glasses camera). Swift Package only, binary frameworks.
-  spm_dependency(s,
-    url: 'https://github.com/facebook/meta-wearables-dat-ios',
-    requirement: { kind: 'exactVersion', version: '1.1.1' },
-    products: ['MWDATCore', 'MWDATCamera'])
+  # Meta Wearables Device Access Toolkit (glasses camera): ready-made dynamic frameworks, downloaded into
+  # Frameworks/ by plugins/withMetaDAT.js before pod install. vendored_frameworks makes CocoaPods copy them
+  # into the app (the Swift-package route linked them but left them out of the app: crash at launch, build 3).
+  s.vendored_frameworks = 'Frameworks/MWDATCore.xcframework', 'Frameworks/MWDATCamera.xcframework'
   s.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES' }
-  s.source_files   = '**/*.swift'
+  s.source_files   = '*.swift'
 end
