@@ -5,6 +5,7 @@ import { Flow, Press } from './motion';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme, FONT_TITLE } from '@/lib/theme';
+import { useNamed } from './calendar';
 import { openAsk, openEvent, openHistory, openTask, useWide } from '@/lib/layout';
 import { Area, Person, refresh, Task, useAssist } from './store';
 import { addDays, Btn, Card, dayName, dayStart, Head, Note, Title, Two } from './bits';
@@ -29,9 +30,9 @@ function Child({ p, i, tasks, open, onToggle, row }: { p: Person; i: number; tas
   );
 }
 export function Life() {
-  const { data } = useAssist(); const t = useTheme(); const [who, setWho] = useState<string | null>(null), [pull, setPull] = useState(false);
+  const { data } = useAssist(); const t = useTheme(), events = useNamed(data?.events); const [who, setWho] = useState<string | null>(null), [pull, setPull] = useState(false);
   const all = data?.tasks || [], tasks = all.filter(x => x.status === 'open'), start = dayStart();
-  const days = Array.from({ length: 7 }, (_, i) => addDays(start, i + 1)).map(d => ({ d, s: slots(d, data?.events || [], tasks, t.dark) })).filter(x => x.s.length);
+  const days = Array.from({ length: 7 }, (_, i) => addDays(start, i + 1)).map(d => ({ d, s: slots(d, events, tasks, t.dark) })).filter(x => x.s.length);
   const kids = (data?.people || []).filter(p => p.role === 'child'), live = (x: Task) => x.status === 'open' || x.status === 'done', sort = (a: Task[]) => a.sort((p, q) => Number(p.status !== 'open') - Number(q.status !== 'open') || (p.due || 9e15) - (q.due || 9e15));
   const names = (x: Task, p: Person) => new RegExp(`(^|[^\\p{L}])${p.name}([^\\p{L}]|$)`, 'iu').test(`${x.who || ''} ${x.title}`), of = (p: Person) => sort(all.filter(x => live(x) && names(x, p))), loose = sort(all.filter(x => live(x) && x.area === 'kids' && !kids.some(p => names(x, p))));
   const row = (a: Task[]) => a.map((x, i) => <Flow key={x.id} i={i}><TaskRow x={x} last={i === a.length - 1} onOpen={() => openTask(x.id)} /></Flow>);
