@@ -61,6 +61,7 @@ function Shell() {
         <Stack.Screen name="assistant" options={{ ...page, title: 'Your assistant' }} />
         <Stack.Screen name="task/[id]" options={sheet} />
         <Stack.Screen name="event/[id]" options={sheet} />
+        <Stack.Screen name="story/[id]" options={{ ...sheet, sheetAllowedDetents: [0.8, 1] }} />
         <Stack.Screen name="history" options={{ ...sheet, sheetAllowedDetents: [1] }} />
         <Stack.Screen name="ask" options={{ presentation: 'modal' }} />
         <Stack.Screen name="call" options={{ presentation: 'fullScreenModal', gestureEnabled: false, animation: 'fade' }} />

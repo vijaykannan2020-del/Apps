@@ -5,9 +5,13 @@ import net from 'node:net';
 import { clip, httpErr, hash } from './util.mjs';
 
 const privateIp = ip => net.isIPv6(ip) ? /^(::1?$|f[cd]|fe80|::ffff:(10|127|192\.168|172\.(1[6-9]|2\d|3[01])|169\.254))/i.test(ip) : /^(0|10|127|192\.168|169\.254|172\.(1[6-9]|2\d|3[01])|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7]))\./.test(ip);
-export async function getIcs(link, hops = 0) {
+/** A web address that is safe to open from this server: https, and not inside the server's own network. */
+export async function publicUrl(link) {
   const u = new URL(String(link).trim().replace(/^webcals?:/i, 'https:')); if (u.protocol !== 'https:' || (u.port && u.port !== '443')) throw httpErr(400, 'The link must start with https or webcal.');
-  const ips = await dns.lookup(u.hostname, { all: true }).catch(() => { throw httpErr(400, 'That calendar address does not exist.'); }); if (ips.some(x => privateIp(x.address))) throw httpErr(400, 'That address is not allowed.');
+  const ips = await dns.lookup(u.hostname, { all: true }).catch(() => { throw httpErr(400, 'That address does not exist.'); }); if (ips.some(x => privateIp(x.address))) throw httpErr(400, 'That address is not allowed.'); return u;
+}
+export async function getIcs(link, hops = 0) {
+  const u = await publicUrl(link);
   const r = await fetch(u, { redirect: 'manual', signal: AbortSignal.timeout(20e3) });
   if (r.status >= 300 && r.status < 400 && hops < 4) return getIcs(new URL(r.headers.get('location'), u).href, hops + 1);
   const t = r.ok ? await r.text() : ''; if (!t.includes('BEGIN:VCALENDAR')) throw httpErr(400, 'That link does not open a calendar.'); if (t.length > 8e6) throw httpErr(400, 'That calendar is too large.'); return t;

@@ -107,3 +107,14 @@ test('only what an email shows is read, and a thing built on an unseen line is t
   const k = { thought: true, talk: [{ text: 'a' }], mail: { subject: 'Modified:\n Car', text: 'We are sorry, there is an issue with your account\nYOUR RESERVATION IS CONFIRMED' } }; assert.equal(mend(k, t), true); assert.equal(k.thought, false); assert.equal(k.talk.length, 0); assert.equal(k.mail.subject, 'Modified: Car');
   const g = { thought: true, talk: [{ text: 'a' }], mail: { subject: 'S', text: 'YOUR RESERVATION IS CONFIRMED' } }; assert.equal(mend(g, t), false); assert.equal(g.thought, true); assert.equal(g.talk.length, 1);
 });
+
+test('a story becomes a short card: article words without adverts, kept once, and a closed site is left alone', async () => {
+  const { article, story } = await import('../src/story.mjs'); const long = 'The agency published a new edition of the form and will accept the old one until the end of January. ';
+  const h = `<html><body><nav><p>${'Menu '.repeat(20)}</p></nav><article><p>${long}</p><div class="advert-box"><p>Buy our shoes now, today only, at a very special price</p></div><p>${long.repeat(3)}x</p></article><p>Elsewhere: another story that is not this one at all, really</p></body></html>`;
+  const a = article(h); assert.match(a, /new edition/); assert.ok(!/shoes|Menu|Elsewhere/.test(a)); assert.match(article(`<script type="application/ld+json">{"@graph":[{"@type":"NewsArticle","articleBody":"${long.repeat(6)}"}]}</script>`), /new edition/);
+  const s = new Store(dir()), f = new Feed(s); f.items = ['a', 'b'].map(id => ({ id, topic: 'immigration', source: 'S', title: 'New form', sum: 'The agency has a new form edition and the old one ends in January.', link: 'https://1.1.1.1/' + id, at: Date.now(), tags: [] })); let n = 0, saw = '';
+  globalThis.__fakeClaude = async q => { n++; saw = q.data; return { status: 'A new form edition is out.', points: ['Old one ends in January.'], means: 'Switch forms.' }; };
+  const ok = async () => new Response(h, { headers: { 'content-type': 'text/html' } }), no = async () => new Response('no', { status: 403 });
+  const [x, y] = await Promise.all([story(s, f, 'a', ok), story(s, f, 'a', ok)]); assert.equal(n, 1); assert.equal(x, y); assert.equal(x.full, true); assert.ok(!/shoes/.test(saw)); await story(s, f, 'a', no); assert.equal(n, 1);
+  const z = await story(s, f, 'b', no); assert.equal(z.full, false); assert.match(saw, /old one ends/); delete globalThis.__fakeClaude; await assert.rejects(story(s, f, 'zz'));
+});

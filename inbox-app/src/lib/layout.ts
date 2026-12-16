@@ -42,6 +42,7 @@ export function refit(wide: boolean) {
 export const openDetail = (href: '/assistant' | '/accounts') => router.navigate(href);
 export const openTask = (id: string) => router.push({ pathname: '/task/[id]', params: { id } });
 export const openEvent = (id: string) => router.push({ pathname: '/event/[id]', params: { id } });
+export const openStory = (id: string) => router.push({ pathname: '/story/[id]', params: { id } });
 export const openHistory = () => router.push('/history');
 export const openAsk = () => router.navigate('/ask');
 export const backToList = () => { setCurrentChat(null); home(); };
