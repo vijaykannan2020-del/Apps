@@ -3,9 +3,10 @@ import path from 'node:path';
 import { readJSON, writeJSON, rid, clip, parseWhen, hash, local } from './util.mjs';
 
 export const AREAS = ['work', 'kids', 'home', 'movie', 'travel', 'other'];
+export const NEEDS = ['do', 'attend', 'know'];
 export const KINDS = ['todo', 'reply', 'bill', 'idea', 'event'];
-const FRESH = () => ({ v: 5, tasks: [], people: [], letters: [], events: [], samples: {}, facts: [], suggestions: [], usage: { day: '', auto: 0, asked: 0 }, mail: { uid: 0, seen: [], lastRun: 0, error: '' }, mails: {}, chatq: [], ics: {}, feed: { topics: {}, tags: {}, hidden: [], opened: [] }, style: [],
-  settings: { tz: 'America/Chicago', dailyAuto: 80, quickModel: 'haiku', writeModel: 'sonnet', maxSuggestions: 3, leaveAlerts: true, sees: { calendar: true, gmail: true, places: true, chats: false }, ics: [], feeds: [] } });
+const FRESH = () => ({ v: 7, tasks: [], people: [], letters: [], events: [], samples: {}, facts: [], suggestions: [], usage: { day: '', auto: 0, asked: 0 }, mail: { uid: 0, seen: [], lastRun: 0, error: '' }, mails: {}, chatq: [], orders: [], money: [], ics: {}, feed: { topics: {}, tags: {}, hidden: [], opened: [] }, style: [],
+  settings: { tz: 'America/Chicago', dailyAuto: 80, quickModel: 'haiku', writeModel: 'sonnet', maxSuggestions: 3, leaveAlerts: true, sees: { calendar: true, gmail: true, places: true, chats: false, money: true }, ics: [], feeds: [] } });
 
 export class Store {
   constructor(dir) {
@@ -25,7 +26,11 @@ export class Store {
     if (d && (d.v || 1) < 4) { this.db.v = 4; this.db.mail.reread = true; this.db.mail.lastRun = 0; this.flush(); } // version 4 reads what an email shows, not its hidden copy: check the open things again
     const sec = this.secrets(); if (sec.gmail) { // version 5: several Gmail addresses, each with its own place in the mailbox
       const u = sec.gmail.user; this.db.mails[u] = { ...this.db.mail, user: u }; for (const t of this.db.tasks) if (t.mail && !t.mail.acct) t.mail.acct = u; this.setSecrets({ gmails: [sec.gmail], gmail: null }); this.flush();
-    } this.db.v = 5; for (const c of this.db.chatq) delete c.busy;
+    }
+    if (d && (d.v || 1) < 7) { // version 7 reads whole conversations and tells apart what to do, attend and know: read the last three weeks again
+      const touched = t => t.remindAt || t.talk?.length || t.waiting || (t.plan || []).some(p => p.done); this.db.mail.skip = [...new Set([...(this.db.mail.skip || []), ...this.db.tasks.filter(t => t.source?.type === 'gmail' && t.status !== 'open' && t.status !== 'past').map(t => t.source.label)])].slice(-600);
+      this.db.tasks = this.db.tasks.filter(t => t.source?.type !== 'gmail' || t.status !== 'open' || touched(t)); for (const m of Object.values(this.db.mails)) { m.uid = 0; m.lastRun = 0; } for (const t of this.db.tasks) t.need ||= t.kind === 'event' ? 'attend' : 'do'; this.db.usage.auto = 0; this.db.settings.dailyAuto = Math.max(160, this.db.settings.dailyAuto);
+    } this.db.v = 7; for (const c of this.db.chatq) delete c.busy; this.flush();
   }
   /** How far one address has been read. */
   box(user) { return (this.db.mails[user] ||= { user, uid: 0, lastRun: 0, error: '' }); }
@@ -40,11 +45,11 @@ export class Store {
   addTask(x, source) {
     const title = clip(x.title, 110); if (!title) return null;
     const due = typeof x.due === 'number' ? x.due : parseWhen(x.due, this.tz);
-    const area = AREAS.includes(x.area) ? x.area : 'other', kind = KINDS.includes(x.kind) ? x.kind : 'todo';
+    const area = AREAS.includes(x.area) ? x.area : 'other', kind = KINDS.includes(x.kind) ? x.kind : 'todo', need = NEEDS.includes(x.need) ? x.need : kind === 'event' ? 'attend' : 'do';
     const until = typeof x.until === 'number' ? x.until : parseWhen(x.until, this.tz), who = clip(x.who, 60), remindAt = typeof x.remindAt === 'number' ? x.remindAt : parseWhen(x.remind, this.tz);
     const key = hash([title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), due ? Math.floor(due / 864e5) : '', kind, who.toLowerCase()].join('|'));
     const dup = this.db.tasks.find(t => t.key === key && (t.status === 'open' || Date.now() - t.created < 14 * 864e5)); if (dup && kind !== 'reply') return dup;
-    const t = { id: rid(), key, title, kind, area, due, allDay: !!due && typeof x.due === 'string' && !/[T ]\d\d:\d\d/.test(x.due), notes: clip(x.notes, 500), place: clip(x.place, 120), ask: clip(x.ask, 140), choices: (Array.isArray(x.choices) ? x.choices : []).slice(0, 4).map(c => clip(c, 40)).filter(Boolean),
+    const t = { id: rid(), key, title, kind, need, waiting: false, area, due, allDay: !!due && typeof x.due === 'string' && !/[T ]\d\d:\d\d/.test(x.due), notes: clip(x.notes, 500), place: clip(x.place, 120), ask: clip(x.ask, 140), choices: (Array.isArray(x.choices) ? x.choices : []).slice(0, 4).map(c => clip(c, 40)).filter(Boolean),
       question: clip(x.question, 4000), draft: clip(x.draft, 4000), why: clip(x.why, 160), link: /^https:\/\//.test(x.link || '') ? x.link : '', who, whoAsk: !!x.whoAsk, about: clip(x.about, 400), options: cleanOptions(x.options, this.tz), plan: cleanPlan(x.plan, this.tz), thought: !!(x.about || x.options?.length), until: until && (!due || until >= due) ? until : null, remindAt: remindAt > Date.now() ? remindAt : null, talk: [], mail: x.mail || null, source: { type: source.type, label: clip(source.label, 90) }, status: 'open', created: Date.now() };
     this.db.tasks.unshift(t);
     const old = this.db.tasks.filter(y => y.status !== 'open'); if (old.length > 300) { const drop = new Set(old.slice(300).map(y => y.id)); this.db.tasks = this.db.tasks.filter(y => !drop.has(y.id)); }
@@ -52,13 +57,33 @@ export class Store {
   }
   /** When is this simply over? Bills and things you asked for yourself stay until you finish them. */
   overAt(t) {
-    if (t.until) return t.until; const day = d => parseWhen(local(d, this.tz).date + 'T23:59', this.tz);
+    if (t.until) return t.until; if (t.need === 'know') return (t.due && t.due > t.created ? t.due : t.created) + 3 * 864e5; const day = d => parseWhen(local(d, this.tz).date + 'T23:59', this.tz);
     if (t.kind === 'event') return t.due ? (t.allDay ? day(t.due) : t.due + 3 * 36e5) : t.created + 14 * 864e5;
     if (t.kind === 'bill') return t.due ? t.due + 14 * 864e5 : t.created + 30 * 864e5;
     if (t.source.type === 'gmail' || t.source.type === 'chat') return t.due ? day(t.due) : (t.mail?.at || t.created) + 10 * 864e5; return Infinity;
   }
   /** Things whose time has passed leave Today by themselves and go to History. */
   tidy(now = Date.now()) { let n = 0; for (const t of this.db.tasks) if (t.status === 'open' && this.overAt(t) < now) { t.status = 'past'; t.doneAt = now; n++; } if (n) this.save(); return n; }
+  /** Something bought that is on its way. The same order is one line that moves on. */
+  order(o) {
+    const store = clip(o.store, 40), what = clip(o.what, 80); if (!store || !what) return null; const st = ['ordered', 'shipped', 'out', 'delivered', 'delayed', 'return', 'refunded'].includes(o.status) ? o.status : 'ordered', num = clip(o.number, 40);
+    let x = this.db.orders.find(y => y.store.toLowerCase() === store.toLowerCase() && ((num && y.number === num) || (!num && !y.number && y.what.toLowerCase() === what.toLowerCase()))); if (!x) { x = { id: rid(), store, what, number: num, at: o.at || Date.now() }; this.db.orders.unshift(x); }
+    if (!x.seen || (o.at || 0) >= x.seen) { x.status = st; x.seen = o.at || Date.now(); const eta = parseWhen(o.eta, this.tz); if (eta) x.eta = eta; if (/^https:\/\//.test(o.link || '')) x.link = o.link; if (what.length > x.what.length && !/^(your )?order$/i.test(what)) x.what = what; }
+    this.db.orders = this.db.orders.filter(y => Date.now() - y.seen < (/delivered|refunded/.test(y.status) ? 5 : 45) * 864e5).slice(0, 60); this.save(); return x;
+  }
+  /** An amount from a receipt or bill in your email. Only the shop, the amount and the kind are kept, never an account or card number. */
+  spend(o) {
+    const who = clip(o.who, 40), amount = Math.round(Math.abs(+o.amount) * 100) / 100; if (!who || !(amount > 0) || amount > 1e6) return null; const type = ['bill', 'purchase', 'refund', 'subscription'].includes(o.type) ? o.type : 'purchase', at = o.at || Date.now();
+    const key = hash([who.toLowerCase(), amount, type, Math.floor(at / (3 * 864e5))].join('|')); if (this.db.money.some(y => y.key === key)) return null;
+    const x = { id: rid(), key, who, amount, cur: /^[A-Z]{3}$/.test(o.currency || '') ? o.currency : 'USD', type, area: ['groceries', 'food', 'shopping', 'travel', 'home', 'kids', 'health', 'fun', 'other'].includes(o.area) ? o.area : 'other', due: type === 'bill' ? parseWhen(o.due, this.tz) : null, autopay: !!o.autopay, at };
+    this.db.money.unshift(x); this.db.money = this.db.money.filter(y => Date.now() - y.at < 100 * 864e5).slice(0, 500); this.save(); return x;
+  }
+  /** Bills ahead and what the emails show was spent, this month and last. */
+  moneyView(now = Date.now()) {
+    const ym = n => local(n, this.tz).date.slice(0, 7), cur = ym(now), d = new Date(now); d.setDate(0); const prev = ym(+d), by = {}, sum = { [cur]: 0, [prev]: 0 };
+    for (const x of this.db.money) { if (x.cur !== 'USD' || x.type === 'bill' && !x.autopay && x.due > now) continue; const m = ym(x.at), v = x.type === 'refund' ? -x.amount : x.amount; if (m in sum) sum[m] += v; if (m === cur) by[x.area] = (by[x.area] || 0) + v; }
+    const round = v => Math.round(v * 100) / 100; return { month: round(sum[cur]), last: round(sum[prev]), by: Object.entries(by).map(([area, v]) => ({ area, amount: round(v) })).filter(x => x.amount > 0).sort((a, b) => b.amount - a.amount), due: this.db.money.filter(x => x.type === 'bill' && x.due && x.due > now - 2 * 864e5 && x.due < now + 45 * 864e5).sort((a, b) => a.due - b.due).slice(0, 8), recent: this.db.money.slice().sort((a, b) => b.at - a.at).slice(0, 12) };
+  }
   /** Someone in the family or close to you. What is learned about them helps to understand the next email. */
   person(name, role, notes = []) {
     name = clip(name, 40); if (!/^[\p{L}][\p{L}\p{M} .'’-]*$/u.test(name)) return null;
