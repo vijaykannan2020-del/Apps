@@ -9,6 +9,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { restore, S } from '@/lib/matrix';
 import { useTheme, useStore } from '@/lib/theme';
+import { NO_EDGE } from '@/components/PlainEdges';
 import { Banner } from '@/components/Banner';
 import { startPush } from '@/lib/push';
 import { startCalls } from '@/lib/calls';
@@ -54,7 +55,7 @@ function Shell() {
     <ThemeProvider value={{ ...(t.dark ? DarkTheme : DefaultTheme), colors: { ...(t.dark ? DarkTheme : DefaultTheme).colors, background: t.bg, card: t.bg, text: t.ink, primary: t.accent, border: t.line } }}>
       <Stack screenLayout={({ children }) => <SafeAreaProvider>{children}</SafeAreaProvider>} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.bg } }}>
         <Stack.Screen name="index" />
-        <Stack.Screen name="chat/[id]" options={{ ...page, headerLargeTitleEnabled: false, title: '' }} />
+        <Stack.Screen name="chat/[id]" options={{ ...page, headerLargeTitleEnabled: false, title: '', scrollEdgeEffects: NO_EDGE }} />
         <Stack.Screen name="info/[id]" options={{ ...page, headerLargeTitleEnabled: false, title: '' }} />
         <Stack.Screen name="media/[id]" options={{ ...page, headerTransparent: false, headerLargeTitleEnabled: false, title: 'Media', headerStyle: { backgroundColor: t.bg } }} />
         <Stack.Screen name="accounts" options={{ ...page, title: 'Accounts' }} />
