@@ -384,7 +384,7 @@ export function ChatView({ id, onBack, embedded, nativeActions }: { id: string; 
           onScroll={onScroll}
           scrollEventThrottle={64}
           renderItem={({ item }) => item.kind === 'day'
-            ? <View style={styles.dayWrap}><Text style={[styles.dayNum, { color: t.dark ? '#2E3138' : '#D6D6D0', fontFamily: FONT_TITLE }]}>{item.num}</Text><Text style={[styles.day, { color: t.soft }]}>{item.label.toUpperCase()}</Text></View>
+            ? <View style={styles.dayWrap}><Text style={[styles.dayNum, { color: t.dark ? '#2E3138' : '#D6D6D0', fontFamily: FONT_TITLE, fontWeight: '700' }]}>{item.num}</Text><Text style={[styles.day, { color: t.soft }]}>{item.label.toUpperCase()}</Text></View>
             : item.kind === 'unread'
               ? <View style={styles.unreadLine}><View style={[styles.ul, { backgroundColor: t.line }]} /><Text style={{ color: t.soft, fontSize: 12, fontWeight: '600' }}>Unread messages</Text><View style={[styles.ul, { backgroundColor: t.line }]} /></View>
               : item.ev.type === 'm.call.invite' ? <CallRow r={r} ev={item.ev} t={t} v={v} />
@@ -474,7 +474,7 @@ export function ChatView({ id, onBack, embedded, nativeActions }: { id: string; 
           <Pressable onPress={showInfo} style={styles.hInfo}>
             <Avatar room={r} size={34} />
             <View style={{ flexShrink: 1, marginLeft: 9, marginRight: 6 }}>
-              <Text numberOfLines={1} style={[styles.hName, { color: t.ink, fontFamily: FONT_TITLE }]}>{roomName(r)}{S.muted.has(r.id) ? '  🔕' : ''}</Text>
+              <Text numberOfLines={1} style={[styles.hName, { color: t.ink, fontFamily: FONT_TITLE, fontWeight: '700' }]}>{roomName(r)}{S.muted.has(r.id) ? '  🔕' : ''}</Text>
               {!!sub && <Text numberOfLines={1} style={[styles.hSub, { color: r.typing.length || seen === 'online' ? t.accent : t.soft }]}>{sub}</Text>}
             </View>
           </Pressable>

@@ -108,7 +108,7 @@ export default function SharedScreen() {
 
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingRight: 90, paddingBottom: 8 },
-  title: { fontSize: 22, fontFamily: FONT_TITLE },
+  title: { fontSize: 22, fontFamily: FONT_TITLE, fontWeight: '700' },
   seg: { flexDirection: 'row', marginHorizontal: 14, marginBottom: 10, borderRadius: 16, padding: 4 },
   segBtn: { flex: 1, alignItems: 'center', paddingVertical: 7, borderRadius: 8 },
   vidTag: { position: 'absolute', left: 5, bottom: 5, backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 8, padding: 3 },

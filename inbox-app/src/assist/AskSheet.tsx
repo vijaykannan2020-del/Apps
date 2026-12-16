@@ -1,6 +1,6 @@
 // "Tell me anything": type, dictate with the keyboard's microphone, or paste. It answers, makes tasks and writes replies.
 import { useEffect, useRef, useState } from 'react';
-import { View, Text, TextInput, Pressable, Modal, ScrollView, KeyboardAvoidingView, Platform, ActivityIndicator } from 'react-native';
+import { View, Text, TextInput, Pressable, Modal, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
@@ -10,6 +10,8 @@ import { useTheme, FONT_TITLE } from '@/lib/theme';
 import { call, errText, setAsking, Task, useAssist } from './store';
 import { AREA, areaColor, Chip, whenText } from './bits';
 import { TaskSheet } from './TaskSheet';
+import { Dots, Flow, Press, Sky, Sun } from './motion';
+import { Glass } from '@/components/Glass';
 
 type Line = { me?: boolean; text: string; made?: string[]; bad?: boolean };
 const KEY = 'assist.talk', IDEAS = ['What does my day look like?', 'Remind me to call back at 4', 'Write a reply to this: '];
@@ -30,19 +32,21 @@ export function AskSheet() {
   return (
     <Modal visible={asking} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setAsking(false)}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: t.bg }}>
+        <Sky height={420} />
         <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, paddingTop: ins.top + 10, paddingBottom: 8 }}>
-          <Text accessibilityRole="header" style={{ flex: 1, color: t.ink, fontFamily: FONT_TITLE, fontSize: 26 }}>Tell me anything</Text>
-          <Pressable onPress={() => setAsking(false)} accessibilityRole="button" accessibilityLabel="Close" style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: t.fill, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="close" size={22} color={t.ink} /></Pressable>
+          <Text accessibilityRole="header" style={{ flex: 1, color: t.ink, fontFamily: FONT_TITLE, fontWeight: '700', fontSize: 26 }}>Tell me anything</Text>
+          <Glass interactive style={{ borderRadius: 22 }}><Pressable onPress={() => setAsking(false)} accessibilityRole="button" accessibilityLabel="Close" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="close" size={22} color={t.ink} /></Pressable></Glass>
         </View>
         <ScrollView ref={sc} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" contentContainerStyle={{ padding: 18, gap: 12, flexGrow: 1, justifyContent: 'flex-end' }} onContentSizeChange={() => sc.current?.scrollToEnd({ animated: true })}>
-          {!lines.length && <View style={{ gap: 10, marginBottom: 'auto' }}>
-            <Text style={{ color: t.soft, fontSize: 16, lineHeight: 23 }}>A thing to remember, a question about your day, an employee’s question to answer, or a note after a call.</Text>
-            {IDEAS.map(i => <View key={i} style={{ alignItems: 'flex-start' }}><Chip label={i.trim()} onPress={() => { setText(i); box.current?.focus(); }} /></View>)}
+          {!lines.length && <View style={{ gap: 10, marginBottom: 'auto', alignItems: 'center' }}>
+            <Sun />
+            <Text style={{ color: t.ink, fontSize: 17, lineHeight: 25, textAlign: 'center', maxWidth: 320, marginBottom: 10 }}>A thing to remember, a question about your day, an employee’s question to answer, or a note after a call.</Text>
+            {IDEAS.map((i, k) => <Flow glass key={i} i={k + 2}><Chip label={i.trim()} onPress={() => { setText(i); box.current?.focus(); }} /></Flow>)}
           </View>}
           {lines.map((l, i) => l.me ? (
-            <View key={i} style={{ alignSelf: 'flex-end', maxWidth: '86%', backgroundColor: t.bubbleOut, borderRadius: 18, borderTopRightRadius: 5, paddingHorizontal: 14, paddingVertical: 10 }}><Text selectable style={{ color: t.bubbleOutText, fontSize: 16, lineHeight: 22 }}>{l.text}</Text></View>
+            <Flow key={i} style={{ alignSelf: 'flex-end', maxWidth: '86%', backgroundColor: t.bubbleOut, borderRadius: 20, borderTopRightRadius: 6, paddingHorizontal: 14, paddingVertical: 10 }}><Text selectable style={{ color: t.bubbleOutText, fontSize: 16, lineHeight: 22 }}>{l.text}</Text></Flow>
           ) : (
-            <View key={i} style={{ gap: 8 }}>
+            <Flow key={i} style={{ gap: 8 }}>
               <Text selectable style={{ color: l.bad ? t.red : t.ink, fontSize: 17, lineHeight: 25 }}>{l.text}</Text>
               {(l.made || []).map(id => data?.tasks.find(x => x.id === id)).filter((x): x is Task => !!x).map(x => (
                 <Pressable key={x.id} onPress={() => setOpen(x.id)} accessibilityRole="button" style={{ flexDirection: 'row', gap: 12, alignItems: 'center', backgroundColor: t.surface, borderRadius: 18, padding: 14 }}>
@@ -51,14 +55,14 @@ export function AskSheet() {
                   <Ionicons name="chevron-forward" size={18} color={t.soft} />
                 </Pressable>
               ))}
-            </View>
+            </Flow>
           ))}
-          {busy && <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}><ActivityIndicator color={t.soft} /><Text style={{ color: t.soft, fontSize: 15 }}>Thinking…</Text></View>}
+          {busy && <Dots label="Thinking" />}
         </ScrollView>
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingHorizontal: 12, paddingTop: 8, paddingBottom: Math.max(12, ins.bottom) }}>
-          <Pressable onPress={paste} accessibilityRole="button" accessibilityLabel="Paste" style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: t.fill, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="clipboard-outline" size={21} color={t.ink} /></Pressable>
-          <TextInput ref={box} value={text} onChangeText={setText} multiline placeholder="Type or dictate" placeholderTextColor={t.soft} style={{ flex: 1, color: t.ink, backgroundColor: t.surface, fontSize: 16, lineHeight: 22, borderRadius: 18, paddingHorizontal: 14, paddingTop: 13, paddingBottom: 13, minHeight: 48, maxHeight: 180 }} />
-          <Pressable onPress={send} disabled={!text.trim() || busy} accessibilityRole="button" accessibilityLabel="Send" style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: text.trim() && !busy ? t.accent : t.fill, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="arrow-up" size={22} color={text.trim() && !busy ? t.accentInk : t.soft} /></Pressable>
+          <Pressable onPress={paste} accessibilityRole="button" accessibilityLabel="Paste" style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: t.fill, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="clipboard-outline" size={21} color={t.ink} /></Pressable>
+          <TextInput ref={box} value={text} onChangeText={setText} multiline placeholder="Type or dictate" placeholderTextColor={t.soft} style={{ flex: 1, color: t.ink, backgroundColor: t.surface, fontSize: 16, lineHeight: 22, borderRadius: 24, paddingHorizontal: 18, paddingTop: 13, paddingBottom: 13, minHeight: 48, maxHeight: 180 }} />
+          <Press deep={0.88} onPress={send} disabled={!text.trim() || busy} accessibilityRole="button" accessibilityLabel="Send" style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: text.trim() && !busy ? t.accent : t.fill, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="arrow-up" size={22} color={text.trim() && !busy ? t.accentInk : t.soft} /></Press>
         </View>
         <TaskSheet id={open} onClose={() => setOpen(null)} />
       </KeyboardAvoidingView>

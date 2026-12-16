@@ -17,6 +17,7 @@ import { startCalls } from '@/lib/calls';
 import { startConns } from '@/lib/conn';
 import { startAssist, stopAssist } from '@/assist/store';
 import { stopPlaces } from '@/assist/places'; // iOS can wake the app for a place: the task must exist at start
+import { Guard } from '@/assist/Guard';
 import { AskSheet } from '@/assist/AskSheet';
 import { CallPill } from '@/components/CallPill';
 import { Sidebar } from '@/components/Sidebar';
@@ -43,7 +44,7 @@ export default function RootLayout() {
         )}
         {loaded && !!S.token && <Banner />}
         {loaded && !!S.token && <CallPill />}
-        {loaded && !!S.token && <AskSheet />}
+        {loaded && !!S.token && <Guard quiet><AskSheet /></Guard>}
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

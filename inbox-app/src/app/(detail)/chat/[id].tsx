@@ -1,9 +1,10 @@
 import { useEffect } from 'react';
 import { Alert } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChatView } from '@/components/ChatView';
 import { DuoBar } from '@/components/DuoBar';
-import { setCurrentChat, showList, useLayout, useStatusGutter, backToList } from '@/lib/layout';
+import { setCurrentChat, showList, useLayout, useStatusGutter, backToList, hasSystemBack } from '@/lib/layout';
 import { S, isPrivateRoom } from '@/lib/matrix';
 import { startCall, callsAvailable } from '@/lib/calls';
 import { TargetScreen } from '@/components/TargetScreen';
@@ -16,7 +17,7 @@ export default function ChatScreen() {
 export function ChatPage({ id }: { id: string }) {
   const { collapsed, single, target } = useLayout();
   // Duo front screen: iOS shows its own back button under the clock, so don't add a second one.
-  const sysBack = useStatusGutter() > 0;
+  const gut = useStatusGutter(), ins = useSafeAreaInsets(), sysBack = gut > 0 || hasSystemBack(ins.top); // newer iOS does the same on every iPhone
   useEffect(() => { setCurrentChat(id!); }, [id]);
   const r = S.rooms.get(id!);
   const canCall = !!r && isPrivateRoom(r) && callsAvailable;

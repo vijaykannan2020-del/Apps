@@ -3,12 +3,12 @@ import { ReactNode, useCallback, useEffect, useState } from 'react';
 import { View, Text, TextInput, Pressable, ScrollView, Switch, Alert, Linking, Share, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { backToList, openDetail, useLayout, useStatusGutter } from '@/lib/layout';
+import { backToList, hasSystemBack, openDetail, useLayout, useStatusGutter } from '@/lib/layout';
 import { api } from '@/lib/matrix';
 import { useTheme, FONT_TITLE } from '@/lib/theme';
 import { DuoBar } from '@/components/DuoBar';
 import { TargetScreen } from '@/components/TargetScreen';
-import { call, errText, Fact, refresh, Topic, useAssist } from '@/assist/store';
+import { call, errText, Fact, Person, refresh, Topic, useAssist } from '@/assist/store';
 import { ago, Btn, Chip, Page, TOPIC, IconName } from '@/assist/bits';
 import { askCalendar, Cal, calendarAllowed, listCals, setShare } from '@/assist/calendar';
 import { listPlaces, namePlace, placesOn, startPlaces, stopPlaces } from '@/assist/places';
@@ -16,7 +16,8 @@ import type { Place } from '@/assist/placesCore';
 
 const SHARE = { full: 'Full details', busy: 'Busy only', off: 'Off' } as const;
 const NAMES = { home: 'Home', office: 'Office', school: 'School' } as Record<string, string>;
-type Form = 'gmail' | 'ics' | 'feed' | 'key' | 'place' | 'fact' | null;
+type Form = 'gmail' | 'ics' | 'feed' | 'key' | 'place' | 'fact' | 'person' | null;
+const ROLES: [string, string][] = [['child', 'Child'], ['partner', 'Wife or husband'], ['family', 'Family'], ['friend', 'Friend']];
 
 const Row = ({ icon, label, sub, right, onPress, last, red }: { icon?: IconName; label: string; sub?: string; right?: ReactNode; onPress?: () => void; last?: boolean; red?: boolean }) => { const t = useTheme(); return (
     <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined} style={({ pressed }) => [st.row, { backgroundColor: pressed ? t.fill : 'transparent', borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderBottomColor: t.line }]}>
@@ -25,11 +26,11 @@ const Row = ({ icon, label, sub, right, onPress, last, red }: { icon?: IconName;
       {right ?? (onPress && !red ? <Ionicons name="chevron-forward" size={18} color={t.soft} /> : null)}
     </Pressable>
   ); };
-const H = ({ children, note }: { children: string; note?: string }) => { const t = useTheme(); return <View style={{ marginTop: 30, marginBottom: 10 }}><Text accessibilityRole="header" style={{ color: t.ink, fontFamily: FONT_TITLE, fontSize: 21 }}>{children}</Text>{!!note && <Text style={{ color: t.soft, fontSize: 14, lineHeight: 20, marginTop: 2 }}>{note}</Text>}</View>; };
+const H = ({ children, note }: { children: string; note?: string }) => { const t = useTheme(); return <View style={{ marginTop: 30, marginBottom: 10 }}><Text accessibilityRole="header" style={{ color: t.ink, fontFamily: FONT_TITLE, fontWeight: '700', fontSize: 21 }}>{children}</Text>{!!note && <Text style={{ color: t.soft, fontSize: 14, lineHeight: 20, marginTop: 2 }}>{note}</Text>}</View>; };
 
 export default function Assistant() {
   const t = useTheme(), ins = useSafeAreaInsets(), gut = useStatusGutter(); const { collapsed, single, target } = useLayout(); const { data, phase } = useAssist(); const s = data?.settings;
-  const [form, setForm] = useState<Form>(null), [a, setA] = useState(''), [b, setB] = useState(''), [busyOnly, setBusyOnly] = useState(true), [topic, setTopic] = useState<Topic>('immigration'), [busy, setBusy] = useState(''), [err, setErr] = useState(''), [pick, setPick] = useState<any>(null);
+  const [form, setForm] = useState<Form>(null), [a, setA] = useState(''), [b, setB] = useState(''), [role, setRole] = useState('child'), [busyOnly, setBusyOnly] = useState(true), [topic, setTopic] = useState<Topic>('immigration'), [busy, setBusy] = useState(''), [err, setErr] = useState(''), [pick, setPick] = useState<any>(null);
   const [cals, setCals] = useState<Cal[]>([]), [calOk, setCalOk] = useState(false), [loc, setLoc] = useState(false), [places, setPlaces] = useState<Place[]>([]);
   const look = useCallback(async () => { setCalOk(await calendarAllowed()); setCals(await listCals().catch(() => [])); setLoc(!!(await placesOn())); setPlaces(await listPlaces()); }, []);
   useEffect(() => { look(); refresh(); }, []);
@@ -40,7 +41,7 @@ export default function Assistant() {
   const toSettings = (title: string, text: string) => Alert.alert(title, text, [{ text: 'Not now' }, { text: 'Open Settings', onPress: () => Linking.openSettings() }]);
 
   const card = { backgroundColor: t.surface, borderRadius: 20, overflow: 'hidden' as const };
-  const sw = (label: string, v: boolean, f: (v: boolean) => void) => <Switch accessibilityLabel={label} value={v} onValueChange={f} trackColor={{ true: t.dark ? '#7FA62F' : t.accent, false: t.fill }} />;
+  const sw = (label: string, v: boolean, f: (v: boolean) => void) => <Switch accessibilityLabel={label} value={v} onValueChange={f} trackColor={{ true: t.dark ? '#D9694A' : t.accent, false: t.fill }} />;
   const field = (label: string, v: string, set: (v: string) => void, more: object = {}) => <View style={{ gap: 6 }}><Text style={{ color: t.soft, fontSize: 14 }}>{label}</Text><TextInput accessibilityLabel={label} value={v} onChangeText={set} autoCapitalize="none" autoCorrect={false} placeholderTextColor={t.soft} style={{ color: t.ink, backgroundColor: t.surface, fontSize: 17, borderRadius: 16, paddingHorizontal: 14, height: 52 }} {...more} /></View>;
   const bad = err ? <Text style={{ color: t.red, fontSize: 15, lineHeight: 21 }}>{err}</Text> : null;
   const facts = (data?.facts || []).filter(f => f.status !== 'forgotten' && f.text).sort((x, y) => Number(y.level === 'habit') - Number(x.level === 'habit'));
@@ -51,8 +52,8 @@ export default function Assistant() {
       <DuoBar />
       <ScrollView automaticallyAdjustsScrollIndicatorInsets={false} contentContainerStyle={{ paddingTop: ins.top + 6, paddingBottom: ins.bottom + 40, paddingHorizontal: 16, width: '100%', maxWidth: 640, alignSelf: 'center' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', paddingRight: gut, minHeight: 48 }}>
-          {single && !gut && <Pressable onPress={backToList} hitSlop={12} accessibilityRole="button" accessibilityLabel="Back"><Ionicons name="chevron-back" size={30} color={t.ink} /></Pressable>}
-          <Text accessibilityRole="header" style={{ color: t.ink, fontFamily: FONT_TITLE, fontSize: 32, letterSpacing: -0.5 }}>Your assistant</Text>
+          {single && !gut && !hasSystemBack(ins.top) && <Pressable onPress={backToList} hitSlop={12} accessibilityRole="button" accessibilityLabel="Back"><Ionicons name="chevron-back" size={30} color={t.ink} /></Pressable>}
+          <Text accessibilityRole="header" style={{ color: t.ink, fontFamily: FONT_TITLE, fontWeight: '700', fontSize: 32, letterSpacing: -0.5 }}>Your assistant</Text>
         </View>
         <View style={[card, { marginTop: 12 }]}><Row icon="chatbubbles-outline" label="Accounts and chat settings" sub="WhatsApp, Instagram, notifications, theme, backup" last onPress={() => openDetail('/accounts')} /></View>
 
@@ -66,6 +67,12 @@ export default function Assistant() {
             <Row icon="mail-outline" label="Gmail" sub={!gmail ? 'Not connected' : gmail.error ? `${gmail.user} · ${gmail.error}` : `${gmail.user}${gmail.at ? ' · read ' + ago(gmail.at) + ' ago' : ' · first read starting'}`} right={gmail ? sw('Gmail', s.sees.gmail, v => sees('gmail', v)) : undefined} onPress={gmail ? () => Alert.alert('Gmail', gmail.user, [{ text: 'Change password', onPress: () => open('gmail', gmail.user) }, { text: 'Disconnect', style: 'destructive', onPress: () => run('x', () => call('/disconnect/gmail', {})) }, { text: 'Cancel', style: 'cancel' }]) : () => open('gmail')} />
             <Row icon="location-outline" label="Places" sub={loc && s.sees.places ? 'On. Positions stay on this phone; only “left home at 8:10” goes to your server' : 'Off'} right={sw('Places', loc && s.sees.places, async v => { if (v) { const r = await startPlaces(); if (r !== 'on') { toSettings(r === 'while' ? 'One more step' : 'Location is off', 'In iPhone Settings, Apps, Inbox, Location, choose “Always”. Then switch this on again.'); return; } await sees('places', true); look(); } else Alert.alert('Switch off places?', 'It also forgets the places and times it learned.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Switch off', style: 'destructive', onPress: async () => { await stopPlaces(true); await sees('places', false); look(); } }]); })} />
             <Row icon="chatbubble-ellipses-outline" label="Chats, for reply ideas" last sub={s.sees.chats ? 'On. Only the chat where you tap Suggest is read' : 'Off. It never reads your chats'} right={sw('Chats, for reply ideas', s.sees.chats, v => sees('chats', v))} />
+          </View>
+
+          <H note="With this it knows which child an email is about. It also learns from your emails and your answers.">Your family</H>
+          <View style={card}>
+            {(data?.people || []).map(p => <Row key={p.name} icon={p.role === 'child' ? 'happy-outline' : 'person-outline'} label={p.name} sub={[ROLES.find(r => r[0] === p.role)?.[1], ...p.notes].filter(Boolean).join(' · ') || 'Tap to tell me more'} onPress={() => { setRole(p.role || 'family'); open('person', p.name, p.notes.join('\n'), p); }} />)}
+            <Row icon="add" label="Add a person" sub={data?.people?.length ? undefined : 'Start with your children'} last onPress={() => { setRole('child'); open('person'); }} />
           </View>
 
           <H note="It counts what repeats. Five days make a habit; less is only a guess. Tap one to fix or forget it.">What it knows about you</H>
@@ -137,6 +144,13 @@ export default function Assistant() {
         {field('Name', a, setA, { autoCapitalize: 'sentences', placeholder: 'Swimming class' })}{bad}
         <Btn main label="Save" busy={busy === 'place'} onPress={() => run('place', async () => { const n = a.trim(), k = Object.keys(NAMES).find(x => NAMES[x].toLowerCase() === n.toLowerCase()) || n; if (!k) return; await namePlace(pick.id, k).catch(() => {}); look(); refresh(); })} />
         <Btn danger label="Forget this place" onPress={() => run('y', async () => { await namePlace(pick.id, null).catch(() => {}); look(); })} />
+      </Page>
+      <Page visible={form === 'person'} onClose={() => setForm(null)} label={pick ? 'About this person' : 'Add a person'}>
+        {field('First name', a, setA, { autoCapitalize: 'words' })}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{ROLES.map(([k, l]) => <Chip key={k} label={l} on={role === k} onPress={() => setRole(k)} />)}</View>
+        {field('What helps me recognise them: school, class, teacher, activities. One on each line', b, setB, { autoCapitalize: 'sentences', multiline: true, style: { color: t.ink, backgroundColor: t.surface, fontSize: 17, lineHeight: 24, borderRadius: 16, padding: 14, minHeight: 130, textAlignVertical: 'top' } })}
+        {bad}<Btn main label="Save" busy={busy === 'person'} onPress={() => { if (!a.trim()) { setErr('Type a name first.'); return; } const me: Person = { id: pick?.id, name: a.trim(), role, notes: b.split('\n').map(x => x.trim()).filter(Boolean) }; const l = data?.people || []; run('person', () => call('/people', { people: pick ? l.map(p => (p.id === pick.id ? me : p)) : [...l, me] })); }} />
+        {!!pick && <Btn danger label="Forget this person" onPress={() => run('y', () => call('/people', { people: (data?.people || []).filter(p => p.id !== pick.id) }))} />}
       </Page>
       <Page visible={form === 'fact'} onClose={() => setForm(null)} label="What it knows">
         {field('In plain words', a, setA, { autoCapitalize: 'sentences', multiline: true, style: { color: t.ink, backgroundColor: t.surface, fontSize: 17, lineHeight: 24, borderRadius: 16, padding: 14, minHeight: 90 } })}

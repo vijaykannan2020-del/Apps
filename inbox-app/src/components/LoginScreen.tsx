@@ -47,7 +47,7 @@ export function LoginScreen() {
 
 const styles = StyleSheet.create({
   wrap: { flex: 1, paddingHorizontal: 24, gap: 12 },
-  title: { fontSize: 44, fontFamily: FONT_TITLE, letterSpacing: -1 },
+  title: { fontSize: 44, fontFamily: FONT_TITLE, fontWeight: '700', letterSpacing: -1 },
   sub: { fontSize: 16, marginBottom: 24 },
   input: { height: 52, borderRadius: 16, paddingHorizontal: 16, fontSize: 17 },
   err: { fontSize: 15 },

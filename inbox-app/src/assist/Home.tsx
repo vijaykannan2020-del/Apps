@@ -1,53 +1,80 @@
-// The first screen: Today, Chats, Feed and Life, with "Tell me anything" in the middle of the bar.
-// The assistant belongs to the server's owner. Anyone else signed in to Inbox keeps the chat screen they had.
-import { ReactNode, useRef } from 'react';
-import { View, Text, Pressable } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+// The first screen: Today, Chats, Feed and Life in Apple's own tab bar (Liquid Glass, shrinks while you scroll), with
+// "Tell me" as the separate round button beside it. The assistant belongs to the server's owner: anyone else signed in to
+// Inbox keeps the chat screen they had.
+import { ReactNode, useState } from 'react';
+import { View, Text, Pressable, Platform } from 'react-native';
+import { rise } from './motion';
+import Animated, { FadeOutDown } from 'react-native-reanimated';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Tabs } from 'react-native-screens';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { Deck, waitingRooms } from '@/components/Deck';
 import { ChatList } from '@/components/ChatList';
+import { Glass } from '@/components/Glass';
 import { setListTab, useLayout } from '@/lib/layout';
 import { useStore, useTheme } from '@/lib/theme';
-import { HomeTab, setAsking, setHomeTab, useAssist } from './store';
+import { HomeTab, setAsking, setHomeTab, takeBack, useAssist } from './store';
 import { IconName, isLate, Me } from './bits';
 import { useAssistSync } from './sync';
 import { Today } from './Today';
 import { Feed } from './Feed';
 import { Life } from './Life';
+import { Guard } from './Guard';
 
-const TABS: [HomeTab, string, IconName, IconName][] = [['today', 'Today', 'today', 'today-outline'], ['chats', 'Chats', 'chatbubbles', 'chatbubbles-outline'], ['feed', 'Feed', 'newspaper', 'newspaper-outline'], ['life', 'Life', 'heart', 'heart-outline']];
+const TABS: { k: HomeTab; label: string; sf: string; on: string; ion: IconName }[] = [
+  { k: 'today', label: 'Today', sf: 'sun.max', on: 'sun.max.fill', ion: 'sunny-outline' }, { k: 'chats', label: 'Chats', sf: 'bubble.left.and.bubble.right', on: 'bubble.left.and.bubble.right.fill', ion: 'chatbubbles-outline' },
+  { k: 'feed', label: 'Feed', sf: 'newspaper', on: 'newspaper.fill', ion: 'newspaper-outline' }, { k: 'life', label: 'Life', sf: 'heart', on: 'heart.fill', ion: 'heart-outline' }];
+const tell = () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); setAsking(true); };
+
+function Chats() { const { tab } = useLayout(); return <ChatList tab={tab} onTab={setListTab} home={<Me />} />; }
+const SCREEN: Record<HomeTab, () => ReactNode> = { today: () => <Guard><Today /></Guard>, chats: () => <Guard><Chats /></Guard>, feed: () => <Guard><Feed /></Guard>, life: () => <Guard><Life /></Guard> };
+
+/** "Done: Swimming class. Undo" for a few seconds, so nothing ever just disappears. */
+function Undo() {
+  const { undo } = useAssist(), t = useTheme(), ins = useSafeAreaInsets(); if (!undo) return null;
+  return (
+    <Animated.View key={undo.id} entering={rise()} exiting={FadeOutDown.duration(180)} pointerEvents="box-none" style={{ position: 'absolute', left: 16, right: 16, bottom: ins.bottom + (Platform.OS === 'ios' ? 62 : 84), alignItems: 'center' }}>
+      <Glass style={{ borderRadius: 26, maxWidth: 480, width: '100%' }}><View style={{ backgroundColor: t.dark ? 'rgba(43,50,78,0.92)' : 'rgba(255,255,255,0.9)', borderRadius: 26, flexDirection: 'row', alignItems: 'center', paddingLeft: 18, paddingRight: 6, minHeight: 52 }}>
+        <Text numberOfLines={1} accessibilityLiveRegion="polite" style={{ flex: 1, color: t.ink, fontSize: 15 }}>{undo.text}</Text>
+        <Pressable onPress={() => { takeBack()?.catch(() => {}); }} accessibilityRole="button" style={{ minHeight: 44, paddingHorizontal: 14, justifyContent: 'center' }}><Text style={{ color: t.accent, fontSize: 16, fontWeight: '700' }}>Undo</Text></Pressable>
+      </View></Glass>
+    </Animated.View>
+  );
+}
+
 export function Home() {
-  const { phase, tab, data } = useAssist(); useStore(); const { single, tab: net } = useLayout(); const t = useTheme(), ins = useSafeAreaInsets();
+  const { phase, tab, data } = useAssist(); useStore(); const { single } = useLayout(); const t = useTheme(), ins = useSafeAreaInsets();
+  const [prov, setProv] = useState(0), [seen, setSeen] = useState<HomeTab[]>([tab]);
+  if (!seen.includes(tab)) setSeen([...seen, tab]); // a tab you have opened stays as you left it
   useAssistSync(phase === 'ok');
-  const seen = useRef(new Set<HomeTab>()); seen.current.add(tab); // a tab you have opened stays as you left it
   if (phase === 'no') return <Deck wide={!single} />;
-  const waiting = waitingRooms('all').length, late = (data?.tasks || []).filter(isLate).length;
-  const btn = ([k, label, on, off]: (typeof TABS)[number]): ReactNode => {
-    const sel = tab === k, n = k === 'chats' ? waiting : k === 'today' ? late : 0;
-    return (
-      <Pressable key={k} onPress={() => { Haptics.selectionAsync().catch(() => {}); setHomeTab(k); }} accessibilityRole="tab" accessibilityState={{ selected: sel }} accessibilityLabel={n ? `${label}, ${n}` : label} style={{ flex: 1, height: 54, alignItems: 'center', justifyContent: 'center', gap: 3 }}>
-        <View><Ionicons name={sel ? on : off} size={23} color={sel ? t.ink : t.soft} />
-          {n > 0 && <View style={{ position: 'absolute', top: -5, left: 15, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: t.accent, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: t.accentInk, fontSize: 11, fontWeight: '700' }}>{n > 99 ? '99+' : n}</Text></View>}
-        </View>
-        <Text maxFontSizeMultiplier={1.2} style={{ color: sel ? t.ink : t.soft, fontSize: 12, fontWeight: sel ? '700' : '500' }}>{label}</Text>
-      </Pressable>
-    );
-  };
+  const waiting = waitingRooms('all').length, late = (data?.tasks || []).filter(isLate).length, badge = (k: HomeTab) => { const n = k === 'chats' ? waiting : k === 'today' ? late : 0; return n ? (n > 99 ? '99+' : String(n)) : undefined; };
+  if (Platform.OS === 'ios') return (
+    <View style={{ flex: 1, backgroundColor: t.bg }}>
+      <Tabs.Host navStateRequest={{ selectedScreenKey: tab, baseProvenance: prov }} colorScheme={t.dark ? 'dark' : 'light'} nativeContainerStyle={{ backgroundColor: t.bg }}
+        onTabSelected={e => { const s = e.nativeEvent; setProv(s.provenance); if (s.actionOrigin !== 'programmatic-js' && TABS.some(x => x.k === s.selectedScreenKey)) setHomeTab(s.selectedScreenKey as HomeTab); }}
+        onTabSelectionPrevented={e => { if (e.nativeEvent.preventedScreenKey === 'tell') tell(); }}
+        ios={{ tabBarTintColor: t.accent, tabBarMinimizeBehavior: 'onScrollDown', tabBarControllerMode: 'tabBar', prominentScreenKey: 'tell' }}>
+        {TABS.map(x => (
+          <Tabs.Screen key={x.k} screenKey={x.k} title={x.label} badgeValue={badge(x.k)} style={{ backgroundColor: t.bg }} ios={{ icon: { type: 'sfSymbol', name: x.sf as any }, selectedIcon: { type: 'sfSymbol', name: x.on as any }, overrideScrollViewContentInsetAdjustmentBehavior: false }}>
+            <SafeAreaProvider><View style={{ flex: 1, backgroundColor: t.bg }}>{seen.includes(x.k) ? SCREEN[x.k]() : null}</View></SafeAreaProvider>
+          </Tabs.Screen>
+        ))}
+        <Tabs.Screen screenKey="tell" title="Tell me" preventNativeSelection tabBarItemAccessibilityLabel="Tell me anything" ios={{ icon: { type: 'sfSymbol', name: 'mic.fill' as any }, selectedIcon: { type: 'sfSymbol', name: 'mic.fill' as any } }}><View /></Tabs.Screen>
+      </Tabs.Host>
+      <Undo />
+    </View>
+  );
+  // Web preview and Android: the same five buttons, drawn by us.
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <View style={{ flex: 1 }}>
-        {TABS.filter(([k]) => seen.current.has(k)).map(([k]) => (
-          <View key={k} style={{ flex: 1, display: tab === k ? 'flex' : 'none' }}>
-            {k === 'today' ? <Today /> : k === 'feed' ? <Feed /> : k === 'life' ? <Life /> : <ChatList tab={net} onTab={x => setListTab(x)} home={<Me />} />}
-          </View>
-        ))}
+      {TABS.filter(x => seen.includes(x.k)).map(x => <View key={x.k} style={{ flex: 1, display: tab === x.k ? 'flex' : 'none' }}>{SCREEN[x.k]()}</View>)}
+      <View accessibilityRole="tablist" style={{ flexDirection: 'row', borderTopWidth: 0.5, borderTopColor: t.line, padding: 6, paddingBottom: Math.max(ins.bottom, 8) }}>
+        {TABS.map(x => <Pressable key={x.k} onPress={() => setHomeTab(x.k)} accessibilityRole="tab" accessibilityLabel={x.label} accessibilityState={{ selected: tab === x.k }} style={{ flex: 1, height: 52, alignItems: 'center', justifyContent: 'center' }}><Ionicons name={x.ion} size={23} color={tab === x.k ? t.accent : t.soft} /><Text style={{ color: tab === x.k ? t.accent : t.soft, fontSize: 12 }}>{x.label}{badge(x.k) ? ' ' + badge(x.k) : ''}</Text></Pressable>)}
+        <Pressable onPress={tell} accessibilityRole="button" accessibilityLabel="Tell me anything" style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: t.accent, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="mic" size={24} color={t.accentInk} /></Pressable>
       </View>
-      <View accessibilityRole="tablist" style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: t.bg, borderTopWidth: 0.5, borderTopColor: t.line, paddingHorizontal: 6, paddingTop: 6, paddingBottom: Math.max(ins.bottom - 8, 8) }}>
-        {btn(TABS[0])}{btn(TABS[1])}
-        <Pressable onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); setAsking(true); }} accessibilityRole="button" accessibilityLabel="Tell me anything" style={({ pressed }) => ({ width: 60, height: 54, borderRadius: 20, marginHorizontal: 4, backgroundColor: t.accent, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}><Ionicons name="mic" size={26} color={t.accentInk} /></Pressable>
-        {btn(TABS[2])}{btn(TABS[3])}
-      </View>
+      <Undo />
     </View>
   );
 }

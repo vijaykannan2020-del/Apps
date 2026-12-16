@@ -261,7 +261,7 @@ export function ChatList({ tab, onTab, embedded = false, onClose, focusSearch = 
 
 const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 6 },
-  title: { fontSize: 32, fontFamily: FONT_TITLE, letterSpacing: -0.6 },
+  title: { fontSize: 32, fontFamily: FONT_TITLE, fontWeight: '700', letterSpacing: -0.6 },
   search: { marginHorizontal: 16, marginTop: 10, height: 46, borderRadius: 16, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 8 },
   kinds: { gap: 8, paddingHorizontal: 16, paddingVertical: 12 },
   chip: { paddingHorizontal: 14, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },

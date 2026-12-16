@@ -1,30 +1,30 @@
-import { useColorScheme } from 'react-native';
+import { Platform, useColorScheme } from 'react-native';
 import { useSyncExternalStore } from 'react';
 import { subscribe, getVersion, S } from './matrix';
 
 export type Theme = ReturnType<typeof makeTheme>;
-// New look (Nov 2026): dark ink, warm off-white text, one lime accent. Fonts: Space Grotesk (titles) + system.
-export const FONT_TITLE = 'SpaceGrotesk_700Bold';
+// Look of Dec 2026: deep blue night or clear day, one warm coral, Apple's rounded letters. Always use FONT_TITLE with fontWeight '700'.
+export const FONT_TITLE = Platform.select({ ios: 'ui-rounded', default: 'SpaceGrotesk_700Bold' }) as string;
 function makeTheme(dark: boolean) {
   return {
     dark,
-    bg: dark ? '#0D0E11' : '#F7F7F4',
-    surface: dark ? '#17191E' : '#FFFFFF',
-    fill: dark ? '#1F2228' : '#ECECE7', // solid: rows sit on top of their swipe actions
-    ink: dark ? '#F2F1EC' : '#14161A',
-    soft: dark ? '#9A9CA3' : '#62656C',
-    line: dark ? '#26292F' : 'rgba(20,22,26,0.12)',
-    accent: dark ? '#C8F169' : '#4E7A00',
-    accentInk: dark ? '#0D0E11' : '#FFFFFF',
-    primary: dark ? '#C8F169' : '#14161A',
-    primaryText: dark ? '#0D0E11' : '#FFFFFF',
-    bubbleIn: dark ? '#17191E' : '#FFFFFF',
-    bubbleOut: dark ? 'rgba(200,241,105,0.13)' : '#E4EFCB',
-    bubbleOutBorder: dark ? 'rgba(200,241,105,0.28)' : 'rgba(78,122,0,0.25)',
-    bubbleOutText: dark ? '#F2F1EC' : '#14161A',
-    blue: dark ? '#5AA9FF' : '#0A6CDB',
-    red: dark ? '#FF6B5E' : '#D6342A',
-    unread: dark ? '#C8F169' : '#14161A',
+    bg: dark ? '#0C1020' : '#F3F5FB',
+    surface: dark ? '#171C30' : '#FFFFFF',
+    fill: dark ? '#232A42' : '#E6EAF4', // solid: rows sit on top of their swipe actions
+    ink: dark ? '#F2F4FC' : '#131A30',
+    soft: dark ? '#A0A8C3' : '#5A6380',
+    line: dark ? '#2A314A' : 'rgba(19,26,48,0.10)',
+    accent: dark ? '#FF9472' : '#C7431C',
+    accentInk: dark ? '#2B0F05' : '#FFFFFF',
+    primary: dark ? '#FF9472' : '#131A30',
+    primaryText: dark ? '#2B0F05' : '#FFFFFF',
+    bubbleIn: dark ? '#171C30' : '#FFFFFF',
+    bubbleOut: dark ? '#2B3A66' : '#DCE5FF',
+    bubbleOutBorder: dark ? 'rgba(160,180,255,0.25)' : 'rgba(60,90,200,0.18)',
+    bubbleOutText: dark ? '#F2F4FC' : '#131A30',
+    blue: dark ? '#8AB4FF' : '#2457D6',
+    red: dark ? '#FF6F91' : '#C2185B',
+    unread: dark ? '#FF9472' : '#C7431C',
   };
 }
 const LIGHT = makeTheme(false), DARK = makeTheme(true);

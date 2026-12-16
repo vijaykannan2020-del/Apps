@@ -28,3 +28,4 @@
   - Server part: assistant/server (container assistant-api, /opt/assistant, own auto-update), reached at /assistant/api. Claude runs there with no tools, on the owner's Forge sign-in or an own API key.
   - store.ts = data and calls, calendar.ts = Apple Calendar (Exchange/Outlook calendars are sent as Busy only), places.ts + placesCore.ts = background location, worked out on the phone (only "leave:home:wk 8:10" lines are sent), Suggest.tsx = reply ideas in a chat (off until switched on).
   - This repo is public: never put names, addresses, calendar links, emails or tokens in it.
+- v55: Apple's own tab bar (react-native-screens Tabs in src/assist/Home.tsx; "Tell me" is the prominent tab on iOS 27), new look (deep blue, coral, rounded system type, sky by the hour), motion in src/assist/motion.tsx, task page with buttons that fit the task and a talk box, family page, undo and History, calendar entries open, feed with live refresh. Needs assistant server 2.

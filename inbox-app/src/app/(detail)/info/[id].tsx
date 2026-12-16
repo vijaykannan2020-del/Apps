@@ -99,7 +99,7 @@ export default function Info() {
 }
 
 const styles = StyleSheet.create({
-  name: { fontSize: 28, fontFamily: FONT_TITLE, textAlign: 'center', paddingHorizontal: 20 },
+  name: { fontSize: 28, fontFamily: FONT_TITLE, fontWeight: '700', textAlign: 'center', paddingHorizontal: 20 },
   btns: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, marginTop: 18 },
   btn: { flex: 1, alignItems: 'center', gap: 6, paddingVertical: 14, borderRadius: 18 },
   note: { textAlign: 'center', marginTop: 10 },

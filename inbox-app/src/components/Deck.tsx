@@ -88,7 +88,7 @@ function Card({ r, t, fs, onDone, onLater }: { r: Room; t: Theme; fs: number; on
       <View style={styles.cardHead}>
         <Avatar room={r} size={54} />
         <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-          <Text numberOfLines={1} style={[styles.cardName, { color: t.ink, fontFamily: FONT_TITLE }]}>{roomName(r)}</Text>
+          <Text numberOfLines={1} style={[styles.cardName, { color: t.ink, fontFamily: FONT_TITLE, fontWeight: '700' }]}>{roomName(r)}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             {net && <View style={[styles.netDot, { backgroundColor: NETS[net].color }]} />}
             <Text style={{ color: t.soft, fontSize: 12 }}>{net ? NETS[net].label : 'Private'} · {r.unread ? `${r.unread} new · ` : ''}{fmtTime(r.lastTs)}</Text>
@@ -192,11 +192,11 @@ export function Deck({ wide = false }: { wide?: boolean }) {
       {!kb && <>
       <View style={[styles.head, { paddingRight: gut }]}>
         <View style={{ flex: 1, gap: 4 }}>
-          <Text style={[styles.title, { color: t.ink, fontFamily: FONT_TITLE }]}>Inbox</Text>
+          <Text style={[styles.title, { color: t.ink, fontFamily: FONT_TITLE, fontWeight: '700' }]}>Inbox</Text>
           <Text style={{ color: t.soft, fontSize: 13 }}>{mode === 'all' ? 'All chats' : left ? `${left} ${left === 1 ? 'person needs' : 'people need'} you · swipe or tap` : 'Nobody is waiting on you'}</Text>
         </View>
         <Pressable onPress={() => openDetail('/accounts')} accessibilityLabel="Connections and settings" style={[styles.iconBtn, { backgroundColor: t.fill }]}>
-          <Text style={{ color: t.accent, fontFamily: FONT_TITLE, fontSize: 17 }}>{(S.userId || 'V').replace(/^@/, '').slice(0, 1).toUpperCase()}</Text>
+          <Text style={{ color: t.accent, fontFamily: FONT_TITLE, fontWeight: '700', fontSize: 17 }}>{(S.userId || 'V').replace(/^@/, '').slice(0, 1).toUpperCase()}</Text>
           {connDot && <View style={[styles.connDot, { backgroundColor: connDot, borderColor: t.fill }]} />}
         </Pressable>
       </View>
@@ -258,7 +258,7 @@ export function Deck({ wide = false }: { wide?: boolean }) {
             ) : (
               <View style={styles.empty}>
                 <View style={[styles.emptyIcon, { backgroundColor: t.accent }]}><Ionicons name="checkmark" size={40} color={t.accentInk} /></View>
-                <Text style={{ color: t.ink, fontFamily: FONT_TITLE, fontSize: 26 }}>All caught up</Text>
+                <Text style={{ color: t.ink, fontFamily: FONT_TITLE, fontWeight: '700', fontSize: 26 }}>All caught up</Text>
                 <Text style={{ color: t.soft, fontSize: 14, textAlign: 'center' }}>{Object.values(S.reminders).some(ts => ts > Date.now()) ? 'Chats you put off come back on top in an hour' : 'New messages will appear here as cards'}</Text>
               </View>
             )}
@@ -303,7 +303,7 @@ const styles = StyleSheet.create({
   reply: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 50, borderRadius: 16, paddingLeft: 14, paddingRight: 5 },
   sendBtn: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   stamp: { position: 'absolute', top: 20, borderWidth: 2, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 4 },
-  stampTxt: { fontFamily: FONT_TITLE, fontSize: 16, letterSpacing: 1.5 },
+  stampTxt: { fontFamily: FONT_TITLE, fontWeight: '700', fontSize: 16, letterSpacing: 1.5 },
   actions: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', gap: 10 },
   bigBtn: { flex: 1, height: 54, borderRadius: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, paddingHorizontal: 30 },
