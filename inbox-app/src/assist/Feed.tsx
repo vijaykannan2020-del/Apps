@@ -6,7 +6,8 @@ import * as Web from 'expo-web-browser';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeInUp, FadeOutUp, useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
-import { Press, Sky } from './motion';
+import { Press } from './motion';
+import { useSides } from '@/lib/layout';
 import { FloatMenu } from './FloatMenu';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, FONT_TITLE, Theme } from '@/lib/theme';
@@ -48,7 +49,7 @@ function Item({ s, t, i, onOpen, onAct }: { s: Story; t: Theme; i: number; onOpe
 }
 let kept: { topic: Topic | 'all'; items: Story[]; end: boolean; at: number; next: number } | null = null; // so changing tabs keeps your place
 export function Feed() {
-  const t = useTheme(); const [topic, setTopic] = useState<Topic | 'all'>(kept?.topic || 'all'), [items, setItems] = useState<Story[]>(kept?.items || []), [end, setEnd] = useState(kept?.end || false), [busy, setBusy] = useState(false), [pull, setPull] = useState(false), [err, setErr] = useState(''), [fresh, setFresh] = useState(0), [upd, setUpd] = useState(0); const ins = useSafeAreaInsets(), { tab } = useAssist(); const at = useRef(kept?.next || 0);
+  const t = useTheme(); const [topic, setTopic] = useState<Topic | 'all'>(kept?.topic || 'all'), [items, setItems] = useState<Story[]>(kept?.items || []), [end, setEnd] = useState(kept?.end || false), [busy, setBusy] = useState(false), [pull, setPull] = useState(false), [err, setErr] = useState(''), [fresh, setFresh] = useState(0), [upd, setUpd] = useState(0); const ins = useSafeAreaInsets(), side = useSides(), { tab } = useAssist(); const at = useRef(kept?.next || 0);
   const turn = useRef(0), loading = useRef(false), top = useRef<FlatList<Story>>(null);
   const load = useCallback(async (k: Topic | 'all', from: Story[]) => {
     const me = ++turn.current; loading.current = true; setBusy(true); setErr('');
@@ -77,7 +78,7 @@ export function Feed() {
   return (
     <View style={{ flex: 1 }}>
       <Animated.FlatList ref={top as any} data={items} keyExtractor={s => s.id} onScroll={onScroll} scrollEventThrottle={16} renderItem={({ item, index }) => <Item i={index} s={item} t={t} onOpen={() => open(item)} onAct={a => signal(item.id, a)} />}
-        ListHeaderComponent={<View style={{ marginBottom: 8 }}><Sky height={220} />
+        ListHeaderComponent={<View style={{ marginBottom: 8 }}>
       <View style={{ paddingHorizontal: 16 }}><Head title="Feed" sub={upd ? (Date.now() - upd < 9e4 ? "Updated just now" : `Updated ${ago(upd)} ago`) : undefined} /></View>
       <View><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 8, gap: 8 }}>
         <Chip label="For you" on={topic === 'all'} onPress={() => pick('all')} />
@@ -85,12 +86,12 @@ export function Feed() {
         <Chip label="On X" onPress={() => Linking.openURL(`https://x.com/search?q=${encodeURIComponent(ON_X[topic])}&f=top`).catch(() => {})} />
       </ScrollView></View>
         </View>}
-        contentContainerStyle={{ paddingBottom: ins.bottom + 24 }} showsVerticalScrollIndicator={false} onEndReachedThreshold={1.5} onEndReached={() => { if (!loading.current && !end && !err && items.length) load(topic, items); }}
+        contentContainerStyle={{ paddingLeft: side.left, paddingRight: side.right, paddingBottom: ins.bottom + 24 }} showsVerticalScrollIndicator={false} onEndReachedThreshold={1.5} onEndReached={() => { if (!loading.current && !end && !err && items.length) load(topic, items); }}
         refreshControl={<RefreshControl refreshing={pull} tintColor={t.soft} onRefresh={async () => { setPull(true); await call('/feed/refresh', {}).catch(() => {}); load(topic, []); }} />}
         ListFooterComponent={err ? <View style={{ padding: 20, gap: 12, alignItems: 'center' }}><Text style={{ color: t.soft, fontSize: 15, textAlign: 'center' }}>{err}</Text><Btn label="Try again" onPress={() => load(topic, items)} /></View> : busy && !pull ? <ActivityIndicator style={{ margin: 24 }} color={t.soft} /> : end && items.length ? <Text style={{ color: t.soft, textAlign: 'center', padding: 20, fontSize: 14 }}>That is all for now</Text> : undefined}
         ListEmptyComponent={!busy && !err ? <Card style={{ margin: 16 }}><Note t={t} text="No stories yet. Pull down to look again." /></Card> : undefined} />
       <TopFade y={y} />
-      {fresh > 0 && !busy && <Animated.View entering={FadeInUp.springify().damping(16)} exiting={FadeOutUp.duration(160)} style={{ position: 'absolute', top: ins.top + 8, alignSelf: 'center' }}><Press onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); restart(); }} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 18, borderRadius: 22, backgroundColor: t.accent }}><Ionicons name="arrow-up" size={17} color={t.accentInk} /><Text style={{ color: t.accentInk, fontSize: 15, fontWeight: '700' }}>{fresh > 99 ? '99+' : fresh} new {fresh === 1 ? 'story' : 'stories'}</Text></Press></Animated.View>}
+      {fresh > 0 && !busy && <Animated.View entering={FadeInUp.springify().damping(16)} exiting={FadeOutUp.duration(160)} pointerEvents="box-none" style={{ position: 'absolute', top: ins.top + 8, left: side.left, right: side.right, alignItems: 'center' }}><Press onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); restart(); }} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 18, borderRadius: 22, backgroundColor: t.accent }}><Ionicons name="arrow-up" size={17} color={t.accentInk} /><Text style={{ color: t.accentInk, fontSize: 15, fontWeight: '700' }}>{fresh > 99 ? '99+' : fresh} new {fresh === 1 ? 'story' : 'stories'}</Text></Press></Animated.View>}
     </View>
   );
 }

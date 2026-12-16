@@ -3,18 +3,19 @@
 // Inbox keeps the chat screen they had.
 import { ReactNode, useState } from 'react';
 import { View, Text, Pressable, Platform } from 'react-native';
-import { rise } from './motion';
-import Animated, { FadeOutDown } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring, ZoomIn, ZoomOut } from 'react-native-reanimated';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { scheduleOnRN } from 'react-native-worklets';
+import { SPRING } from './Grow';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Tabs } from 'react-native-screens';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { Deck, waitingRooms } from '@/components/Deck';
 import { ChatList } from '@/components/ChatList';
-import { Glass } from '@/components/Glass';
-import { setListTab, useLayout } from '@/lib/layout';
+import { getRootTop, setListTab, useLayout, useSides } from '@/lib/layout';
 import { useStore, useTheme } from '@/lib/theme';
-import { HomeTab, setAsking, setHomeTab, takeBack, useAssist } from './store';
+import { HomeTab, setAsking, setHomeTab, takeBack, dropUndo, useAssist } from './store';
 import { IconName, isLate, Me } from './bits';
 import { useAssistSync } from './sync';
 import { Today } from './Today';
@@ -30,16 +31,19 @@ const tell = () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catc
 function Chats() { const { tab } = useLayout(); return <ChatList tab={tab} onTab={setListTab} home={<Me />} />; }
 const SCREEN: Record<HomeTab, () => ReactNode> = { today: () => <Guard><Today /></Guard>, chats: () => <Guard><Chats /></Guard>, feed: () => <Guard><Feed /></Guard>, life: () => <Guard><Life /></Guard> };
 
-/** "Done: Swimming class. Undo" for a few seconds, so nothing ever just disappears. */
+/** A small dark pill drops from the top: what just happened, and Undo. Flick it up to send it away. */
 function Undo() {
-  const { undo } = useAssist(), t = useTheme(), ins = useSafeAreaInsets(); if (!undo) return null;
+  const { undo } = useAssist(), t = useTheme(), ins = useSafeAreaInsets(), side = useSides(), y = useSharedValue(0);
+  const flick = Gesture.Pan().onChange(e => { y.value = Math.min(10, e.translationY); }).onEnd(e => { if (e.translationY < -14) scheduleOnRN(dropUndo); y.value = withSpring(0, SPRING); }), move = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
+  if (!undo) return null;
   return (
-    <Animated.View key={undo.id} entering={rise()} exiting={FadeOutDown.duration(180)} pointerEvents="box-none" style={{ position: 'absolute', left: 16, right: 16, bottom: ins.bottom + (Platform.OS === 'ios' ? 62 : 84), alignItems: 'center' }}>
-      <Glass style={{ borderRadius: 26, maxWidth: 480, width: '100%' }}><View style={{ backgroundColor: t.dark ? 'rgba(43,50,78,0.92)' : 'rgba(255,255,255,0.9)', borderRadius: 26, flexDirection: 'row', alignItems: 'center', paddingLeft: 18, paddingRight: 6, minHeight: 52 }}>
-        <Text numberOfLines={1} accessibilityLiveRegion="polite" style={{ flex: 1, color: t.ink, fontSize: 15 }}>{undo.text}</Text>
-        <Pressable onPress={() => { takeBack()?.catch(() => {}); }} accessibilityRole="button" style={{ minHeight: 44, paddingHorizontal: 14, justifyContent: 'center' }}><Text style={{ color: t.accent, fontSize: 16, fontWeight: '700' }}>Undo</Text></Pressable>
-      </View></Glass>
-    </Animated.View>
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: 16 + side.left, right: 16 + side.right, top: Math.max(8, Math.min(ins.top, getRootTop() >= 0 ? getRootTop() : ins.top) - 4), alignItems: 'center' }}>
+      <Animated.View key={undo.id} entering={ZoomIn.springify().damping(17).stiffness(230)} exiting={ZoomOut.duration(200)}><GestureDetector gesture={flick}><Animated.View style={[{ maxWidth: 420, flexDirection: 'row', alignItems: 'center', borderRadius: 28, backgroundColor: t.dark ? '#2B2F38' : '#0B0B0D', paddingLeft: 12, paddingRight: 6, minHeight: 56, gap: 12 }, move]}>
+        <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: '#FF7A52', alignItems: 'center', justifyContent: 'center' }}><Ionicons name={undo.text.startsWith('Done') ? 'checkmark' : 'remove'} size={19} color="#1F0A03" /></View>
+        <Text numberOfLines={1} accessibilityLiveRegion="polite" style={{ flexShrink: 1, color: '#FFFFFF', fontSize: 15, fontWeight: '600' }}>{undo.text.replace(/^Done: /, '')}</Text>
+        <Pressable onPress={() => { Haptics.selectionAsync().catch(() => {}); takeBack()?.catch(() => {}); }} accessibilityRole="button" style={{ minHeight: 44, paddingHorizontal: 14, justifyContent: 'center' }}><Text style={{ color: '#FF9A7A', fontSize: 15, fontWeight: '700' }}>Undo</Text></Pressable>
+      </Animated.View></GestureDetector></Animated.View>
+    </View>
   );
 }
 

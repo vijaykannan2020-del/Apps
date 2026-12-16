@@ -3,7 +3,7 @@ import { ReactNode, useCallback, useEffect, useState } from 'react';
 import { View, Text, TextInput, Pressable, ScrollView, Switch, Alert, Linking, Share, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { backToList, hasSystemBack, openDetail, useLayout, useStatusGutter } from '@/lib/layout';
+import { backToList, hasSystemBack, openDetail, useLayout, useSides, useStatusGutter } from '@/lib/layout';
 import { api } from '@/lib/matrix';
 import { useTheme, FONT_TITLE } from '@/lib/theme';
 import { DuoBar } from '@/components/DuoBar';
@@ -29,7 +29,7 @@ const Row = ({ icon, label, sub, right, onPress, last, red }: { icon?: IconName;
 const H = ({ children, note }: { children: string; note?: string }) => { const t = useTheme(); return <View style={{ marginTop: 30, marginBottom: 10 }}><Text accessibilityRole="header" style={{ color: t.ink, fontFamily: FONT_TITLE, fontWeight: '700', fontSize: 21 }}>{children}</Text>{!!note && <Text style={{ color: t.soft, fontSize: 14, lineHeight: 20, marginTop: 2 }}>{note}</Text>}</View>; };
 
 export default function Assistant() {
-  const t = useTheme(), ins = useSafeAreaInsets(), gut = useStatusGutter(); const { collapsed, single, target } = useLayout(); const { data, phase } = useAssist(); const s = data?.settings;
+  const t = useTheme(), ins = useSafeAreaInsets(), gut = useStatusGutter(), side = useSides(); const { collapsed, single, target } = useLayout(); const { data, phase } = useAssist(); const s = data?.settings;
   const [form, setForm] = useState<Form>(null), [a, setA] = useState(''), [b, setB] = useState(''), [role, setRole] = useState('child'), [busyOnly, setBusyOnly] = useState(true), [topic, setTopic] = useState<Topic>('immigration'), [busy, setBusy] = useState(''), [err, setErr] = useState(''), [pick, setPick] = useState<any>(null);
   const [cals, setCals] = useState<Cal[]>([]), [calOk, setCalOk] = useState(false), [loc, setLoc] = useState(false), [places, setPlaces] = useState<Place[]>([]);
   const look = useCallback(async () => { setCalOk(await calendarAllowed()); setCals(await listCals().catch(() => [])); setLoc(!!(await placesOn())); setPlaces(await listPlaces()); }, []);
@@ -50,8 +50,8 @@ export default function Assistant() {
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       <DuoBar />
-      <ScrollView automaticallyAdjustsScrollIndicatorInsets={false} contentContainerStyle={{ paddingTop: ins.top + 6, paddingBottom: ins.bottom + 40, paddingHorizontal: 16, width: '100%', maxWidth: 640, alignSelf: 'center' }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', paddingRight: gut, minHeight: 48 }}>
+      <ScrollView automaticallyAdjustsScrollIndicatorInsets={false} contentContainerStyle={{ paddingTop: ins.top + 6, paddingBottom: ins.bottom + 40, paddingLeft: 16 + side.left, paddingRight: 16 + side.right, width: '100%', maxWidth: 640 + side.right, alignSelf: 'center' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 48 }}>
           {single && !gut && !hasSystemBack(ins.top) && <Pressable onPress={backToList} hitSlop={12} accessibilityRole="button" accessibilityLabel="Back"><Ionicons name="chevron-back" size={30} color={t.ink} /></Pressable>}
           <Text accessibilityRole="header" style={{ color: t.ink, fontFamily: FONT_TITLE, fontWeight: '700', fontSize: 32, letterSpacing: -0.5 }}>Your assistant</Text>
         </View>

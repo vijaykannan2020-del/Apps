@@ -9,7 +9,8 @@ const say = (m: string) => fetch('http://localhost:9101/assistant/api/walk', { m
 const poke2 = () => { const t = getData()?.tasks.find(x => x.id === 'd'); if (t) finish(t); };
 async function walk() {
   const w = (s: number) => new Promise(f => setTimeout(f, s * 1000)); const G: any = globalThis; const old = G.ErrorUtils?.getGlobalHandler?.(); G.ErrorUtils?.setGlobalHandler?.((e: any, f: boolean) => { say('JSERROR ' + e?.message); old?.(e, f); });
-  await w(5); say('SHOT today'); await w(40); setAsking(true); await w(3); say('SHOT ask'); await w(40); setAsking(false); await w(2); openDetail('/assistant'); await w(3); say('SHOT settings'); await w(40); openChat('!r1:x'); await w(3); say('SHOT chat'); await w(40); backToList(); setHomeTab('today'); await w(2); (globalThis as any).__open?.('c'); await w(3); say('SHOT task'); await w(40); (globalThis as any).__open?.(null); await w(2);
+  await w(5); say('SHOT today'); await w(25); (globalThis as any).__open?.('c'); await w(2); say('SHOT task'); await w(25); (globalThis as any).__open?.(null); await w(1); poke2(); await w(1); say('SHOT undo'); await w(25); setHomeTab('chats'); await w(2); say('SHOT chats'); await w(25); setHomeTab('feed'); await w(3); say('SHOT feed'); await w(25); setHomeTab('life'); await w(2); say('SHOT life'); await w(25);
+  setAsking(true); await w(3); say('SHOT ask'); await w(25); setAsking(false); await w(2); openDetail('/assistant'); await w(3); say('SHOT settings'); await w(25); openChat('!r1:x'); await w(3); say('SHOT chat'); await w(25); backToList(); setHomeTab('today'); await w(2);
   try { say('calendar ' + await askCalendar()); } catch (e: any) { say('CALERROR ' + e?.message); } try { say('places ' + await startPlaces() + ' ' + await placesOn()); } catch (e: any) { say('LOCERROR ' + e?.message); } await w(2); say('SHOT today2'); await w(11); say('END');
 }
 `);

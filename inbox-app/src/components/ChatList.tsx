@@ -13,7 +13,7 @@ import { useTheme, useStore, Theme, FONT_TITLE } from '@/lib/theme';
 import { Avatar } from '@/components/Avatar';
 import { AppSwitcher, SWITCHER_SPACE } from '@/components/AppSwitcher';
 import { ConnDots, ConnBanner } from '@/components/ConnStatus';
-import { useStatusGutter } from '@/lib/layout';
+import { useStatusGutter, useSides } from '@/lib/layout';
 import { Sheet, SheetGroup, SheetItem } from '@/components/Sheet';
 import { quickTimes, fmtWhen } from '@/lib/time';
 
@@ -77,7 +77,7 @@ const Row = memo(function Row({ r, t, open, onMore, selected, fs, compact, edge 
 /** The full chat list. In the new look it lives behind "Everything else" (a sheet on phones) and "All chats" on the open Duo. */
 export function ChatList({ tab, onTab, embedded = false, onClose, focusSearch = false, home }: { tab: Tab; onTab: (t: Tab) => void; embedded?: boolean; onClose?: () => void; focusSearch?: boolean; home?: React.ReactNode }) {
   const v = useStore(); const t = useTheme(); const ins = useSafeAreaInsets(); const { width, height: winH } = useWindowDimensions();
-  const gut = useStatusGutter();
+  const strip = useStatusGutter(), side = useSides(), gut = home ? 0 : strip; // in the assistant's tabs the whole list stays clear of the Duo's strip
   const { single: collapsed, current } = useLayout();
   const topIns = onClose ? 14 : embedded ? 0 : getRootTop() >= 0 ? Math.min(ins.top, getRootTop()) : ins.top;
   const selected = collapsed ? null : current;
@@ -128,7 +128,7 @@ export function ChatList({ tab, onTab, embedded = false, onClose, focusSearch = 
       {(!embedded || onClose || archived) && <View style={styles.titleRow}>
         {archived && <Pressable onPress={() => setArchived(false)} hitSlop={12}><Ionicons name="chevron-back" size={30} color={t.ink} /></Pressable>}
         <Text style={[styles.title, { color: t.ink }]}>{title}</Text>
-        {!archived && !embedded && <ConnDots />}
+        {!archived && !embedded && !home && <ConnDots />}
         {!!home && !archived && <View style={{ marginLeft: 'auto', flexDirection: 'row', alignItems: 'center' }}>
           {(Object.keys(NETS) as Net[]).map(n => { const on = tab === n; return (
             <Pressable key={n} onPress={() => { Haptics.selectionAsync().catch(() => {}); onTab(on ? 'all' : n); }} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={on ? 'Show all chats' : `Only ${NETS[n].label}`} style={{ width: 40, height: 44, alignItems: 'center', justifyContent: 'center' }}>
@@ -222,7 +222,7 @@ export function ChatList({ tab, onTab, embedded = false, onClose, focusSearch = 
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: t.bg }}>
+    <View style={[{ flex: 1, backgroundColor: t.bg }, home ? { paddingLeft: side.left, paddingRight: side.right } : null]}>
       {listPane}
 
       {/* chat actions */}

@@ -5,7 +5,7 @@ import { api, S } from '@/lib/matrix';
 
 export type Area = 'work' | 'kids' | 'home' | 'movie' | 'travel' | 'other';
 export type Task = { id: string; title: string; kind: 'todo' | 'reply' | 'bill' | 'idea' | 'event'; area: Area; due: number | null; allDay: boolean; notes: string; place: string; ask: string; choices: string[]; question: string; draft: string; why: string; link: string; source: { type: string; label: string }; status: 'open' | 'done' | 'no' | 'past'; doneAt?: number; created: number;
-  who?: string; about?: string; options?: Option[]; remindAt?: number | null; talk?: { me?: boolean; text: string }[]; from?: { name: string; subject: string; sent: number } | null };
+  who?: string; about?: string; options?: Option[]; remindAt?: number | null; plan?: { at: number | null; what: string; done: boolean }[]; talk?: { me?: boolean; text: string }[]; from?: { name: string; subject: string; sent: number } | null };
 export type Option = { label: string; do: 'done' | 'remind' | 'ask' | 'link'; at?: number; text?: string; link?: string };
 export type Person = { id?: string; name: string; role: string; notes: string[] };
 export type Ev = { id: string; start: number; end: number; allDay: boolean; title: string; place: string; cal: string; busy: boolean; src: string };
@@ -46,7 +46,7 @@ export async function startAssist() {
 }
 export async function stopAssist() { if (timer) clearInterval(timer); timer = null; data = null; phase = 'load'; tab = 'today'; await AsyncStorage.multiRemove([KEY, 'assist.who', 'assist.talk']).catch(() => {}); emit(); }
 /** Change a task on screen at once, then on the server. */
-export async function setTask(id: string, patch: Partial<Task> & { later?: number }) {
+export async function setTask(id: string, patch: Partial<Task> & { later?: number; step?: number; on?: boolean }) {
   const before = data; if (data) { data = { ...data, tasks: data.tasks.map(t => (t.id === id ? { ...t, ...patch, doneAt: patch.status && patch.status !== 'open' ? Date.now() : t.doneAt } : t)) }; emit(); }
   try { await call('/task/set', { id, ...patch }); } catch (e) { data = before; emit(); throw e; }
 }
@@ -55,5 +55,6 @@ export async function finish(t: Task, status: 'done' | 'no' = 'done') {
   clearTimeout(undoT); undo = { id: t.id, text: `${status === 'done' ? 'Done' : 'Removed'}: ${t.title}` }; emit(); undoT = setTimeout(() => { undo = null; emit(); }, 7000);
   try { await setTask(t.id, { status }); } catch (e) { undo = null; emit(); throw e; }
 }
+export const dropUndo = () => { clearTimeout(undoT); undo = null; emit(); };
 export const takeBack = () => { const id = undo?.id; clearTimeout(undoT); undo = null; emit(); return id ? setTask(id, { status: 'open' }) : undefined; };
 export const errText = (e: any) => (e?.status === 502 || e?.status === 404 ? 'The assistant on your server is not answering yet.' : e?.status ? e.message : 'No connection. Try again.');

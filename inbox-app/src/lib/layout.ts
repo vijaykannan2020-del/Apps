@@ -3,10 +3,14 @@
 // (Duo open — 50/50 on the fold when folded like a book), exactly like other Duo-optimized apps.
 import { useSyncExternalStore } from 'react';
 import { useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 
 /** On iPhone Duo's front screen the clock/Wi-Fi sit in a tall strip at the top-right; keep header controls clear of it. */
 export function useStatusGutter() { const { width, height } = useWindowDimensions(); return width < 600 && Math.abs(width - 466) < 8 && height < 760 ? 74 : 0; }
+
+/** Room to keep free at the left and right: on the closed Duo, iOS puts the clock and the tab bar in a strip down the right side. */
+export function useSides() { const i = useSafeAreaInsets(), g = useStatusGutter(); return { left: i.left, right: Math.max(i.right, g) }; }
 
 type SplitRef = { show: (column: 'primary' | 'supplementary' | 'secondary') => void } | null;
 let split: SplitRef = null;
