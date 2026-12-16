@@ -85,3 +85,17 @@ test('version 1 data: emails are read again, what was ticked off stays off', () 
 test('feed: a new start shows what you have not seen', async () => {
   const s = new Store(dir()), f = new Feed(s); f.items = Array.from({ length: 60 }, (_, i) => ({ id: 'i' + i, topic: 'cricket', source: 's' + i % 5, title: 't' + i, sum: '', link: 'https://a.b', img: '', at: Date.now() - i * 6e4, tags: [], more: 0 })); const a = f.list({}).items.map(i => i.id), b = f.list({ skip: 20 }).items.map(i => i.id), c = f.list({}).items.map(i => i.id); assert.ok(!a.some(i => b.includes(i))); assert.ok(!a.some(i => c.includes(i)));
 });
+
+test('forwarded letters count as from the first writer; your own letters are left alone', async () => {
+  const { unwrap, learnFamily } = await import('../src/mail.mjs');
+  const m = { uid: 1, from: 'Me <me@x.com>', subject: 'Fw: Winter party', at: Date.parse('2026-12-11T12:00:00Z'), own: true, bulk: false, links: [], text: 'Thanks Me\n\nFrom: Ms Reed <reed@school.org>\nSent: Wednesday, 09 December 2026 13:55:45\nTo: Me <me@x.com>\nSubject: Winter party\n\nPlease bring plates.' };
+  const u = unwrap(m); assert.equal(u.from, 'Ms Reed <reed@school.org>'); assert.equal(u.subject, 'Winter party'); assert.equal(u.text, 'Please bring plates.'); assert.equal(new Date(u.at).getDate(), 9);
+  assert.equal(unwrap({ ...m, subject: 'Lunch?' }), null); assert.equal(unwrap({ ...m, own: false, subject: 'Hi' }).subject, 'Hi');
+  const s = new Store(dir()); s.person('Asha', 'child'); globalThis.__fakeClaude = async () => ({ people: [{ name: 'Asha Rose', role: 'child', notes: ['Third grade', 'Teacher: Ms Reed'] }, { name: 'Mina', role: 'child', notes: ['Pre-K'] }], school: ['Oak School'] }); await learnFamily(s, [u]); delete globalThis.__fakeClaude;
+  assert.deepEqual(s.db.people.map(p => p.name), ['Asha', 'Mina']); assert.ok(s.db.people[0].notes.includes('Teacher: Ms Reed') && s.db.people[1].notes.includes('Oak School'));
+});
+test('a bare idea is thought through: topic, steps and buttons', async () => {
+  const x = await up(), o = { key: 'trip:a', text: 'Plan the 23rd', why: 'Pickup and check-in meet', area: 'other' }; const { offer } = await import('../src/brain.mjs'); const v = offer(x.s, o);
+  globalThis.__fakeClaude = async q => (/THINGS TO WORK OUT/.test(q.data) ? { things: [{ n: 0, title: 'Plan the 23rd', area: 'travel', about: 'Pickup and check-in collide.', plan: [{ when: '2099-12-23T11:30', what: 'Pick up the children early' }], options: [{ label: 'Plan is fine', do: 'done' }] }] } : {});
+  const r = await x.call('POST', '/suggest', { id: v.id, yes: true }); delete globalThis.__fakeClaude; const t = r.j.tasks.find(i => i.title === 'Plan the 23rd'); assert.equal(t.area, 'travel'); assert.equal(t.plan.length, 1); assert.equal(t.options[0].label, 'Plan is fine'); x.end();
+});

@@ -5,12 +5,13 @@ import { clip, httpErr, local } from './util.mjs';
 import { think } from './claude.mjs';
 import { plain } from './feed.mjs';
 import { note } from './habits.mjs';
-import { context, THING, HOW } from './brain.mjs';
+import { context, THING, HOW, PLAN } from './brain.mjs';
 
 const YES = /\b(school|class(es)?|teacher|practice|lesson|homework|field trip|early (release|dismissal)|pta|campus|isd|daycare|swim|dance|karate|recital|ticket|booking|showtime|cinemark|amc|fandango|appointment|reservation|itinerary|flight|check-?in|invoice|payment due|amount due|bill is|statement is ready|renew(al)?|expires?|deadline|rsvp|registration|delivery|permission slip|conference|parentsquare|classdojo|seesaw|brightwheel|remind|kindergarten|(first|second|third|fourth|fifth|1st|2nd|3rd|4th|5th)[- ]grade|bring|wear|pajama|spirit (day|week)|volunteer|order (confirmed|confirmation)|seats?|movie|theat(er|re)|doctor|dentist|clinic|pharmacy|insurance|lease|rent|warranty|visa|passport)\b/i;
 const NEVER = /verification code|one[- ]time (pass|code)|security code|\botp\b|password reset|reset your password|sign-?in (attempt|alert)|new device|two-factor|2-step/i;
 export function worth(m) { // m: {from, subject, text, bulk}
   const s = m.subject + ' ' + m.text.slice(0, 600); if (NEVER.test(s)) return false;
+  if (m.school) return !/% off|order your|prices increase/i.test(m.subject);
   if (m.bulk && !YES.test(m.subject + ' ' + m.from + ' ' + m.text.slice(0, 250))) return false; // a person wrote it: always read. A mailing list: only if it looks useful
   return !(m.bulk && /% off|sale\b|deal|save \$|shop now|last chance|offer/i.test(m.subject));
 }
@@ -20,35 +21,59 @@ export async function testGmail(user, pass) {
   try { await c.connect(); const b = await c.mailboxOpen('INBOX', { readOnly: true }); const n = b.uidNext; await c.logout(); return n; }
   catch (e) { try { c.close(); } catch {} throw httpErr(400, e.authenticationFailed ? 'Gmail did not accept that app password.' : 'Could not reach Gmail. Try again.'); }
 }
+const SCHOOL = /\b(isd|school|elementary|kindergarten|pre-?k|teacher|class(room)?|grade|pta|seesaw|parentsquare|classdojo|brightwheel|daycare|academy)\b/i;
+/** "Fw: Winter party" that you sent on: what counts is who wrote it first, and when. */
+export function unwrap(m) {
+  if (!/^\s*(fwd?|fw)\s*:/i.test(m.subject)) return m.own ? null : m; // your own letters are not read, only what you passed on
+  const h = /(?:^|\n)[>\s*]*From:\**\s*([^\n]+)\n[\s\S]{0,400}?(?:Sent|Date):\**\s*([^\n]+)\n[\s\S]{0,900}?Subject:\**\s*([^\n]+)\n+/i.exec(m.text) || /(?:^|\n)[>\s*]*From:\**\s*([^\n]+?)\s+(?:Sent|Date):\**\s*(.+?)\s+To:[\s\S]{0,600}?Subject:\**\s*([^\n]+)\n*/i.exec(m.text); if (!h) return m.own ? null : m;
+  const at = Date.parse(h[2].replace(/\s+at\s+/i, ' ').replace(/\s*\(.*$/, '')), text = m.text.slice(h.index + h[0].length).trim();
+  return { ...m, from: clip(h[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>'), 120), subject: clip(h[3], 200), at: at > 0 && at <= m.at + 864e5 ? at : m.at, text: text || m.text, via: 'forwarded' };
+}
+async function open(c) { const all = (await c.list().catch(() => [])).find(b => b.specialUse === '\\All'); await c.mailboxOpen(all ? all.path : 'INBOX', { readOnly: true }); return !!all; } // "All Mail": inbox, archive and what you forwarded; never spam or trash. EXAMINE: nothing is marked as read, moved or deleted
+async function pull(c, uids, own, max) {
+  const out = []; for await (const x of uids.length ? c.fetch(uids, { uid: true, envelope: true, labels: true, source: { maxLength: 400e3 } }, { uid: true }) : []) {
+    if (x.labels?.has?.('\\Draft') || x.labels?.has?.('\\Drafts')) continue; const p = await simpleParser(x.source, { skipImageLinks: true }).catch(() => null); if (!p) continue;
+    const links = [], raw = (p.text || plain(p.html || '')).replace(/[\u034f\u200b-\u200f\u00ad\ufeff]/g, '').replace(/\bhttps?:\/\/[^\s<>()"']+/g, u => { if (links.length > 15 || u.length > 600 || /unsubscribe|optout|privacy|\.(png|gif|jpe?g)\b/i.test(u) || !u.startsWith('https')) return ''; links.push(u); return `[L${links.length}]`; }).replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n');
+    const from = clip(p.from?.text, 120), me = x.labels?.has?.('\\Sent') || from.toLowerCase().includes(own.toLowerCase());
+    const m = unwrap({ uid: x.uid, from, subject: clip(p.subject, 200), at: +(p.date || x.envelope?.date || Date.now()), text: raw, links, own: me, bulk: p.headers.has('list-unsubscribe') }); if (!m) continue;
+    m.school = SCHOOL.test(m.from + ' ' + m.subject + ' ' + m.text.slice(0, 600)); m.text = clip(m.text, max || (m.school ? 9000 : 3000)); out.push(m);
+  } return out;
+}
 export async function fetchMail(store) {
   const g = store.secrets().gmail; if (!g) return [];
-  const c = client(g), m = store.db.mail, out = []; c.on('error', () => {}); await c.connect();
+  const c = client(g), m = store.db.mail; c.on('error', () => {}); await c.connect();
   try {
-    await c.mailboxOpen('INBOX', { readOnly: true }); // EXAMINE: nothing is marked as read, moved or deleted
-    const since = new Date(Date.now() - 21 * 864e5); const uids = ((await c.search({ since }, { uid: true })) || []).filter(u => u > m.uid).slice(-150);
-    for await (const x of uids.length ? c.fetch(uids, { uid: true, envelope: true, source: { maxLength: 200e3 } }, { uid: true }) : []) {
-      const p = await simpleParser(x.source, { skipImageLinks: true }).catch(() => null); if (!p) continue;
-const links = [], text = clip((p.text || plain(p.html || '')).replace(/\bhttps?:\/\/[^\s<>()"']+/g, u => { if (links.length > 11 || u.length > 600 || /unsubscribe|optout|privacy|\.(png|gif|jpe?g)\b/i.test(u) || !u.startsWith('https')) return ''; links.push(u); return `[L${links.length}]`; }).replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n'), 3000);
-      out.push({ uid: x.uid, from: clip(p.from?.text, 120), subject: clip(p.subject, 200), at: +(p.date || x.envelope?.date || Date.now()), text, links, bulk: p.headers.has('list-unsubscribe') });
-    }
-    if (uids.length) m.next = uids[uids.length - 1];
+    await open(c); if (!m.family || Date.now() - m.family > 7 * 864e5) await family(store, c, g.user);
+    const uids = ((await c.search({ since: new Date(Date.now() - 21 * 864e5) }, { uid: true })) || []).filter(u => u > m.uid).slice(-400), out = await pull(c, uids, g.user);
+    if (uids.length) m.next = uids[uids.length - 1]; return out;
   } finally { await c.logout().catch(() => c.close()); }
-  return out;
+}
+/** Who is in the family? Looks back half a year at letters from schools, teachers, doctors and classes, once a week. This makes every later email easier to understand. */
+export async function family(store, c, own) {
+  const uids = (await c.search({ gmraw: 'newer_than:180d -category:promotions -category:social {teacher grade kindergarten "pre-k" seesaw classdojo parentsquare pediatric "your child" "parent/guardian" journal homework "report card"}' }, { uid: true }).catch(() => [])) || [];
+  const all = await pull(c, uids.slice(-140), own, 420), one = new Map(); for (const m of all.reverse()) { const k = name(m) + '|' + m.subject.replace(/[\d,]+/g, '').slice(0, 30); if (!one.has(k)) one.set(k, m); } await learnFamily(store, [...one.values()].slice(0, 70)); store.db.mail.family = Date.now(); store.save();
+}
+export async function learnFamily(store, mails) {
+  if (!mails.length) return; const had = store.db.people.map(p => `${p.name} (${p.role || '?'}): ${p.notes.join('; ')}`).join('\n') || 'nobody yet';
+  const r = await think(store, { auto: true, data: `Known so far:\n${had}\n\nLETTERS, newest first (often cut short)\n${mails.map(m => `- ${m.from} | ${m.subject} | ${m.text.replace(/\s+/g, ' ').slice(0, 380)}`).join('\n')}`,
+    task: `From these letters, work out the reader's own close family, above all every child. Join the clues: a name in a school app, library receipt or doctor's letter, a teacher who writes about that child, the grade or class of that teacher. Two children often have different teachers. Answer {"people":[{"name":"first name","role":"child|partner|family","notes":["grade or class","Teacher: name","Emails from <sender> are about <name>","school, activity or doctor"]}],"school":["facts true for all the children, such as the school's name"]}. Only people whom the letters clearly show as the reader's family. At most 7 short notes each, only what the letters show. Leave out health details, scores and grades.` });
+  for (const p of (Array.isArray(r.people) ? r.people : []).slice(0, 8)) { const have = store.person(p.name, p.role, [...(Array.isArray(p.notes) ? p.notes : []), ...(p.role === 'child' && Array.isArray(r.school) ? r.school.slice(0, 2) : [])]); if (have) have.seen = true; }
 }
 const name = m => m.from.replace(/<[^>]*>|"/g, '').trim();
 export async function readMail(store, mails) {
-  const skip = new Set(store.db.mail.skip || []), label = m => clip(`${name(m)} · ${m.subject}`, 90), good = mails.filter(m => worth(m) && !skip.has(label(m))).slice(-40), added = [], sent = m => { const l = local(m.at, store.tz); return `${l.wd} ${l.date} ${l.time}`; };
-  for (let i = 0; i < good.length; i += 5) {
-    const part = good.slice(i, i + 5), kids = store.db.people.filter(p => p.role === 'child').map(p => p.name);
+  const skip = new Set(store.db.mail.skip || []), label = m => clip(`${name(m)} · ${m.subject}`, 90), good = mails.filter(m => worth(m) && !skip.has(label(m))).sort((a, b) => Number(!!b.school) - Number(!!a.school) || b.at - a.at).slice(0, 60).sort((a, b) => a.uid - b.uid), added = [], sent = m => { const l = local(m.at, store.tz); return `${l.wd} ${l.date} ${l.time}`; };
+  for (let i = 0; i < good.length; i += 4) {
+    const part = good.slice(i, i + 4), kids = store.db.people.filter(p => p.role === 'child').map(p => p.name);
     const r = await think(store, { auto: true, data: `${context(store, 21)}\n\nEarlier emails, one line each:\n${store.db.letters.slice(-40).join('\n') || 'none'}\n\n=====\n\n` + part.map((m, n) => `EMAIL ${n}\nFrom: ${m.from}\nSent: ${sent(m)}\nSubject: ${m.subject}\n${m.text}`).join('\n\n-----\n\n'),
       task: `You are reading new personal emails for the reader, a parent of two, like a thoughtful human assistant who knows the family. First understand each email: who wrote it, about which person, what is really needed, by when, and whether it is already over at the time "Now". Then give only what the reader must do, attend, pay or know in time.
-Leave out: adverts, newsletters, receipts with nothing to do, anything already over (a film last Saturday, a past school day), and anything that is in the calendar or open tasks already. Two emails about the same thing are one item. Several things to bring or do for the same day and person are one item.
+A school or teacher newsletter matters: take from it each coming date or request that concerns one of the children, going by their grade, class and teacher; a line for other grades does not concern them. Something for the whole school concerns all the children at that school.
+Leave out: adverts, other newsletters, receipts with nothing to do, anything already over (a film last Saturday, a past school day), and anything that is in the calendar or open tasks already. Two emails about the same thing are one item. Several things to bring or do for the same day and person are one item.
 Who: use the people and the notes about them (class, teacher, school, activity) and what earlier emails show. If it is for a child and you cannot tell which one, set "who" to null, "who_unclear" to true, "ask" to ${kids.length > 1 ? `"Is this for ${kids.slice(0, -1).join(', ')} or ${kids[kids.length - 1]}?" and "choices" to ${JSON.stringify([...kids, 'Both'].slice(0, 4))}` : '"Which child is this for?" and "choices" to []'}. Never guess.
 Links appear as [L1], [L2]: in an option or "link" write that email's "L1".
-Answer {"items":[{"email":number,"who_unclear":false,"clue":"the class, teacher, team or group named in the email, or null","link":"L1 or null",...and the fields of ${THING}}],"letters":[{"email":number,"line":"who, about whom, what, in at most 14 words"}],"people":[{"name":"","role":"child|partner|family","notes":["a lasting fact an email shows clearly, such as a child's class, teacher or activity, at most 12 words"]}],"habits":[{"key":"movie.taste","text":"a lasting fact about the reader, at most 12 words"}]}. people: only family members that an email clearly names as such. habits: at most 2, key like area.word. Empty lists when there is nothing. ${HOW}` });
+Answer {"items":[{"email":number,"who_unclear":false,"clue":"the class, teacher, team or group named in the email, or null","link":"L1 or null",...and the fields of ${THING}}],"letters":[{"email":number,"line":"who, about whom, what, in at most 14 words"}],"people":[{"name":"","role":"child|partner|family","notes":["a lasting fact an email shows clearly, such as a child's class, teacher or activity, at most 12 words"]}],"habits":[{"key":"movie.taste","text":"a lasting fact about the reader, at most 12 words"}]}. people: only family members that an email clearly names as such. habits: at most 2, key like area.word. Empty lists when there is nothing. ${HOW}\n${PLAN}` });
     for (const x of (Array.isArray(r.items) ? r.items : []).slice(0, 12)) {
       const m = part[x.email]; if (!m) continue; const url = l => m.links?.[+/^\[?L(\d+)\]?$/.exec(l || '')?.[1] - 1] || '';
-      const t = store.addTask({ ...x, link: url(x.link), whoAsk: x.who_unclear === true, options: (Array.isArray(x.options) ? x.options : []).map(o => (o?.do === 'link' ? { ...o, link: url(o.link) } : o)), why: '', mail: { from: m.from, subject: m.subject, sent: sent(m), at: m.at, text: clip(m.text, 1800), clue: clip(x.clue, 60) } }, { type: 'gmail', label: label(m) });
+      const t = store.addTask({ ...x, link: url(x.link), whoAsk: x.who_unclear === true, options: (Array.isArray(x.options) ? x.options : []).map(o => (o?.do === 'link' ? { ...o, link: url(o.link) } : o)), why: '', mail: { from: m.from, subject: m.subject, sent: sent(m), at: m.at, text: clip(m.text, 3500), clue: clip(x.clue, 60) } }, { type: 'gmail', label: label(m) });
       if (t?.status === 'open') added.push(t);
     }
     for (const l of (Array.isArray(r.letters) ? r.letters : []).slice(0, 5)) if (part[l.email] && l.line) store.db.letters.push(`${sent(part[l.email]).slice(0, 14)}: ${clip(l.line, 130)}`); store.db.letters = store.db.letters.slice(-80);
