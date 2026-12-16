@@ -22,34 +22,17 @@ jobs:
           xcodebuild -workspace "$W" -scheme "${W%.xcworkspace}" -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/dd ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO > /tmp/build.log 2>&1 || { grep -E "error:|failed" /tmp/build.log | sort -u | head -40; tail -20 /tmp/build.log; exit 1; }
       - name: Open and take pictures
         run: |
+          set +e
           APP=$(ls -d /tmp/dd/Build/Products/Release-iphonesimulator/*.app | head -1); B=com.vijaykannan.myinbox; mkdir -p /tmp/shots /tmp/app; ditto -c -k --keepParent "$APP" /tmp/app/app.zip
-          DUO=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; a=[x for k in d for x in d[k] if 'Duo' in x['name'] or 'Fold' in x['name']]; print(a[-1]['udid'] if a else '')")
-          if [ -z "$DUO" ]; then T=$(xcrun simctl list devicetypes | grep -iE 'duo|fold' | tail -1 | sed 's/.*(\(com[^)]*\)).*/\1/'); for R in $(xcrun simctl list runtimes | grep -o 'com.apple.CoreSimulator.SimRuntime.iOS[^ ]*'); do [ -n "$T" ] && DUO=$(xcrun simctl create DuoTest "$T" "$R" 2>/dev/null) && break; done; fi
-          PRO=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; a=[x for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone') and 'Pro' in x['name'] and 'Max' not in x['name']]; print(a[-1]['udid'])")
-          X=$(xcode-select -p); open -a "$X/Applications/Simulator.app" --args -CurrentDeviceUDID $DUO; sleep 5
-          menu() { osascript -e 'tell application "Simulator" to activate' -e 'tell application "System Events" to tell process "Simulator" to get name of every menu item of menu 1 of menu bar item "Device" of menu bar 1' 2>&1; }
-          for U in $DUO $PRO; do
-            [ "$U" = "$DUO" ] && N=duo || N=pro; echo "== $N $U"; pkill -f simtest/mock.mjs; : > /tmp/mock.log; (node ../assistant/simtest/mock.mjs 9101 owner >/dev/null 2>&1 &)
-            xcrun simctl boot $U 2>/dev/null; xcrun simctl bootstatus $U >/dev/null; xcrun simctl install $U "$APP"; xcrun simctl privacy $U grant calendar $B; xcrun simctl privacy $U grant location-always $B; xcrun simctl location $U set 33.0,-96.0
-            [ $N = duo ] && { sleep 8; echo "MENU $(menu)"; xcrun simctl io $U enumerate | head -80; }
-            xcrun simctl launch $U $B; seen=0; folds=0
-            for i in $(seq 1 700); do sleep 1; n=$(grep -c SHOT /tmp/mock.log || true); while [ $seen -lt $n ]; do seen=$((seen+1)); nm=$(grep SHOT /tmp/mock.log | sed -n ${seen}p | awk '{print $NF}'); xcrun simctl io $U screenshot /tmp/shots/$N-$nm.png >/dev/null 2>&1; [ $N = duo ] && [ $folds = 1 ] && xcrun simctl io $U screenshot --display=3 /tmp/shots/$N-$nm-in.png >/dev/null 2>&1; done
-              f=$(grep -c FOLD /tmp/mock.log || true); if [ $N = duo ] && [ $folds -lt $f ]; then folds=$f
-                python3 - <<'PY'
-          import subprocess as sp
-          run=lambda *a: sp.run(['osascript',*sum([['-e',x] for x in a],[])],capture_output=True,text=True)
-          pre='tell application "System Events" to tell process "Simulator" to '; m='menu 1 of menu bar item "Device" of menu bar 1'
-          run('tell application "Simulator" to activate'); names=[x.strip() for x in run(pre+'get name of every menu item of '+m).stdout.split(',')]
-          hit=[n for n in names if any(w in n.lower() for w in ('fold','open','pose','posture','hinge'))]; print('FOLD MENU',hit)
-          for n in hit:
-              sub=[x.strip() for x in run(pre+f'get name of every menu item of menu 1 of menu item "{n}" of '+m).stdout.split(',') if x.strip()]; print('  sub',n,sub)
-              r=run(pre+f'click menu item "{n}" of '+m); print('  click',n,r.stdout,r.stderr)
-              if not sub: break
-          PY
-              fi
+          pick() { xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; a=[x for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('$1')]; print(a[-1]['udid'] if a else '')"; }
+          for N in duo ipad pro; do
+            case $N in duo) U=$(pick 'iPhone Duo');; ipad) U=$(pick 'iPad mini');; pro) U=$(pick 'iPhone 18 Pro');; esac
+            echo "== $N $U"; [ -z "$U" ] && continue; pkill -f simtest/mock.mjs; : > /tmp/mock.log; (node ../assistant/simtest/mock.mjs 9101 owner >/dev/null 2>&1 &)
+            xcrun simctl boot $U; xcrun simctl bootstatus $U >/dev/null; xcrun simctl install $U "$APP"; xcrun simctl privacy $U grant calendar $B; xcrun simctl privacy $U grant location-always $B; xcrun simctl location $U set 33.0,-96.0; xcrun simctl launch $U $B; seen=0
+            for i in $(seq 1 420); do sleep 1; n=$(grep -c SHOT /tmp/mock.log); while [ $seen -lt $n ]; do seen=$((seen+1)); nm=$(grep SHOT /tmp/mock.log | sed -n ${seen}p | awk '{print $NF}')
+                if [ $N = duo ]; then for D in 1 3; do xcrun simctl io $U screenshot --display=$D /tmp/shots/$N-$nm-$D.png >/dev/null 2>/tmp/shoterr || { [ $seen = 1 ] && cat /tmp/shoterr; }; done; else xcrun simctl io $U screenshot /tmp/shots/$N-$nm.png >/dev/null 2>&1; fi; done
               grep -q "END" /tmp/mock.log && break; done
-            screencapture -x /tmp/shots/$N-desktop.png || true
-            cut -c1-200 /tmp/mock.log | grep -E "walk|SIZE|ERROR" | grep -v SHOT; xcrun simctl spawn $U launchctl list | grep myinbox || echo "APP IS NOT RUNNING"; xcrun simctl shutdown $U
+            cut -c1-200 /tmp/mock.log | grep -E "walk" | grep -v SHOT | uniq; xcrun simctl spawn $U launchctl list | grep myinbox || echo "APP IS NOT RUNNING"; xcrun simctl shutdown $U
           done
           for f in ~/Library/Logs/DiagnosticReports/Inbox*.ips; do [ -f "$f" ] && head -c 6000 "$f"; done; true
       - uses: actions/upload-artifact@v4

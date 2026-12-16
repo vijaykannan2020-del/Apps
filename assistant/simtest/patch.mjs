@@ -14,6 +14,6 @@ async function walk() {
     openChat('!r1:x'); await w(3); await shot(k + 'chat'); openAsk(); await w(4); await shot(k + 'ask'); rt.back(); await w(2); openDetail('/assistant'); await w(3); await shot(k + 'settings'); openDetail('/accounts'); await w(3); await shot(k + 'accounts'); backToList(); await w(2); openHistory(); await w(3); await shot(k + 'history'); rt.back(); await w(2);
   };
   await w(5); try { say('calendar ' + await askCalendar()); } catch (e: any) { say('CALERROR ' + e?.message); } try { say('places ' + await startPlaces()); } catch (e: any) { say('LOCERROR ' + e?.message); } await w(2);
-  await round('a-'); openChat('!r1:x'); await w(3); await say('FOLD'); await w(14); await shot('b-kept'); backToList(); await w(2); await round('b-'); openChat('!r2:x'); await w(2); await say('FOLD'); await w(14); await shot('c-closed'); const t = getData()?.tasks.find(x => x.id === 'd'); backToList(); if (t) finish(t); await w(1); await shot('c-undo'); say('END');
+await round(''); const t = getData()?.tasks.find(x => x.id === 'd'); if (t) finish(t); await w(1); await shot('undo'); say('END');
 }
 `);
