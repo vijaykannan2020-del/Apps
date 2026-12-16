@@ -4,7 +4,7 @@ import { readJSON, writeJSON, rid, clip, parseWhen, hash, local } from './util.m
 
 export const AREAS = ['work', 'kids', 'home', 'movie', 'travel', 'other'];
 export const KINDS = ['todo', 'reply', 'bill', 'idea', 'event'];
-const FRESH = () => ({ v: 2, tasks: [], people: [], letters: [], events: [], samples: {}, facts: [], suggestions: [], usage: { day: '', auto: 0, asked: 0 }, mail: { uid: 0, seen: [], lastRun: 0, error: '' }, ics: {}, feed: { topics: {}, tags: {}, hidden: [], opened: [] }, style: [],
+const FRESH = () => ({ v: 3, tasks: [], people: [], letters: [], events: [], samples: {}, facts: [], suggestions: [], usage: { day: '', auto: 0, asked: 0 }, mail: { uid: 0, seen: [], lastRun: 0, error: '' }, ics: {}, feed: { topics: {}, tags: {}, hidden: [], opened: [] }, style: [],
   settings: { tz: 'America/Chicago', dailyAuto: 80, quickModel: 'haiku', writeModel: 'sonnet', maxSuggestions: 3, leaveAlerts: true, sees: { calendar: true, gmail: true, places: true, chats: false }, ics: [], feeds: [] } });
 
 export class Store {
@@ -17,6 +17,10 @@ export class Store {
     if (d && (d.v || 1) < 2) { // version 2 understands emails much better: read the last three weeks again, but leave alone what you already ticked off
       this.db.v = 2; this.db.settings.dailyAuto = Math.max(80, this.db.settings.dailyAuto); this.db.usage.auto = 0;
       this.db.mail.skip = this.db.tasks.filter(t => t.source?.type === 'gmail' && t.status !== 'open' && t.doneAt).map(t => t.source.label); this.db.tasks = this.db.tasks.filter(t => t.source?.type !== 'gmail' || t.doneAt); Object.assign(this.db.mail, { uid: 0, lastRun: 0 }); this.flush();
+    }
+    if (d && (d.v || 1) < 3) { // version 3 reads all mail (also what you forwarded), learns the family first, and thinks every open thing through
+      this.db.v = 3; const m = this.db.mail; m.skip = [...new Set([...(m.skip || []), ...this.db.tasks.filter(t => t.source?.type === 'gmail' && t.status !== 'open' && t.status !== 'past').map(t => t.source.label)])];
+      this.db.tasks = this.db.tasks.filter(t => t.source?.type !== 'gmail' || (t.status !== 'open' && t.status !== 'past') || t.remindAt || t.talk?.length || (t.who && !t.whoAsk)); Object.assign(m, { uid: 0, lastRun: 0, family: 0 }); this.db.letters = []; this.db.usage.auto = 0; this.db.settings.dailyAuto = Math.max(120, this.db.settings.dailyAuto); this.flush();
     }
   }
   save() { clearTimeout(this.t); this.t = setTimeout(() => this.flush(), 300); }
@@ -35,7 +39,7 @@ export class Store {
     const key = hash([title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), due ? Math.floor(due / 864e5) : '', kind, who.toLowerCase()].join('|'));
     const dup = this.db.tasks.find(t => t.key === key && (t.status === 'open' || Date.now() - t.created < 14 * 864e5)); if (dup && kind !== 'reply') return dup;
     const t = { id: rid(), key, title, kind, area, due, allDay: !!due && typeof x.due === 'string' && !/[T ]\d\d:\d\d/.test(x.due), notes: clip(x.notes, 500), place: clip(x.place, 120), ask: clip(x.ask, 140), choices: (Array.isArray(x.choices) ? x.choices : []).slice(0, 4).map(c => clip(c, 40)).filter(Boolean),
-      question: clip(x.question, 4000), draft: clip(x.draft, 4000), why: clip(x.why, 160), link: /^https:\/\//.test(x.link || '') ? x.link : '', who, whoAsk: !!x.whoAsk, about: clip(x.about, 400), options: cleanOptions(x.options, this.tz), until: until && (!due || until >= due) ? until : null, remindAt: remindAt > Date.now() ? remindAt : null, talk: [], mail: x.mail || null, source: { type: source.type, label: clip(source.label, 90) }, status: 'open', created: Date.now() };
+      question: clip(x.question, 4000), draft: clip(x.draft, 4000), why: clip(x.why, 160), link: /^https:\/\//.test(x.link || '') ? x.link : '', who, whoAsk: !!x.whoAsk, about: clip(x.about, 400), options: cleanOptions(x.options, this.tz), plan: cleanPlan(x.plan, this.tz), thought: !!(x.about || x.options?.length), until: until && (!due || until >= due) ? until : null, remindAt: remindAt > Date.now() ? remindAt : null, talk: [], mail: x.mail || null, source: { type: source.type, label: clip(source.label, 90) }, status: 'open', created: Date.now() };
     this.db.tasks.unshift(t);
     const old = this.db.tasks.filter(y => y.status !== 'open'); if (old.length > 300) { const drop = new Set(old.slice(300).map(y => y.id)); this.db.tasks = this.db.tasks.filter(y => !drop.has(y.id)); }
     this.save(); return t;
@@ -52,11 +56,12 @@ export class Store {
   /** Someone in the family or close to you. What is learned about them helps to understand the next email. */
   person(name, role, notes = []) {
     name = clip(name, 40); if (!/^[\p{L}][\p{L}\p{M} .'’-]*$/u.test(name)) return null;
-    let p = this.db.people.find(x => x.name.toLowerCase() === name.toLowerCase()); if (!p) { if (this.db.people.length >= 20) return null; p = { id: rid(), name, role: '', notes: [] }; this.db.people.push(p); }
+    const first = n => n.toLowerCase().split(/\s+/)[0]; let p = this.db.people.find(x => x.name.toLowerCase() === name.toLowerCase()) || this.db.people.find(x => first(x.name) === first(name) && (!role || !x.role || x.role === role)); /* a full name and a first name are the same person */ if (!p) { if (this.db.people.length >= 20) return null; p = { id: rid(), name, role: '', notes: [] }; this.db.people.push(p); }
     if (['child', 'partner', 'family', 'friend', 'work'].includes(role)) p.role = role;
-    for (const n of notes.map(n => clip(n, 100)).filter(Boolean)) if (!p.notes.some(m => m.toLowerCase() === n.toLowerCase())) p.notes.push(n); p.notes = p.notes.slice(-12); this.save(); return p;
+    for (const n of notes.map(n => clip(n, 100)).filter(Boolean)) if (!p.notes.some(m => m.toLowerCase() === n.toLowerCase())) p.notes.push(n); p.notes = p.notes.slice(-16); this.save(); return p;
   }
 }
+export const cleanPlan = (a, tz) => (Array.isArray(a) ? a : []).slice(0, 6).map(p => ({ at: parseWhen(p?.when, tz), what: clip(p?.what, 110), done: !!p?.done })).filter(p => p.what);
 /** The buttons of a task. Claude proposes them; only these few kinds exist, and none of them sends or pays anything. */
 export function cleanOptions(a, tz) {
   const out = []; for (const o of Array.isArray(a) ? a : []) {
