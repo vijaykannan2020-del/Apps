@@ -4,11 +4,13 @@ import { View, Text, Alert, Linking, ActivityIndicator } from 'react-native';
 import { useTheme, FONT_TITLE } from '@/lib/theme';
 import { call, errText, refresh } from './store';
 import { hideEvent, Named } from './calendar';
-import { Btn, clockText, dayName, Body } from './bits';
+import { Btn, Chip, clockText, dayName, Body } from './bits';
+import { alarmFor, setAlarm } from './alarms';
 
 export function EventSheet({ ev, onClose }: { ev: Named | null; onClose: () => void }) {
   const t = useTheme(); const [busy, setBusy] = useState(''), [say, setSay] = useState('');
-  useEffect(() => { setSay(''); setBusy(''); }, [ev?.id]);
+  const [ring, setRing] = useState<number | null>(null), key = ev ? `${ev.phone || ev.id}|${ev.start}` : '';
+  useEffect(() => { setSay(''); setBusy(''); setRing(null); if (key) alarmFor(key).then(setRing).catch(() => {}); }, [ev?.id]);
   if (!ev) return <Body onClose={onClose} label="Calendar"><Text style={{ color: t.soft, fontSize: 16 }}>This is no longer in your calendar.</Text></Body>;
   const when = `${dayName(ev.start)}${ev.allDay ? ', all day' : `, ${clockText(ev.start)} to ${clockText(ev.end)}`}`;
   const remind = async (min: number) => { setBusy('r' + min); try { const at = ev.start - min * 6e4; await call('/task/add', { title: ev.own ? 'Work calendar entry' : ev.title, kind: 'event', area: 'other', due: ev.start, place: ev.own ? '' : ev.place, remindAt: at, about: `From your ${ev.cal || 'calendar'}.` }); await refresh(); setSay(`I will remind you ${dayName(at).toLowerCase()} at ${clockText(at)}.`); } catch (e) { Alert.alert('That did not work', errText(e)); } setBusy(''); };
@@ -25,6 +27,11 @@ export function EventSheet({ ev, onClose }: { ev: Named | null; onClose: () => v
       {!!say && <Text selectable style={{ color: t.ink, backgroundColor: t.surface, borderRadius: 18, overflow: 'hidden', padding: 14, fontSize: 16, lineHeight: 24 }}>{say}</Text>}
       {!!busy && !busy.startsWith('r') && <ActivityIndicator color={t.soft} />}
       {!!ev.place && <Btn main icon="navigate-outline" label="Directions" onPress={() => Linking.openURL('https://maps.apple.com/?daddr=' + encodeURIComponent(ev.place))} />}
+      {!ev.allDay && ev.start - 4 * 6e4 > Date.now() && <View style={{ backgroundColor: t.surface, borderRadius: 22, padding: 14, gap: 10 }}>
+        <Text style={{ color: t.ink, fontSize: 16, fontWeight: '600' }}>{ring === null ? 'Alert me with sound' : `It will sound ${ring} minutes before`}</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{[3, 5, 10, 15].filter(m => ev.start - m * 6e4 > Date.now() + 3e4).map(m => <Chip key={m} label={`${m} min`} on={ring === m} onPress={async () => { const to = ring === m ? null : m; try { if (await setAlarm(key, ev.title, ev.start, to, ev.place)) setRing(to); else Alert.alert('Notifications are off', 'Allow them in iPhone Settings, Apps, Inbox, Notifications.', [{ text: 'Not now' }, { text: 'Open Settings', onPress: () => Linking.openSettings() }]); } catch (e) { Alert.alert('That did not work', errText(e)); } }} />)}</View>
+        <Text style={{ color: t.soft, fontSize: 13, lineHeight: 18 }}>A notification with sound, set on this phone. It stays quiet if the phone is on silent or in a Focus.</Text>
+      </View>}
       {ev.start - 36e5 > Date.now() && <Btn icon="alarm-outline" label="Remind me 1 hour before" busy={busy === 'r60'} onPress={() => remind(60)} />}
       {ev.start - 864e5 > Date.now() && <Btn icon="alarm-outline" label="Remind me the day before" busy={busy === 'r1440'} onPress={() => remind(1440)} />}
       {!ev.own && <Btn icon="sparkles-outline" label="Help me prepare" busy={busy === 'p'} onPress={() => ask('p', 'What should I prepare or know, from my emails, tasks and calendar? Add no task unless it is clearly needed.')} />}

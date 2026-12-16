@@ -82,7 +82,7 @@ export class Store {
   moneyView(now = Date.now()) {
     const ym = n => local(n, this.tz).date.slice(0, 7), cur = ym(now), d = new Date(now); d.setDate(0); const prev = ym(+d), by = {}, sum = { [cur]: 0, [prev]: 0 };
     for (const x of this.db.money) { if (x.cur !== 'USD' || x.type === 'bill' && !x.autopay && x.due > now) continue; const m = ym(x.at), v = x.type === 'refund' ? -x.amount : x.amount; if (m in sum) sum[m] += v; if (m === cur) by[x.area] = (by[x.area] || 0) + v; }
-    const round = v => Math.round(v * 100) / 100; return { month: round(sum[cur]), last: round(sum[prev]), by: Object.entries(by).map(([area, v]) => ({ area, amount: round(v) })).filter(x => x.amount > 0).sort((a, b) => b.amount - a.amount), due: this.db.money.filter(x => x.type === 'bill' && x.due && x.due > now - 2 * 864e5 && x.due < now + 45 * 864e5).sort((a, b) => a.due - b.due).slice(0, 8), recent: this.db.money.slice().sort((a, b) => b.at - a.at).slice(0, 12) };
+    const round = v => Math.round(v * 100) / 100; return { month: round(sum[cur]), last: round(sum[prev]), by: Object.entries(by).map(([area, v]) => ({ area, amount: round(v) })).filter(x => x.amount > 0).sort((a, b) => b.amount - a.amount), due: this.db.money.filter(x => x.type === 'bill' && x.due && x.due > now - 2 * 864e5 && x.due < now + 45 * 864e5).sort((a, b) => a.due - b.due).slice(0, 8), recent: this.db.money.slice().sort((a, b) => b.at - a.at).slice(0, 60) };
   }
   /** Someone in the family or close to you. What is learned about them helps to understand the next email. */
   person(name, role, notes = []) {

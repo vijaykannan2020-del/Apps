@@ -12,6 +12,7 @@ import { roomName, preview, fmtTime } from '@/lib/matrix';
 import { openAsk, openChat, openDetail, openEvent, openHistory, openList, openTask } from '@/lib/layout';
 import { call, errText, finish, refresh, setHomeTab, setTask, Task, Ev, useAssist } from './store';
 import { AREA, areaColor, Btn, Card, clockText, dayStart, addDays, Head, IconName, isLate, Note, Title, Two, whenText, dayName } from './bits';
+import { MoneyBlock, OrdersBlock } from './Blocks';
 import { buckets, LIST, ListKey, Step } from './lists';
 import { askCalendar, calendarAllowed, syncCalendar, useNamed } from './calendar';
 import { namePlace, placeGuess, placesOn, startPlaces, syncPlaces } from './places';
@@ -141,6 +142,8 @@ export function Today() {
           <Card>{line.length ? line.map((s, i) => <View key={s.key}>{i === nowAt && <Now label={clockText(now)} />}<SlotRow s={s} last={i === line.length - 1} onOpen={s.task ? () => openTask(s.task!.id) : s.ev ? () => openEvent(s.ev!.id) : undefined} />{nowAt === line.length && i === line.length - 1 && <Now label={clockText(now)} />}</View>) : <Note t={t} text={cal ? 'Nothing planned today.' : 'Your day shows here when it can see your calendar.'} />}</Card>
         </>}
 
+        <MoneyBlock />
+        <OrdersBlock />
   </>, ideas = <>
         {(guess || !!data?.suggestions.length) && <Title>Ideas for you</Title>}
         {guess && <Card style={{ padding: 16, gap: 12, marginBottom: 10 }}>

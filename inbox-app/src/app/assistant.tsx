@@ -86,6 +86,7 @@ export default function Assistant() {
           <View style={card}>
             <Row icon="checkmark-circle-outline" label="Makes tasks" sub="From your email, chosen chats, calendar and what you tell it. Each one says where it came from" />
             <Row icon="walk-outline" label="Tells you when it is time to leave" sub="10 minutes before you usually go, for habits only" right={sw('Tells you when it is time to leave', s.leaveAlerts, v => run('l', () => call('/settings', { leaveAlerts: v })))} />
+            <Row icon="notifications-outline" label="Tells you what is open" sub="A short notification in the morning, and in the evening if something is still open or late" right={sw('Tells you what is open', s.brief !== false, v => run('b', () => call('/settings', { brief: v })))} />
             <View style={[st.row, { flexWrap: 'wrap', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.line }]}><Ionicons name="bulb-outline" size={21} color={t.soft} /><Text style={{ color: t.ink, fontSize: 16, fontWeight: '600', flexGrow: 1 }}>Ideas a day</Text><View style={{ flexDirection: 'row', gap: 6 }}>{[0, 1, 2, 3].map(n => <Chip key={n} label={String(n)} on={s.maxSuggestions === n} onPress={() => run('m', () => call('/settings', { maxSuggestions: n }))} />)}</View></View>
             <Row icon="hand-left-outline" label="Always asks you first" sub="It never sends, books or pays anything. You do the last tap" last />
           </View>

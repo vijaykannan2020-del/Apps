@@ -16,7 +16,7 @@ export const pushCapable = Platform.OS === 'ios' && Device.isDevice && Constants
 // While the app is open, our own in-app banner shows new messages — don't double up.
 Notifications.setNotificationHandler({
   // The assistant's own reminders have no in-app banner, so those do show.
-  handleNotification: async n => ({ shouldShowBanner: ((n.request.content.data as any)?.body?.screen || (n.request.trigger as any)?.payload?.body?.screen) === 'today', shouldShowList: true, shouldPlaySound: false, shouldSetBadge: true }),
+  handleNotification: async n => ({ shouldShowBanner: ((n.request.content.data as any)?.body?.screen || (n.request.trigger as any)?.payload?.body?.screen) === 'today', shouldShowList: true, shouldPlaySound: !!(n.request.content.data as any)?.alarm, shouldSetBadge: true }),
 });
 
 export const apnsApi = {
