@@ -3,7 +3,7 @@ import { ImapFlow } from 'imapflow';
 import { simpleParser } from 'mailparser';
 import { clip, httpErr, local } from './util.mjs';
 import { think } from './claude.mjs';
-import { plain } from './feed.mjs';
+import { visible } from './visible.mjs';
 import { note } from './habits.mjs';
 import { context, THING, HOW, PLAN } from './brain.mjs';
 
@@ -33,9 +33,11 @@ async function open(c) { const all = (await c.list().catch(() => [])).find(b => 
 async function pull(c, uids, own, max) {
   const out = []; for await (const x of uids.length ? c.fetch(uids, { uid: true, envelope: true, labels: true, source: { maxLength: 400e3 } }, { uid: true }) : []) {
     if (x.labels?.has?.('\\Draft') || x.labels?.has?.('\\Drafts')) continue; const p = await simpleParser(x.source, { skipImageLinks: true }).catch(() => null); if (!p) continue;
-    const links = [], raw = (p.text || plain(p.html || '')).replace(/[\u034f\u200b-\u200f\u00ad\ufeff]/g, '').replace(/\bhttps?:\/\/[^\s<>()"']+/g, u => { if (links.length > 15 || u.length > 600 || /unsubscribe|optout|privacy|\.(png|gif|jpe?g)\b/i.test(u) || !u.startsWith('https')) return ''; links.push(u); return `[L${links.length}]`; }).replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n');
+    const tidyText = (s, links) => s.replace(/[\u034f\u200b-\u200f\u00ad\ufeff]/g, '').replace(/\bhttps?:\/\/[^\s<>()"']+/g, u => { if (links.length > 15 || u.length > 600 || /unsubscribe|optout|privacy|\.(png|gif|jpe?g)\b/i.test(u) || !u.startsWith('https')) return ''; links.push(u); return `[L${links.length}]`; }).replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n');
+    const shown = p.html ? visible(p.html) : ''; // what the reader sees; the plain copy only when there is nothing else
     const from = clip(p.from?.text, 120), me = x.labels?.has?.('\\Sent') || from.toLowerCase().includes(own.toLowerCase());
-    const m = unwrap({ uid: x.uid, from, subject: clip(p.subject, 200), at: +(p.date || x.envelope?.date || Date.now()), text: raw, links, own: me, bulk: p.headers.has('list-unsubscribe') }); if (!m) continue;
+    const one = s => { const links = []; return unwrap({ uid: x.uid, from, subject: clip(String(p.subject || '').replace(/\s+/g, ' '), 200), at: +(p.date || x.envelope?.date || Date.now()), text: tidyText(s, links), links, own: me, bulk: p.headers.has('list-unsubscribe') }); };
+    const m = (shown.length > 40 && one(shown)) || one(p.text || shown); if (!m) continue;
     m.school = SCHOOL.test(m.from + ' ' + m.subject + ' ' + m.text.slice(0, 600)); m.text = clip(m.text, max || (m.school ? 9000 : 3000)); out.push(m);
   } return out;
 }
@@ -44,9 +46,22 @@ export async function fetchMail(store) {
   const c = client(g), m = store.db.mail; c.on('error', () => {}); await c.connect();
   try {
     await open(c); if (!m.family || Date.now() - m.family > 7 * 864e5) await family(store, c, g.user);
+    if (m.reread) { await reread(store, c, g.user); delete m.reread; store.save(); }
     const uids = ((await c.search({ since: new Date(Date.now() - 21 * 864e5) }, { uid: true })) || []).filter(u => u > m.uid).slice(-400), out = await pull(c, uids, g.user);
     if (uids.length) m.next = uids[uids.length - 1]; return out;
   } finally { await c.logout().catch(() => c.close()); }
+}
+const bare = s => String(s || '').toLowerCase().replace(/\[l\d+\]/g, '').replace(/&\w+;/g, '').replace(/[^\p{L}\p{N}]+/gu, '');
+/** Open things that came from an email: compare with what the email really shows. A thing that rested on an unseen line is thought through again. */
+export function mend(t, now) {
+  const seen = bare(now), odd = String(t.mail.text || '').slice(0, 3400).split('\n').some(l => bare(l).length > 24 && !seen.includes(bare(l))); t.mail.text = clip(now, 3500); t.mail.subject = t.mail.subject.replace(/\s+/g, ' ');
+  if (odd) { t.thought = false; t.talk = []; } return odd;
+}
+async function reread(store, c, own) {
+  for (const t of store.db.tasks.filter(t => t.status === 'open' && t.mail?.text).slice(0, 60)) {
+    const s = t.mail.subject.replace(/\s+/g, ' ').trim(), word = s.split(' ').sort((a, b) => b.length - a.length)[0]; if (!word) continue;
+    const uids = (await c.search({ subject: word, since: new Date(t.mail.at - 2 * 864e5) }, { uid: true }).catch(() => [])) || [], hit = (await pull(c, uids.slice(-25), own)).find(m => bare(m.subject) === bare(s) && m.from === t.mail.from && Math.abs(m.at - t.mail.at) < 36e5); if (hit) mend(t, hit.text);
+  }
 }
 /** Who is in the family? Looks back half a year at letters from schools, teachers, doctors and classes, once a week. This makes every later email easier to understand. */
 export async function family(store, c, own) {
