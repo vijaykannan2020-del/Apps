@@ -8,6 +8,7 @@ jobs:
   sim:
     runs-on: xcode-27
     timeout-minutes: 100
+    env: { RNS_GAMMA_ENABLED: '1' }
     defaults: { run: { working-directory: inbox-app } }
     steps:
       - uses: actions/checkout@v4
@@ -25,7 +26,7 @@ jobs:
           set +e
           APP=$(ls -d /tmp/dd/Build/Products/Release-iphonesimulator/*.app | head -1); B=com.vijaykannan.myinbox; mkdir -p /tmp/shots /tmp/app; ditto -c -k --keepParent "$APP" /tmp/app/app.zip
           pick() { xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; a=[x for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('$1')]; print(a[-1]['udid'] if a else '')"; }
-          for N in duo ipad pro; do
+          for N in duo ipad; do
             case $N in duo) U=$(pick 'iPhone Duo');; ipad) U=$(pick 'iPad mini');; pro) U=$(pick 'iPhone 18 Pro');; esac
             echo "== $N $U"; [ -z "$U" ] && continue; pkill -f simtest/mock.mjs; : > /tmp/mock.log; (node ../assistant/simtest/mock.mjs 9101 owner >/dev/null 2>&1 &)
             xcrun simctl boot $U; xcrun simctl bootstatus $U >/dev/null; xcrun simctl install $U "$APP"; xcrun simctl privacy $U grant calendar $B; xcrun simctl privacy $U grant location-always $B; xcrun simctl location $U set 33.0,-96.0; xcrun simctl launch $U $B; seen=0

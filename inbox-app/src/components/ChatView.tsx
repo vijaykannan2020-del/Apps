@@ -16,6 +16,7 @@ import { S, Room, MEvent, NETS, roomName, netOf, botNetOf, isGroup, memberName, 
   loadOlder, react, mdPlain, captionOf, stripReply, bodyPreview, hueFor, redact, editMessage, forward, isStarred, toggleStar,
   visibleRooms, setDraft, sendTyping, scheduleSend, sendVoice, linkPreview, reelLink, igMediaId, igOpenUrl, isUnread, sendRich, roomMembers, setupChips , isPrivateRoom, callSummary, others, presenceText } from '@/lib/matrix';
 import { DropZone, DroppedFile } from '@/components/DropZone';
+import { PlainEdges } from '@/components/PlainEdges';
 import { useTheme, useStore, Theme, FONT_TITLE } from '@/lib/theme';
 import { Suggest } from '@/assist/Suggest';
 import { Avatar } from '@/components/Avatar';
@@ -388,7 +389,7 @@ export function ChatView({ id, embedded, bar = true }: { id: string; embedded?: 
   return (
     <DropZone style={{ flex: 1, backgroundColor: t.bg }} onLayout={e => setWidth(e.nativeEvent.layout.width)} onFiles={dropped} label={`Drop to send to ${roomName(r)}`}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <FlatList
+        <PlainEdges><FlatList
           automaticallyAdjustsScrollIndicatorInsets={false} 
           ref={listRef}
           data={items}
@@ -410,7 +411,7 @@ export function ChatView({ id, embedded, bar = true }: { id: string; embedded?: 
           keyboardDismissMode="interactive"
           keyboardShouldPersistTaps="handled"
           maintainVisibleContentPosition={{ minIndexForVisible: 1, autoscrollToTopThreshold: 160 }}
-        />
+        /></PlainEdges>
         {up && (
           <Pressable onPress={() => { listRef.current?.scrollToOffset({ offset: 0, animated: true }); setNewCount(0); }} style={[styles.jump, { backgroundColor: t.surface, borderColor: t.line }]}>
             <Ionicons name="chevron-down" size={22} color={t.ink} />

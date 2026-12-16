@@ -14,6 +14,6 @@ async function walk() {
     openChat('!r1:x'); await w(3); await shot(k + 'chat'); openAsk(); await w(4); await shot(k + 'ask'); rt.back(); await w(2); openDetail('/assistant'); await w(3); await shot(k + 'settings'); openDetail('/accounts'); await w(3); await shot(k + 'accounts'); backToList(); await w(2); openHistory(); await w(3); await shot(k + 'history'); rt.back(); await w(2);
   };
   await w(5); try { say('calendar ' + await askCalendar()); } catch (e: any) { say('CALERROR ' + e?.message); } try { say('places ' + await startPlaces()); } catch (e: any) { say('LOCERROR ' + e?.message); } await w(2);
-openTask('c'); await w(3); await shot('task1'); rt.back(); await w(3); openTask('a'); await w(3); await shot('task2'); rt.back(); await w(3); setHomeTab('chats'); await w(2); openChat('!r1:x'); await w(3); await shot('chat1'); openAsk(); await w(3); await shot('ask1'); rt.back(); await w(2); openDetail('/assistant'); await w(3); await shot('settings1'); backToList(); await w(2); const t = getData()?.tasks.find(x => x.id === 'd'); if (t) finish(t); await w(1); await shot('undo'); say('END');
+setHomeTab('chats'); await w(2); openChat('!r0:x'); await w(5); await shot('long'); openChat('!r1:x'); await w(4); await shot('short'); backToList(); await w(2); say('END');
 }
 `);
