@@ -1,6 +1,6 @@
 // One thing, opened: what it is and why, buttons that fit exactly this, and a box to ask or tell it anything about it.
 import { useEffect, useState } from 'react';
-import { View, Text, TextInput, Alert, Linking, Pressable } from 'react-native';
+import { View, Text, TextInput, Alert, Linking, Pressable, useWindowDimensions } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
@@ -14,7 +14,7 @@ import { AREA, Btn, Chip, clockText, dayName, IconName, Page, whenText } from '.
 const ICON: Record<Option['do'], IconName> = { done: 'checkmark', remind: 'alarm-outline', ask: 'help-circle-outline', link: 'open-outline' };
 const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
 /** Looks like a button; the menu around it takes the tap. */
-function Look({ icon, label }: { icon: IconName; label: string }) { const t = useTheme(); return <Glass style={{ borderRadius: 25, backgroundColor: t.fill }}><View style={{ minHeight: 50, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}><Ionicons name={icon} size={18} color={t.ink} /><Text style={{ color: t.ink, fontSize: 15, fontWeight: '600' }}>{label}</Text></View></Glass>; }
+function Look({ icon, label }: { icon: IconName; label: string }) { const t = useTheme(), w = (Math.min(useWindowDimensions().width, 640) - 50) / 2; return <Glass style={{ borderRadius: 25, backgroundColor: t.fill, width: w }}><View style={{ width: w, minHeight: 50, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}><Ionicons name={icon} size={18} color={t.ink} /><Text style={{ color: t.ink, fontSize: 15, fontWeight: '600' }}>{label}</Text></View></Glass>; }
 /** `was`: a finished thing opened from History. */
 export function TaskSheet({ id, onClose, was }: { id: string | null; onClose: () => void; was?: Task }) {
   const { data } = useAssist(); const t = useTheme(); const task: Task | undefined = data?.tasks.find(x => x.id === id) || (was?.id === id ? was : undefined);
