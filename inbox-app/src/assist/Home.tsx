@@ -3,7 +3,8 @@
 // Inbox keeps the chat screen they had.
 import { ReactNode, useState } from 'react';
 import { View, Text, Pressable, Platform } from 'react-native';
-import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
+import { rise } from './motion';
+import Animated, { FadeOutDown } from 'react-native-reanimated';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Tabs } from 'react-native-screens';
 import { Ionicons } from '@expo/vector-icons';
@@ -33,7 +34,7 @@ const SCREEN: Record<HomeTab, () => ReactNode> = { today: () => <Guard><Today />
 function Undo() {
   const { undo } = useAssist(), t = useTheme(), ins = useSafeAreaInsets(); if (!undo) return null;
   return (
-    <Animated.View key={undo.id} entering={FadeInDown.springify().damping(18)} exiting={FadeOutDown.duration(180)} pointerEvents="box-none" style={{ position: 'absolute', left: 16, right: 16, bottom: ins.bottom + (Platform.OS === 'ios' ? 62 : 84), alignItems: 'center' }}>
+    <Animated.View key={undo.id} entering={rise()} exiting={FadeOutDown.duration(180)} pointerEvents="box-none" style={{ position: 'absolute', left: 16, right: 16, bottom: ins.bottom + (Platform.OS === 'ios' ? 62 : 84), alignItems: 'center' }}>
       <Glass style={{ borderRadius: 26, maxWidth: 480, width: '100%' }}><View style={{ backgroundColor: t.dark ? 'rgba(43,50,78,0.92)' : 'rgba(255,255,255,0.9)', borderRadius: 26, flexDirection: 'row', alignItems: 'center', paddingLeft: 18, paddingRight: 6, minHeight: 52 }}>
         <Text numberOfLines={1} accessibilityLiveRegion="polite" style={{ flex: 1, color: t.ink, fontSize: 15 }}>{undo.text}</Text>
         <Pressable onPress={() => { takeBack()?.catch(() => {}); }} accessibilityRole="button" style={{ minHeight: 44, paddingHorizontal: 14, justifyContent: 'center' }}><Text style={{ color: t.accent, fontSize: 16, fontWeight: '700' }}>Undo</Text></Pressable>

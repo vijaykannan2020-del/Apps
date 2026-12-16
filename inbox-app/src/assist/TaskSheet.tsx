@@ -5,19 +5,23 @@ import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme, FONT_TITLE } from '@/lib/theme';
-import { call, errText, finish, Option, setTask, Task, useAssist } from './store';
+import { Area, call, errText, finish, Option, setTask, Task, useAssist } from './store';
 import { Dots, Flow, Press } from './motion';
+import { FloatMenu } from './FloatMenu';
+import { Glass } from '@/components/Glass';
 import { AREA, Btn, Chip, clockText, dayName, IconName, Page, whenText } from './bits';
 
 const ICON: Record<Option['do'], IconName> = { done: 'checkmark', remind: 'alarm-outline', ask: 'help-circle-outline', link: 'open-outline' };
 const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
+/** Looks like a button; the menu around it takes the tap. */
+function Look({ icon, label }: { icon: IconName; label: string }) { const t = useTheme(); return <Glass style={{ borderRadius: 25, backgroundColor: t.fill }}><View style={{ minHeight: 50, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}><Ionicons name={icon} size={18} color={t.ink} /><Text style={{ color: t.ink, fontSize: 15, fontWeight: '600' }}>{label}</Text></View></Glass>; }
 /** `was`: a finished thing opened from History. */
 export function TaskSheet({ id, onClose, was }: { id: string | null; onClose: () => void; was?: Task }) {
   const { data } = useAssist(); const t = useTheme(); const task: Task | undefined = data?.tasks.find(x => x.id === id) || (was?.id === id ? was : undefined);
-  const [draft, setDraft] = useState(''), [title, setTitle] = useState(''), [text, setText] = useState(''), [busy, setBusy] = useState(''), [times, setTimes] = useState(false), [edit, setEdit] = useState(false);
+  const [draft, setDraft] = useState(''), [title, setTitle] = useState(''), [text, setText] = useState(''), [busy, setBusy] = useState(''), [edit, setEdit] = useState(false);
   useEffect(() => { setDraft(task?.draft || ''); }, [task?.draft, id]);
   useEffect(() => { setTitle(task?.title || ''); }, [task?.title, id]);
-  useEffect(() => { setText(''); setTimes(false); setEdit(false); }, [id]);
+  useEffect(() => { setText(''); setEdit(false); }, [id]);
   const run = async (k: string, f: () => Promise<any>, close = false) => { if (busy) return; setBusy(k); try { await f(); if (close) onClose(); } catch (e) { Alert.alert('That did not work', errText(e)); } setBusy(''); };
   if (!task) return null;
   const say = (x: string) => { const q = x.trim(); if (q) run('talk', async () => { await call('/task/talk', { id: task.id, text: q }); setText(''); Haptics.selectionAsync().catch(() => {}); }); };
@@ -57,12 +61,14 @@ export function TaskSheet({ id, onClose, was }: { id: string | null; onClose: ()
       </>}
 
       {open && task.kind !== 'reply' && <View style={{ gap: 10 }}>
-        {opts.map((o, i) => <Flow key={o.label} i={i}><Btn main={i === 0 && !task.ask} icon={ICON[o.do]} label={o.label} busy={busy === 'o' + o.label || busy === 'r' + o.at} onPress={() => act(o)} />{o.do === 'link' && <Text style={{ color: t.soft, fontSize: 13, marginTop: 4, textAlign: 'center' }}>Opens {host(o.link!)}</Text>}</Flow>)}
+        {opts.map((o, i) => <Flow glass key={o.label} i={i}><Btn main={i === 0 && !task.ask} icon={ICON[o.do]} label={o.label} busy={busy === 'o' + o.label || busy === 'r' + o.at} onPress={() => act(o)} />{o.do === 'link' && <Text style={{ color: t.soft, fontSize: 13, marginTop: 4, textAlign: 'center' }}>Opens {host(o.link!)}</Text>}</Flow>)}
         {!opts.some(o => o.do === 'done') && <Btn main={!opts.length && !task.ask} icon="checkmark" label="Done" onPress={() => run('done', () => finish(task), true)} />}
         {!!task.link && !opts.some(o => o.link === task.link) && <Btn icon="open-outline" label={`Open ${host(task.link)}`} onPress={() => Linking.openURL(task.link)} />}
         {!!task.place && <Btn icon="navigate-outline" label="Directions" onPress={() => Linking.openURL('https://maps.apple.com/?daddr=' + encodeURIComponent(task.place))} />}
-        {times ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{choices.map(([l, ms]) => <Chip key={l} label={l} onPress={() => { remind(ms); setTimes(false); }} />)}</View>
-          : <View style={{ flexDirection: 'row', gap: 10 }}><Btn style={{ flex: 1 }} label={opts.some(o => o.do === 'remind') ? 'Another time' : 'Remind me'} icon="alarm-outline" onPress={() => setTimes(true)} /><Btn style={{ flex: 1 }} label="Not useful" onPress={() => run('no', () => finish(task, 'no'), true)} /></View>}
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <FloatMenu style={{ flex: 1 }} label="Remind me" items={choices.map(([title, ms]) => ({ title, icon: 'alarm', run: () => remind(ms) }))}><Look icon="alarm-outline" label={opts.some(o => o.do === 'remind') ? 'Another time' : 'Remind me'} /></FloatMenu>
+          <FloatMenu style={{ flex: 1 }} label="More" items={[{ title: 'Change the name', icon: 'pencil', run: () => setEdit(true) }, ...(Object.keys(AREA) as Area[]).filter(k => k !== task.area && k !== 'other').map(k => ({ title: `Move to ${AREA[k].label}`, icon: 'folder', run: () => { run('area', () => setTask(task.id, { area: k })); } })), { title: 'Not useful', icon: 'hand.thumbsdown', red: true, run: () => { run('no', () => finish(task, 'no'), true); } }]}><Look icon="ellipsis-horizontal" label="More" /></FloatMenu>
+        </View>
       </View>}
 
       {(task.talk || []).map((l, i) => <Text key={i} selectable style={l.me ? { alignSelf: 'flex-end', maxWidth: '86%', overflow: 'hidden', color: t.bubbleOutText, backgroundColor: t.bubbleOut, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10, fontSize: 16, lineHeight: 22 } : { color: t.ink, fontSize: 16, lineHeight: 24 }}>{l.text}</Text>)}

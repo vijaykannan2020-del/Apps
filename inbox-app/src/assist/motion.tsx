@@ -12,8 +12,10 @@ export function Press({ style, children, deep = 0.97, ...p }: Omit<PressableProp
   const s = useSharedValue(1), a = useAnimatedStyle(() => ({ transform: [{ scale: s.value }] }));
   return <APress {...p} onPressIn={e => { s.value = withTiming(deep, { duration: 90 }); p.onPressIn?.(e); }} onPressOut={e => { s.value = withSpring(1, { damping: 14, stiffness: 260 }); p.onPressOut?.(e); }} style={[style, a]}>{children}</APress>;
 }
+/** Liquid Glass loses its effect while it is see-through, so glass only moves and never fades. */
+export const rise = (delay = 0) => () => { 'worklet'; return { initialValues: { transform: [{ translateY: 22 }] }, animations: { transform: [{ translateY: withDelay(delay, withSpring(0, { damping: 17, stiffness: 190 })) }] } }; };
 /** Rows and cards: come in one after the other, close the gap smoothly when one leaves. */
-export const Flow = ({ i = 0, children, style }: { i?: number; children: ReactNode; style?: StyleProp<ViewStyle> }) => <Animated.View entering={FadeInDown.delay(Math.min(i, 8) * 35).duration(320).easing(Easing.out(Easing.cubic))} exiting={FadeOut.duration(160)} layout={LinearTransition.duration(260).easing(Easing.inOut(Easing.cubic))} style={style}>{children}</Animated.View>;
+export const Flow = ({ i = 0, children, style, glass }: { i?: number; children: ReactNode; style?: StyleProp<ViewStyle>; glass?: boolean }) => <Animated.View entering={glass ? rise(Math.min(i, 8) * 30) : FadeInDown.delay(Math.min(i, 8) * 35).duration(320).easing(Easing.out(Easing.cubic))} exiting={glass ? undefined : FadeOut.duration(160)} layout={LinearTransition.duration(260).easing(Easing.inOut(Easing.cubic))} style={style}>{children}</Animated.View>;
 
 /** The tick: the ring fills, the mark springs in, a ripple runs out. */
 export function Tick({ on, icon = 'checkmark' }: { on: boolean; icon?: 'checkmark' | 'time' | 'remove' }) {

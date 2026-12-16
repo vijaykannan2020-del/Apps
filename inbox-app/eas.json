@@ -16,7 +16,7 @@
       "channel": "main",
       "autoIncrement": true,
       "ios": {
-        "image": "latest"
+        "image": "macos-tahoe-26.6-xcode-27.2"
       },
       "env": {
         "RNS_GAMMA_ENABLED": "1"

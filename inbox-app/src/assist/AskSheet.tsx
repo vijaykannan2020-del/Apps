@@ -41,7 +41,7 @@ export function AskSheet() {
           {!lines.length && <View style={{ gap: 10, marginBottom: 'auto', alignItems: 'center' }}>
             <Sun />
             <Text style={{ color: t.ink, fontSize: 17, lineHeight: 25, textAlign: 'center', maxWidth: 320, marginBottom: 10 }}>A thing to remember, a question about your day, an employee’s question to answer, or a note after a call.</Text>
-            {IDEAS.map((i, k) => <Flow key={i} i={k + 2}><Chip label={i.trim()} onPress={() => { setText(i); box.current?.focus(); }} /></Flow>)}
+            {IDEAS.map((i, k) => <Flow glass key={i} i={k + 2}><Chip label={i.trim()} onPress={() => { setText(i); box.current?.focus(); }} /></Flow>)}
           </View>}
           {lines.map((l, i) => l.me ? (
             <Flow key={i} style={{ alignSelf: 'flex-end', maxWidth: '86%', backgroundColor: t.bubbleOut, borderRadius: 20, borderTopRightRadius: 6, paddingHorizontal: 14, paddingVertical: 10 }}><Text selectable style={{ color: t.bubbleOutText, fontSize: 16, lineHeight: 22 }}>{l.text}</Text></Flow>

@@ -1,12 +1,13 @@
 // News with photos, no end to the scroll. What you open, read to the end, or mark "less" changes the mix.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, Pressable, FlatList, ScrollView, RefreshControl, Linking, ActivityIndicator, Share, AppState, Alert } from 'react-native';
+import { View, Text, Pressable, FlatList, ScrollView, RefreshControl, Linking, ActivityIndicator, Share, AppState } from 'react-native';
 import { Image } from 'expo-image';
 import * as Web from 'expo-web-browser';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeInUp, FadeOutUp, useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import { Press, Sky } from './motion';
+import { FloatMenu } from './FloatMenu';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, FONT_TITLE, Theme } from '@/lib/theme';
 import { call, errText, Story, Topic, useAssist } from './store';
@@ -17,10 +18,10 @@ const meta = (s: Story) => `${s.source} · ${ago(s.at)}${s.more ? ` · ${s.more}
 /** Three shapes, so the page has a rhythm: a big lead, a photo card, and a short row. */
 function Item({ s, t, i, onOpen, onAct }: { s: Story; t: Theme; i: number; onOpen: () => void; onAct: (a: 'more' | 'less') => void }) {
   const [broken, setBroken] = useState(false), [said, setSaid] = useState(''); const photo = !!s.img && !broken, shape = !photo || s.brief?.means ? (photo ? 'card' : 'row') : i % 5 === 0 ? 'lead' : i % 5 === 2 ? 'card' : 'row';
-  const act = () => Alert.alert(s.title, undefined, [{ text: 'More like this', onPress: () => { setSaid('You will see more like this'); onAct('more'); } }, { text: 'Less like this', onPress: () => { setSaid('You will see less like this'); onAct('less'); } }, { text: 'Share', onPress: () => Share.share({ url: s.link, message: s.title }).catch(() => {}) }, { text: 'Cancel', style: 'cancel' }]);
-  const more = (c: string) => <Pressable onPress={act} accessibilityRole="button" accessibilityLabel="More or less like this, share" hitSlop={8} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="ellipsis-horizontal" size={20} color={c} /></Pressable>;
+  const items = [{ title: 'More like this', icon: 'plus.circle', run: () => { setSaid('You will see more like this'); onAct('more'); } }, { title: 'Less like this', icon: 'minus.circle', run: () => { setSaid('You will see less like this'); onAct('less'); } }, { title: 'Share', icon: 'square.and.arrow.up', run: () => { Share.share({ url: s.link, message: s.title }).catch(() => {}); } }, { title: 'Search on X', icon: 'magnifyingglass', run: () => { Linking.openURL('https://x.com/search?q=' + encodeURIComponent(s.title.split(' ').slice(0, 7).join(' '))).catch(() => {}); } }];
+  const more = (c: string) => <FloatMenu label="More or less like this, share" items={items}><View style={{ width: 44, height: 40, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="ellipsis-horizontal" size={20} color={c} /></View></FloatMenu>;
   const topic = <Text style={{ color: topicColor(s.topic, t.dark), fontSize: 14, fontWeight: '700' }}>{TOPIC[s.topic]}</Text>, img = (style: object) => <Image source={s.img} onError={() => setBroken(true)} recyclingKey={s.id} style={[{ backgroundColor: t.fill }, style]} contentFit="cover" transition={260} />;
-  const p = { onPress: onOpen, onLongPress: act, accessibilityRole: 'link' as const, accessibilityLabel: `${s.title}. ${s.source}` };
+  const p = { onPress: onOpen, accessibilityRole: 'link' as const, accessibilityLabel: `${s.title}. ${s.source}` };
   if (shape === 'lead') { const g = 'linear-gradient(to bottom, rgba(8,11,24,0) 35%, rgba(8,11,24,0.55) 62%, rgba(8,11,24,0.92) 100%)'; return (
     <Press {...p} style={{ marginHorizontal: 16, marginBottom: 16, borderRadius: 30, overflow: 'hidden', backgroundColor: t.fill }}>
       {img({ width: '100%', aspectRatio: 0.92 })}

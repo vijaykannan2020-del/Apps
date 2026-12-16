@@ -4,7 +4,7 @@ import { View, Text, Pressable, StyleSheet, StyleProp, ViewStyle, ActivityIndica
 import { Ionicons } from '@expo/vector-icons';
 import { S } from '@/lib/matrix';
 import { useTheme, Theme, FONT_TITLE } from '@/lib/theme';
-import { Glass } from '@/components/Glass';
+import { Glass, hasLiquidGlass } from '@/components/Glass';
 import { openDetail, getRootTop, useStatusGutter } from '@/lib/layout';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Area, Task, Topic } from './store';
@@ -70,14 +70,14 @@ export const Title = ({ children, right }: { children: ReactNode; right?: ReactN
 export const Card = ({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) => { const t = useTheme(); return <View style={[{ backgroundColor: t.surface, borderRadius: 26, overflow: 'hidden' }, style]}>{children}</View>; };
 export function Btn({ label, onPress, main, icon, busy, danger, style }: { label: string; onPress: () => void; main?: boolean; icon?: IconName; busy?: boolean; danger?: boolean; style?: StyleProp<ViewStyle> }) {
   const t = useTheme(), c = main ? t.accentInk : danger ? t.red : t.ink;
-  return (
-    <Press onPress={onPress} disabled={busy} accessibilityRole="button" accessibilityState={{ busy: !!busy }} style={[st.btn, { backgroundColor: main ? t.accent : t.fill, opacity: busy ? 0.7 : 1 }, style]}>
+  const body = <>
       {busy ? <ActivityIndicator size="small" color={c} /> : icon ? <Ionicons name={icon} size={18} color={c} /> : null}
       <Text numberOfLines={1} style={{ color: c, fontWeight: '600', fontSize: 15, flexShrink: 1 }}>{label}</Text>
-    </Press>
-  );
+  </>;
+  if (hasLiquidGlass) return <Glass interactive tint={main ? t.accent : undefined} style={[{ borderRadius: 25 }, style]}><Pressable onPress={onPress} disabled={busy} accessibilityRole="button" accessibilityState={{ busy: !!busy }} style={st.btn}>{body}</Pressable></Glass>;
+  return <Press onPress={onPress} disabled={busy} accessibilityRole="button" accessibilityState={{ busy: !!busy }} style={[st.btn, { backgroundColor: main ? t.accent : t.fill, opacity: busy ? 0.7 : 1 }, style]}>{body}</Press>;
 }
-export const Chip = ({ label, on, onPress }: { label: string; on?: boolean; onPress: () => void }) => { const t = useTheme(); return <Press onPress={onPress} deep={0.94} accessibilityRole="button" accessibilityState={{ selected: !!on }} style={[st.chip, { backgroundColor: on ? t.ink : t.fill }]}><Text style={{ color: on ? t.bg : t.ink, fontWeight: '600', fontSize: 14 }}>{label}</Text></Press>; };
+export const Chip = ({ label, on, onPress }: { label: string; on?: boolean; onPress: () => void }) => { const t = useTheme(); if (hasLiquidGlass) return <Glass interactive tint={on ? t.ink : undefined} style={{ borderRadius: 20 }}><Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!on }} style={st.chip}><Text style={{ color: on ? t.bg : t.ink, fontWeight: '600', fontSize: 15 }}>{label}</Text></Pressable></Glass>; return <Press onPress={onPress} deep={0.94} accessibilityRole="button" accessibilityState={{ selected: !!on }} style={[st.chip, { backgroundColor: on ? t.ink : t.fill }]}><Text style={{ color: on ? t.bg : t.ink, fontWeight: '600', fontSize: 14 }}>{label}</Text></Press>; };
 export const Note = ({ text, t }: { text: string; t: Theme }) => <Text style={{ color: t.soft, fontSize: 14, lineHeight: 20, paddingHorizontal: 16, paddingVertical: 14 }}>{text}</Text>;
 
 const st = StyleSheet.create({
