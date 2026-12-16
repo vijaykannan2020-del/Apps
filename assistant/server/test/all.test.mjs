@@ -99,3 +99,11 @@ test('a bare idea is thought through: topic, steps and buttons', async () => {
   globalThis.__fakeClaude = async q => (/THINGS TO WORK OUT/.test(q.data) ? { things: [{ n: 0, title: 'Plan the 23rd', area: 'travel', about: 'Pickup and check-in collide.', plan: [{ when: '2099-12-23T11:30', what: 'Pick up the children early' }], options: [{ label: 'Plan is fine', do: 'done' }] }] } : {});
   const r = await x.call('POST', '/suggest', { id: v.id, yes: true }); delete globalThis.__fakeClaude; const t = r.j.tasks.find(i => i.title === 'Plan the 23rd'); assert.equal(t.area, 'travel'); assert.equal(t.plan.length, 1); assert.equal(t.options[0].label, 'Plan is fine'); x.end();
 });
+
+test('only what an email shows is read, and a thing built on an unseen line is thought through again', async () => {
+  const { visible } = await import('../src/visible.mjs'), { mend } = await import('../src/mail.mjs');
+  const h = '<html><head><title>x</title><style>.gone{display:none} @media (max-width:600px){.wide{display:none}}</style></head><body><!-- issue --><div style="display:none">We are sorry, there is an issue with your account</div><p class="gone">old offer</p><p class="wide">YOUR RESERVATION IS <b>CONFIRMED</b></p><table><tr><td>Pick-up</td><td>Tue&nbsp;5&#58;00 PM</td></tr></table><a href="https://a.example/x">Check in</a></body></html>';
+  const t = visible(h); assert.match(t, /YOUR RESERVATION IS CONFIRMED/); assert.match(t, /Pick-up Tue 5:00 PM/); assert.match(t, /Check in https:\/\/a\.example\/x/); assert.ok(!/issue|old offer/.test(t));
+  const k = { thought: true, talk: [{ text: 'a' }], mail: { subject: 'Modified:\n Car', text: 'We are sorry, there is an issue with your account\nYOUR RESERVATION IS CONFIRMED' } }; assert.equal(mend(k, t), true); assert.equal(k.thought, false); assert.equal(k.talk.length, 0); assert.equal(k.mail.subject, 'Modified: Car');
+  const g = { thought: true, talk: [{ text: 'a' }], mail: { subject: 'S', text: 'YOUR RESERVATION IS CONFIRMED' } }; assert.equal(mend(g, t), false); assert.equal(g.thought, true); assert.equal(g.talk.length, 1);
+});

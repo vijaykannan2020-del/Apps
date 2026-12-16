@@ -11,7 +11,7 @@ import { fetchMail, readMail, testGmail } from './mail.mjs';
 import { getIcs, refreshIcs } from './ics.mjs';
 import { clip, httpErr, hash, local, parseWhen, validTz, clock } from './util.mjs';
 
-export const VERSION = 3;
+export const VERSION = 4;
 const SYNAPSE = process.env.SYNAPSE_URL || 'http://synapse:8008', PUSH = process.env.PUSH_URL || 'http://pushgw:8081/alert';
 
 const tokens = new Map();
