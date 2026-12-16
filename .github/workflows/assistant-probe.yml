@@ -1,0 +1,13 @@
+# Checks from a normal network which public news feeds the assistant can read (titles, dates, pictures). Dev branch only.
+name: Assistant feed probe
+on:
+  push:
+    branches: [assistant-dev]
+    paths: ['assistant/probe.mjs', '.github/workflows/assistant-probe.yml']
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - run: node assistant/probe.mjs
