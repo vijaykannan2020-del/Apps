@@ -1,0 +1,36 @@
+# Dev branch only: builds Inbox for the iPhone simulator, opens it against a pretend server and takes pictures.
+name: Inbox simulator check
+on:
+  push:
+    branches: [assistant-dev]
+    paths: ['.github/workflows/inbox-sim.yml', 'assistant/simtest/**']
+jobs:
+  sim:
+    runs-on: macos-26
+    timeout-minutes: 90
+    defaults: { run: { working-directory: inbox-app } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: ls -d /Applications/Xcode*.app; X=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1); sudo xcode-select -s "$X"; xcodebuild -version; xcrun simctl list runtimes | tail -5
+      - run: npm ci --silent && node ../assistant/simtest/patch.mjs && npx tsc --noEmit || true
+      - run: npx expo prebuild -p ios --no-install && cd ios && pod install 2>&1 | tail -5
+      - name: Build
+        run: |
+          cd ios; W=$(ls -d *.xcworkspace); set -o pipefail
+          xcodebuild -workspace "$W" -scheme "${W%.xcworkspace}" -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/dd ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO > /tmp/build.log 2>&1 || { grep -E "error:|failed" /tmp/build.log | sort -u | head -40; tail -20 /tmp/build.log; exit 1; }
+      - name: Open and take pictures
+        run: |
+          (node ../assistant/simtest/mock.mjs 9101 owner &) ; : > /tmp/mock.log; mkdir -p /tmp/shots
+          U=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; a=[x for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')]; p=[x for x in a if 'Pro' in x['name'] and 'Max' not in x['name']] or a; print(p[-1]['udid']); print(p[-1]['name'],file=sys.stderr)")
+          xcrun simctl boot $U; xcrun simctl bootstatus $U >/dev/null; xcrun simctl ui $U appearance dark || true
+          APP=$(ls -d /tmp/dd/Build/Products/Release-iphonesimulator/*.app | head -1); xcrun simctl install $U "$APP"; B=com.vijaykannan.myinbox
+          xcrun simctl privacy $U grant calendar $B; xcrun simctl privacy $U grant location-always $B; xcrun simctl location $U set 33.0,-96.0
+          xcrun simctl launch $U $B; seen=0
+          for i in $(seq 1 130); do sleep 1; n=$(grep -c SHOT /tmp/mock.log || true); while [ $seen -lt $n ]; do seen=$((seen+1)); nm=$(grep SHOT /tmp/mock.log | sed -n ${seen}p | awk '{print $NF}'); xcrun simctl io $U screenshot /tmp/shots/$seen-$nm.png >/dev/null 2>&1; done; grep -q "END" /tmp/mock.log && break; done
+          xcrun simctl io $U screenshot /tmp/shots/99-last.png || true; cut -c1-300 /tmp/mock.log; xcrun simctl spawn $U launchctl list | grep myinbox || echo "APP IS NOT RUNNING"
+          ls ~/Library/Logs/DiagnosticReports/ 2>/dev/null | head; for f in ~/Library/Logs/DiagnosticReports/Inbox*.ips; do [ -f "$f" ] && head -c 6000 "$f"; done; true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: /tmp/shots }
