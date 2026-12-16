@@ -97,7 +97,7 @@ export function makeApp(store, feed, auth = owner) {
   const server = http.createServer(async (req, res) => {
     const send = (c, o) => { res.writeHead(c, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
     try {
-      const u = new URL(req.url, 'http://x'); if (u.pathname === '/health') return send(200, { ok: true, version: VERSION });
+      const u = new URL(req.url, 'http://x'); if (u.pathname === '/health' || u.pathname === '/assistant/api/health') return send(200, { ok: true, version: VERSION });
       const r = R[`${req.method} ${u.pathname.replace(/^\/assistant\/api/, '')}`]; if (!r) return send(404, { error: 'Not found' });
       user = await auth(req); if (db().owner !== user) { db().owner = user; store.save(); }
       send(200, await r(req.method === 'POST' ? await body(req) : {}, u.searchParams));
