@@ -1,10 +1,10 @@
 // The app's movement, in one place. Quiet by default, a small reward when you finish something.
 // Everything here follows the iPhone's "Reduce Motion" setting.
-import { ReactNode, useEffect } from 'react';
-import { Pressable, PressableProps, StyleProp, View, ViewStyle } from 'react-native';
+import { ReactNode, useEffect, useState } from 'react';
+import { Pressable, PressableProps, StyleProp, Text, TextStyle, View, ViewStyle } from 'react-native';
 import Animated, { Easing, FadeInDown, FadeOut, interpolate, LinearTransition, SharedValue, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
-import { useTheme } from '@/lib/theme';
+import { FONT_TITLE, useTheme } from '@/lib/theme';
 
 const APress = Animated.createAnimatedComponent(Pressable);
 /** Gives way a little under the finger. */
@@ -15,7 +15,7 @@ export function Press({ style, children, deep = 0.97, ...p }: Omit<PressableProp
 /** Liquid Glass loses its effect while it is see-through, so glass only moves and never fades. */
 export const rise = (delay = 0) => () => { 'worklet'; return { initialValues: { transform: [{ translateY: 22 }] }, animations: { transform: [{ translateY: withDelay(delay, withSpring(0, { damping: 17, stiffness: 190 })) }] } }; };
 /** Rows and cards: come in one after the other, close the gap smoothly when one leaves. */
-export const Flow = ({ i = 0, children, style, glass }: { i?: number; children: ReactNode; style?: StyleProp<ViewStyle>; glass?: boolean }) => <Animated.View entering={glass ? rise(Math.min(i, 8) * 30) : FadeInDown.delay(Math.min(i, 8) * 35).duration(320).easing(Easing.out(Easing.cubic))} exiting={glass ? undefined : FadeOut.duration(160)} layout={LinearTransition.duration(260).easing(Easing.inOut(Easing.cubic))} style={style}>{children}</Animated.View>;
+export const Flow = ({ i = 0, children, style, glass }: { i?: number; children: ReactNode; style?: StyleProp<ViewStyle>; glass?: boolean }) => <Animated.View entering={glass ? rise(Math.min(i, 8) * 30) : FadeInDown.delay(Math.min(i, 8) * 35).duration(320).easing(Easing.out(Easing.cubic))} exiting={glass ? undefined : FadeOut.duration(160)} layout={LinearTransition.springify().damping(24).stiffness(240)} style={style}>{children}</Animated.View>;
 
 /** The tick: the ring fills, the mark springs in, a ripple runs out. */
 export function Tick({ on, icon = 'checkmark' }: { on: boolean; icon?: 'checkmark' | 'time' | 'remove' }) {
@@ -32,16 +32,15 @@ export function Tick({ on, icon = 'checkmark' }: { on: boolean; icon?: 'checkmar
   );
 }
 
-// The sky above Today: the colours of the hour you are in, melting into the page.
-const SKY: [number, string[], string[]][] = [ // from hour, dark colours, light colours
-  [0, ['#1B2350', '#141A38'], ['#C9D3F7', '#E3E8FB']], [5, ['#6A3E63', '#2B2A54'], ['#FFD3C2', '#E4E3FB']], [8, ['#2C5C9C', '#1B2F5C'], ['#A9D4FF', '#DCEBFF']],
-  [16, ['#8C4A52', '#33305E'], ['#FFC9AE', '#EADFFA']], [19, ['#4A3170', '#1D2148'], ['#D9C8FA', '#E6E6FC']], [21, ['#1B2350', '#141A38'], ['#C9D3F7', '#E3E8FB']]];
-export function skyOf(h: number, dark: boolean) { let s = SKY[0]; for (const x of SKY) if (h >= x[0]) s = x; return s[dark ? 1 : 2]; }
-export function Sky({ height = 360 }: { height?: number }) {
-  const t = useTheme(), [a, b] = skyOf(new Date().getHours(), t.dark);
-  const g = `linear-gradient(to bottom, ${a} 0%, ${a} 45%, ${b} 72%, ${t.bg} 100%)`;
-  return <View pointerEvents="none" style={[{ position: 'absolute', left: 0, right: 0, top: -height, height: height * 2 }, { experimental_backgroundImage: g, backgroundImage: g } as any]} />; // starts above the page, so pulling down shows more sky
+/** A number whose digits roll to their new value, like a counter. */
+function Digit({ d, size, i }: { d: number; size: number; i: number }) {
+  const t = useTheme(), H = size * 1.16, v = useSharedValue(d), still = useReducedMotion(); useEffect(() => { v.value = still ? d : withDelay(i * 40, withSpring(d, { damping: 18, stiffness: 120, mass: 0.9 })); }, [d, i, still, v]);
+  const a = useAnimatedStyle(() => ({ transform: [{ translateY: -v.value * H }] }));
+  return <View style={{ height: H, overflow: 'hidden' }}><Animated.View style={a}>{[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => <Text key={n} allowFontScaling={false} style={{ height: H, lineHeight: H, fontSize: size, fontFamily: FONT_TITLE, fontWeight: '700', letterSpacing: -size * 0.04, color: t.ink, fontVariant: ['tabular-nums'] }}>{n}</Text>)}</Animated.View></View>;
 }
+export function Roll({ n, size = 84 }: { n: number; size?: number }) { const [s, setS] = useState('0'); useEffect(() => { const h = setTimeout(() => setS(String(Math.max(0, Math.min(99, n)))), 120); return () => clearTimeout(h); }, [n]); return <View accessible accessibilityLabel={String(n)} style={{ flexDirection: 'row' }}>{s.split('').map((c, i) => <Digit key={s.length - i} i={i} d={+c} size={size} />)}</View>; }
+/** Text that arrives word by word. */
+export function Words({ text, style, live }: { text: string; style: StyleProp<TextStyle>; live?: boolean }) { const w = text.split(' '), [k, setK] = useState(live ? 0 : w.length), still = useReducedMotion(); useEffect(() => { if (!live || still) { setK(w.length); return; } let i = 0; const h = setInterval(() => { i += 1; setK(i); if (i >= w.length) clearInterval(h); }, 34); return () => clearInterval(h); }, [text]); return <Text selectable accessibilityLabel={text} style={style}>{w.slice(0, k).join(' ')}</Text>; }
 /** A soft sun that breathes while it waits and beats faster while it thinks. */
 export function Sun({ size = 84, busy }: { size?: number; busy?: boolean }) {
   const t = useTheme(), v = useSharedValue(0), still = useReducedMotion();

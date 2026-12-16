@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { openChat, backToList } from '@/lib/layout';
+import { openChat } from '@/lib/layout';
 import { View, Text, Pressable, ScrollView, StyleSheet, Alert, Platform, Switch, TextInput, ActivityIndicator } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
@@ -13,18 +13,16 @@ import { Image } from 'expo-image';
 import { pushCapable, enableNativePush, disableNativePush, pushWanted, apnsApi, deviceToken } from '@/lib/push';
 import { Sheet } from '@/components/Sheet';
 import { fmtWhen } from '@/lib/time';
-import { DuoBar } from '@/components/DuoBar';
-import { TargetScreen } from '@/components/TargetScreen';
 import { useTheme, useStore, FONT_TITLE } from '@/lib/theme';
 import { useWindowDimensions } from 'react-native';
-import { useStatusGutter, useLayout, showList, hasSystemBack } from '@/lib/layout';
+import { useSides, useWide } from '@/lib/layout';
 
 const SIZES: [string, number][] = [['Small', 0.9], ['Default', 1], ['Large', 1.12], ['XL', 1.25]];
-export const APP_BUILD = 55;
+export const APP_BUILD = 57;
 const THEMES: ['auto' | 'light' | 'dark', string][] = [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']];
 
 export default function Accounts() {
-  useStore(); const t = useTheme(); const ins = useSafeAreaInsets(); const dim = useWindowDimensions(); const { collapsed, single, target } = useLayout(); const wideNow = !single; const gut = useStatusGutter();
+  useStore(); const t = useTheme(); const ins = useSafeAreaInsets(); const dim = useWindowDimensions(); const wideNow = useWide(), side = useSides();
   const rooms = visibleRooms();
   const [pw, setPw] = useState(false); const [pwOld, setPwOld] = useState(''); const [pwNew, setPwNew] = useState(''); const [pwNew2, setPwNew2] = useState('');
   const [pwErr, setPwErr] = useState(''); const [pwBusy, setPwBusy] = useState(false);
@@ -120,19 +118,10 @@ export default function Accounts() {
     </Pressable>
   );
   const nets = Object.keys(NETS) as Net[];
-  if (collapsed && target && target !== 'accounts') return <TargetScreen />; // see layout.ts target
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <DuoBar />
-    <ScrollView automaticallyAdjustsScrollIndicatorInsets={false} style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ paddingTop: ins.top + 6, paddingBottom: ins.bottom + 40, alignItems: 'center' }}>
+    <ScrollView contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ paddingTop: 6, paddingBottom: 40, paddingLeft: side.left, paddingRight: side.right, alignItems: 'center' }}>
       <View style={{ width: '100%', maxWidth: 640 }}>
-        <View style={{ paddingRight: gut }}>
-          <View style={styles.titleRow}>
-            {single && !gut && !hasSystemBack(ins.top) && <Pressable onPress={backToList} hitSlop={12} accessibilityLabel="Back to chats"><Ionicons name="chevron-back" size={30} color={t.ink} /></Pressable>}
-            <Text style={[styles.title, { color: t.ink }]}>Accounts</Text>
-          </View>
-        </View>
-
         <View style={[styles.card, { flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14 }]}>
           <Pressable onPress={pickPhoto} accessibilityLabel="Change profile photo">
             <View style={{ width: 68, height: 68, borderRadius: 34, overflow: 'hidden', backgroundColor: hueFor(S.userId || ''), alignItems: 'center', justifyContent: 'center' }}>

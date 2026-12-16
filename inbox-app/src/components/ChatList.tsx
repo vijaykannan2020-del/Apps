@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, memo } from 'react';
 import { View, Text, TextInput, Pressable, FlatList, StyleSheet, Alert, ActivityIndicator, useWindowDimensions } from 'react-native';
-import { openChat, openDetail, useLayout, getRootTop } from '@/lib/layout';
+import { openChat, openDetail, useLayout, useSides } from '@/lib/layout';
 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
@@ -13,7 +13,6 @@ import { useTheme, useStore, Theme, FONT_TITLE } from '@/lib/theme';
 import { Avatar } from '@/components/Avatar';
 import { AppSwitcher, SWITCHER_SPACE } from '@/components/AppSwitcher';
 import { ConnDots, ConnBanner } from '@/components/ConnStatus';
-import { useStatusGutter } from '@/lib/layout';
 import { Sheet, SheetGroup, SheetItem } from '@/components/Sheet';
 import { quickTimes, fmtWhen } from '@/lib/time';
 
@@ -26,7 +25,7 @@ function lastIsMissed(r: Room) {
   return !!ev && ev.type === 'm.call.invite' && callSummary(ev).missed;
 }
 
-const Row = memo(function Row({ r, t, open, onMore, selected, fs, compact, edge = 0 }: { edge?: number; r: Room; t: Theme; open: (id: string) => void; onMore: (r: Room) => void; selected: boolean; fs: number; v: number; compact?: boolean }) {
+const Row = memo(function Row({ r, t, open, onMore, selected, fs, compact,  }: { r: Room; t: Theme; open: (id: string) => void; onMore: (r: Room) => void; selected: boolean; fs: number; v: number; compact?: boolean }) {
   const sw = useRef<SwipeableMethods>(null);
   const unread = isUnread(r);
   const tick = lastMine(r);
@@ -53,7 +52,7 @@ const Row = memo(function Row({ r, t, open, onMore, selected, fs, compact, edge 
       <Pressable onPress={() => open(r.id)} onLongPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); onMore(r); }}
         style={({ pressed }) => [styles.row, { backgroundColor: selected || pressed ? t.fill : t.bg }]}>
         <Avatar room={r} size={compact ? 42 : undefined} />
-        <View style={[styles.meta, { borderBottomColor: t.line }, compact && { minHeight: 64, paddingRight: 10 }, edge > 0 && { paddingRight: 16 + edge }]}>
+        <View style={[styles.meta, { borderBottomColor: t.line }, compact && { minHeight: 64, paddingRight: 10 }]}>
           <View style={styles.l1}>
             <Text numberOfLines={1} style={[styles.name, { color: t.ink, fontWeight: unread ? '700' : '600', fontSize: 17 * fs }]}>{roomName(r)}</Text>
             <Text style={[styles.time, { color: unread ? t.ink : t.soft, fontWeight: unread ? '600' : '400' }, compact && { fontSize: 12 }]}>{fmtTime(r.lastTs)}</Text>
@@ -77,9 +76,9 @@ const Row = memo(function Row({ r, t, open, onMore, selected, fs, compact, edge 
 /** The full chat list. In the new look it lives behind "Everything else" (a sheet on phones) and "All chats" on the open Duo. */
 export function ChatList({ tab, onTab, embedded = false, onClose, focusSearch = false, home }: { tab: Tab; onTab: (t: Tab) => void; embedded?: boolean; onClose?: () => void; focusSearch?: boolean; home?: React.ReactNode }) {
   const v = useStore(); const t = useTheme(); const ins = useSafeAreaInsets(); const { width, height: winH } = useWindowDimensions();
-  const gut = useStatusGutter();
+  const side = useSides();
   const { single: collapsed, current } = useLayout();
-  const topIns = onClose ? 14 : embedded ? 0 : getRootTop() >= 0 ? Math.min(ins.top, getRootTop()) : ins.top;
+  const topIns = onClose ? 14 : embedded ? 0 : ins.top;
   const selected = collapsed ? null : current;
   const [kind, setKind] = useState<Kind>('all');
   const [q, setQ] = useState(''); const [archived, setArchived] = useState(false);
@@ -124,11 +123,11 @@ export function ChatList({ tab, onTab, embedded = false, onClose, focusSearch = 
 
   const header = (
     <View style={{ paddingTop: topIns + 6 }}>
-      <View style={{ paddingRight: gut }}>
+      <View>
       {(!embedded || onClose || archived) && <View style={styles.titleRow}>
         {archived && <Pressable onPress={() => setArchived(false)} hitSlop={12}><Ionicons name="chevron-back" size={30} color={t.ink} /></Pressable>}
         <Text style={[styles.title, { color: t.ink }]}>{title}</Text>
-        {!archived && !embedded && <ConnDots />}
+        {!archived && !embedded && !home && <ConnDots />}
         {!!home && !archived && <View style={{ marginLeft: 'auto', flexDirection: 'row', alignItems: 'center' }}>
           {(Object.keys(NETS) as Net[]).map(n => { const on = tab === n; return (
             <Pressable key={n} onPress={() => { Haptics.selectionAsync().catch(() => {}); onTab(on ? 'all' : n); }} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={on ? 'Show all chats' : `Only ${NETS[n].label}`} style={{ width: 40, height: 44, alignItems: 'center', justifyContent: 'center' }}>
@@ -204,7 +203,7 @@ export function ChatList({ tab, onTab, embedded = false, onClose, focusSearch = 
       ) : (
         <FlatList automaticallyAdjustsScrollIndicatorInsets={false} 
           data={list} keyExtractor={r => r.id} extraData={[v, selected]}
-          renderItem={({ item, index }) => <Row edge={index === 0 ? gut : 0} r={item} t={t} open={open} onMore={setMore} selected={item.id === selected} fs={fs} v={v} compact={compact} />}
+          renderItem={({ item }) => <Row r={item} t={t} open={open} onMore={setMore} selected={item.id === selected} fs={fs} v={v} compact={compact} />}
           ListHeaderComponent={header} ListFooterComponent={searchFooter}
           ListEmptyComponent={q ? undefined : (
             <View style={styles.empty}>
@@ -216,13 +215,12 @@ export function ChatList({ tab, onTab, embedded = false, onClose, focusSearch = 
           keyboardDismissMode="on-drag" initialNumToRender={14} windowSize={11}
         />
       )}
-      {/* Duo open: these live in iOS's native side bar instead (DuoBar). */}
       {collapsed && !embedded && !home && <AppSwitcher current={tab} counts={counts} onSelect={k => k === 'accounts' ? openDetail('/accounts') : onTab(k)} />}
     </View>
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: t.bg }}>
+    <View style={[{ flex: 1, backgroundColor: t.bg }, home ? { paddingLeft: side.left, paddingRight: collapsed ? side.right : 0 } : null]}>
       {listPane}
 
       {/* chat actions */}

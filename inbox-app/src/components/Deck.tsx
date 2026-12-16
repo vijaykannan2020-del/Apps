@@ -11,7 +11,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { S, Room, MEvent, NETS, Net, visibleRooms, roomName, isUnread, isArchived, netOf, isGroup, memberName, bodyPreview,
   markRead, sendText, setReminder, fmtTime, reelLink, igOpenUrl } from '@/lib/matrix';
 import { useTheme, useStore, Theme, FONT_TITLE } from '@/lib/theme';
-import { openChat, openDetail, useLayout, setListTab, getRootTop, useStatusGutter } from '@/lib/layout';
+import { openChat, openDetail, useLayout, setListTab, useSides } from '@/lib/layout';
 import { Avatar } from '@/components/Avatar';
 import { ConnBanner } from '@/components/ConnStatus';
 import { useConns, connColor } from '@/lib/conn';
@@ -129,7 +129,7 @@ function Card({ r, t, fs, onDone, onLater }: { r: Room; t: Theme; fs: number; on
 
 export function Deck({ wide = false }: { wide?: boolean }) {
   const v = useStore(); const t = useTheme(); const ins = useSafeAreaInsets(); const { width } = useWindowDimensions();
-  const { tab } = useLayout(); const gut = useStatusGutter();
+  const { tab } = useLayout(); const gut = useSides().right;
   const [sheet, setSheet] = useState(false);
   const [mode, setMode] = useState<'deck' | 'all'>('deck');
   const [kb, setKb] = useState(false);
@@ -140,7 +140,7 @@ export function Deck({ wide = false }: { wide?: boolean }) {
     return () => { a.remove(); b.remove(); };
   }, []);
   const fs = S.prefs.fontScale;
-  const topIns = getRootTop() >= 0 ? Math.min(ins.top, getRootTop()) : ins.top;
+  const topIns = ins.top;
   const { list } = useConns();
   const connDot = list.find(c => c.state === 'down' || c.state === 'off') ? connColor.down : list.find(c => c.state !== 'ok' && c.state !== 'unknown') ? connColor.syncing : null;
 

@@ -8,7 +8,6 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Sharing from 'expo-sharing';
 import { File, Paths } from 'expo-file-system';
 import { S, roomName, mediaSource, loadShared, classifyShared, SharedItem, memberName } from '@/lib/matrix';
-import { DuoBar } from '@/components/DuoBar';
 import { useTheme, FONT_TITLE } from '@/lib/theme';
 import { PhotoViewer } from '@/components/PhotoViewer';
 import { VideoPlayer } from '@/components/Media';
@@ -44,10 +43,8 @@ export default function SharedScreen() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: ins.top + 4 }} onLayout={e => setW(Math.round(e.nativeEvent.layout.width))}>
-      <DuoBar />
+    <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: 4, paddingLeft: ins.left, paddingRight: ins.right }} onLayout={e => setW(Math.round(e.nativeEvent.layout.width))}>
       <View style={styles.head}>
-        <Pressable onPress={() => router.back()} hitSlop={12}><Ionicons name="chevron-back" size={30} color={t.ink} /></Pressable>
         <View style={{ flex: 1 }}>
           <Text style={[styles.title, { color: t.ink }]} numberOfLines={1}>{roomName(r)}</Text>
           <Text style={{ color: t.soft, fontSize: 13 }}>{loading ? 'Looking through older messages…' : 'Media, links and docs'}</Text>

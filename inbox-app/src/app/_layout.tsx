@@ -1,13 +1,11 @@
-// The app shell is Apple's split view (UISplitViewController), so iOS handles every iPhone and iPhone Duo pose
-// natively: one column on iPhones and the Duo's front screen; chat list + chat side by side when the Duo is open
-// (split onto the fold when folded like a book); pop-ups kept off the fold.
+// The app shell, the same way as Immigration Wallet: one Apple navigation stack, with Apple's tab bar as its first page
+// (src/assist/Home.tsx). iOS places bars, strips and sheets by itself for every iPhone and every iPhone Duo pose.
 import { useEffect, useRef, useState } from 'react';
-import { View, ActivityIndicator } from 'react-native';
-import { useWindowDimensions } from 'react-native';
-import { SplitView } from 'expo-router/unstable-split-view';
+import { View, ActivityIndicator, Platform } from 'react-native';
+import { Stack, ThemeProvider, DarkTheme, DefaultTheme } from 'expo-router';
 import { useFonts, SpaceGrotesk_600SemiBold, SpaceGrotesk_700Bold } from '@expo-google-fonts/space-grotesk';
 import { StatusBar } from 'expo-status-bar';
-import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { restore, S } from '@/lib/matrix';
 import { useTheme, useStore } from '@/lib/theme';
@@ -17,12 +15,9 @@ import { startCalls } from '@/lib/calls';
 import { startConns } from '@/lib/conn';
 import { startAssist, stopAssist } from '@/assist/store';
 import { stopPlaces } from '@/assist/places'; // iOS can wake the app for a place: the task must exist at start
-import { Guard } from '@/assist/Guard';
-import { AskSheet } from '@/assist/AskSheet';
 import { CallPill } from '@/components/CallPill';
-import { Sidebar } from '@/components/Sidebar';
 import { LoginScreen } from '@/components/LoginScreen';
-import { setSplitRef, setCollapsed, useLayout, setRootTop, setWideSingle } from '@/lib/layout';
+import { refit, useWide } from '@/lib/layout';
 
 export default function RootLayout() {
   const t = useTheme(); useStore();
@@ -44,39 +39,32 @@ export default function RootLayout() {
         )}
         {loaded && !!S.token && <Banner />}
         {loaded && !!S.token && <CallPill />}
-        {loaded && !!S.token && <Guard quiet><AskSheet /></Guard>}
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
 }
 
+// Task, event, history: Apple's own sheet. It stops at two heights, follows the finger and closes when pulled down.
+const sheet = { presentation: 'formSheet', sheetAllowedDetents: [0.62, 1] as number[], sheetGrabberVisible: true, sheetExpandsWhenScrolledToEdge: true } as const;
 function Shell() {
-  const { current, wideSingle } = useLayout();
-  const rootIns = useSafeAreaInsets();
-  const dim = useWindowDimensions();
-  // Duo open and upright: one column (taller than wide and too narrow for two comfortable columns)
-  const upright = dim.height > dim.width && dim.width >= 500;
-  useEffect(() => { setWideSingle(upright); }, [upright]);
-  useEffect(() => { setRootTop(rootIns.top); }, [rootIns.top]);
-  const ref = useRef<any>(null);
-  useEffect(() => { setSplitRef(ref.current); return () => setSplitRef(null); }, [ref.current]);
+  const t = useTheme(), wide = useWide(), was = useRef(wide);
+  useEffect(() => { if (was.current !== wide) { was.current = wide; refit(wide); } }, [wide]);
+  const page = { headerShown: true, headerTransparent: Platform.OS === 'ios', headerLargeTitleEnabled: true, headerLargeTitleShadowVisible: false, headerShadowVisible: false, headerBackButtonDisplayMode: 'minimal', headerTintColor: t.ink, headerStyle: Platform.OS === 'ios' ? undefined : { backgroundColor: t.bg } } as const;
   return (
-    <SplitView
-      ref={ref}
-      // Let iOS choose widths and the fold split; just ask for list + detail side by side when there's room.
-      preferredDisplayMode={wideSingle ? 'secondaryOnly' : 'oneBesideSecondary'}
-      preferredSplitBehavior="tile"
-      displayModeButtonVisibility="never"
-      presentsWithGesture={false}
-      showSecondaryToggleButton={false}
-      // When the Duo closes: keep the open chat on screen; with no chat open, show the list.
-      topColumnForCollapsing={current ? 'secondary' : 'primary'}
-      onCollapse={() => setCollapsed(true)}
-      onExpand={() => setCollapsed(false)}
-    >
-      <SplitView.Column>
-        <Sidebar />
-      </SplitView.Column>
-    </SplitView>
+    <ThemeProvider value={{ ...(t.dark ? DarkTheme : DefaultTheme), colors: { ...(t.dark ? DarkTheme : DefaultTheme).colors, background: t.bg, card: t.bg, text: t.ink, primary: t.accent, border: t.line } }}>
+      <Stack screenLayout={({ children }) => <SafeAreaProvider>{children}</SafeAreaProvider>} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.bg } }}>
+        <Stack.Screen name="index" />
+        <Stack.Screen name="chat/[id]" options={{ ...page, headerLargeTitleEnabled: false, title: '' }} />
+        <Stack.Screen name="info/[id]" options={{ ...page, headerLargeTitleEnabled: false, title: '' }} />
+        <Stack.Screen name="media/[id]" options={{ ...page, headerTransparent: false, headerLargeTitleEnabled: false, title: 'Media', headerStyle: { backgroundColor: t.bg } }} />
+        <Stack.Screen name="accounts" options={{ ...page, title: 'Accounts' }} />
+        <Stack.Screen name="assistant" options={{ ...page, title: 'Your assistant' }} />
+        <Stack.Screen name="task/[id]" options={sheet} />
+        <Stack.Screen name="event/[id]" options={sheet} />
+        <Stack.Screen name="history" options={{ ...sheet, sheetAllowedDetents: [1] }} />
+        <Stack.Screen name="ask" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="call" options={{ presentation: 'fullScreenModal', gestureEnabled: false, animation: 'fade' }} />
+      </Stack>
+    </ThemeProvider>
   );
 }
