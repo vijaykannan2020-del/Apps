@@ -12,6 +12,6 @@ jobs:
       - run: |
           B=https://vijayinbox.duckdns.org
           for i in $(seq 1 70); do
-            A=$(curl -s -m 10 -o /tmp/a -w '%{http_code}' $B/assistant/api/state); C=$(curl -s -m 10 -o /dev/null -w '%{http_code}' $B/_matrix/client/versions)
-            echo "$(date -u +%T) assistant $A chats $C $(head -c 120 /tmp/a)"; [ "$A" = 401 ] && [ "$C" = 200 ] && exit 0; sleep 30
+            A=$(curl -s -m 10 -o /tmp/a -w '%{http_code}' $B/assistant/api/health); C=$(curl -s -m 10 -o /dev/null -w '%{http_code}' $B/_matrix/client/versions)
+            echo "$(date -u +%T) assistant $A chats $C $(head -c 120 /tmp/a)"; grep -q "\"version\":4" /tmp/a && [ "$C" = 200 ] && exit 0; sleep 30
           done; exit 1
