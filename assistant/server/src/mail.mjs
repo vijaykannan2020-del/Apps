@@ -5,9 +5,9 @@ import { clip, httpErr, local } from './util.mjs';
 import { think } from './claude.mjs';
 import { visible } from './visible.mjs';
 import { note } from './habits.mjs';
-import { context, THING, HOW, PLAN } from './brain.mjs';
+import { context, change, THING, HOW, PLAN } from './brain.mjs';
 
-const YES = /\b(school|class(es)?|teacher|practice|lesson|homework|field trip|early (release|dismissal)|pta|campus|isd|daycare|swim|dance|karate|recital|ticket|booking|showtime|cinemark|amc|fandango|appointment|reservation|itinerary|flight|check-?in|invoice|payment due|amount due|bill is|statement is ready|renew(al)?|expires?|deadline|rsvp|registration|delivery|permission slip|conference|parentsquare|classdojo|seesaw|brightwheel|remind|kindergarten|(first|second|third|fourth|fifth|1st|2nd|3rd|4th|5th)[- ]grade|bring|wear|pajama|spirit (day|week)|volunteer|order (confirmed|confirmation)|seats?|movie|theat(er|re)|doctor|dentist|clinic|pharmacy|insurance|lease|rent|warranty|visa|passport)\b/i;
+const YES = /\b(order(ed)?|shipp(ed|ing)|deliver(ed|y)|tracking|out for delivery|receipt|refund|return|statement|subscription|payment|autopay|charged|school|class(es)?|teacher|practice|lesson|homework|field trip|early (release|dismissal)|pta|campus|isd|daycare|swim|dance|karate|recital|ticket|booking|showtime|cinemark|amc|fandango|appointment|reservation|itinerary|flight|check-?in|invoice|payment due|amount due|bill is|statement is ready|renew(al)?|expires?|deadline|rsvp|registration|delivery|permission slip|conference|parentsquare|classdojo|seesaw|brightwheel|remind|kindergarten|(first|second|third|fourth|fifth|1st|2nd|3rd|4th|5th)[- ]grade|bring|wear|pajama|spirit (day|week)|volunteer|order (confirmed|confirmation)|seats?|movie|theat(er|re)|doctor|dentist|clinic|pharmacy|insurance|lease|rent|warranty|visa|passport)\b/i;
 const NEVER = /verification code|one[- ]time (pass|code)|security code|\botp\b|password reset|reset your password|sign-?in (attempt|alert)|new device|two-factor|2-step/i;
 export function worth(m) { // m: {from, subject, text, bulk}
   const s = m.subject + ' ' + m.text.slice(0, 600); if (NEVER.test(s)) return false;
@@ -34,13 +34,15 @@ export function unwrap(m) {
 async function open(c) { const all = (await c.list().catch(() => [])).find(b => b.specialUse === '\\All'); await c.mailboxOpen(all ? all.path : 'INBOX', { readOnly: true }); return !!all; } // "All Mail": inbox, archive and what you forwarded; never spam or trash. EXAMINE: nothing is marked as read, moved or deleted
 /** `own`: your addresses, one or several. */
 async function pull(c, uids, own, max) {
-  const out = []; for await (const x of uids.length ? c.fetch(uids, { uid: true, envelope: true, labels: true, source: { maxLength: 400e3 } }, { uid: true }) : []) {
+  const out = []; for await (const x of uids.length ? c.fetch(uids, { uid: true, envelope: true, labels: true, threadId: true, source: { maxLength: 400e3 } }, { uid: true }) : []) {
     if (x.labels?.has?.('\\Draft') || x.labels?.has?.('\\Drafts')) continue; const p = await simpleParser(x.source, { skipImageLinks: true }).catch(() => null); if (!p) continue;
     const tidyText = (s, links) => s.replace(/[\u034f\u200b-\u200f\u00ad\ufeff]/g, '').replace(/\bhttps?:\/\/[^\s<>()"']+/g, u => { if (links.length > 15 || u.length > 600 || /unsubscribe|optout|privacy|\.(png|gif|jpe?g)\b/i.test(u) || !u.startsWith('https')) return ''; links.push(u); return `[L${links.length}]`; }).replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n');
     const shown = p.html ? visible(p.html) : ''; // what the reader sees; the plain copy only when there is nothing else
     const from = clip(p.from?.text, 120), me = x.labels?.has?.('\\Sent') || [].concat(own).some(o => from.toLowerCase().includes(o.toLowerCase()));
     const one = s => { const links = []; return unwrap({ uid: x.uid, from, subject: clip(String(p.subject || '').replace(/\s+/g, ' '), 200), at: +(p.date || x.envelope?.date || Date.now()), text: tidyText(s, links), links, own: me, bulk: p.headers.has('list-unsubscribe') }); };
-    const m = (shown.length > 40 && one(shown)) || one(p.text || shown); if (!m) continue;
+    const thread = String(x.threadId || ''), m = (shown.length > 40 && one(shown)) || one(p.text || shown);
+    if (!m) { if (me && thread) out.push({ uid: x.uid, mine: true, thread, from, subject: clip(String(p.subject || '').replace(/\s+/g, ' '), 200), at: +(p.date || x.envelope?.date || Date.now()), text: clip(tidyText(p.text || shown, []).split(/\nOn [^\n]{5,90}wrote:|\n>|\nFrom: /)[0], 600), links: [] }); continue; } // your own answer: kept short, to know what is settled
+    m.thread = thread;
     m.school = SCHOOL.test(m.from + ' ' + m.subject + ' ' + m.text.slice(0, 600)); m.text = clip(m.text, max || (m.school ? 9000 : 3000)); out.push(m);
   } return out;
 }
@@ -63,13 +65,13 @@ export function mend(t, now) {
 async function reread(store, c, own) {
   for (const t of store.db.tasks.filter(t => t.status === 'open' && t.mail?.text && !t.mail.chat).slice(0, 60)) {
     const s = t.mail.subject.replace(/\s+/g, ' ').trim(), word = s.split(' ').sort((a, b) => b.length - a.length)[0]; if (!word) continue;
-    const uids = (await c.search({ subject: word, since: new Date(t.mail.at - 2 * 864e5) }, { uid: true }).catch(() => [])) || [], hit = (await pull(c, uids.slice(-25), own)).find(m => bare(m.subject) === bare(s) && m.from === t.mail.from && Math.abs(m.at - t.mail.at) < 36e5); if (hit) mend(t, hit.text);
+    const uids = (await c.search({ subject: word, since: new Date(t.mail.at - 2 * 864e5) }, { uid: true }).catch(() => [])) || [], hit = (await pull(c, uids.slice(-25), own)).find(m => !m.mine && bare(m.subject) === bare(s) && m.from === t.mail.from && Math.abs(m.at - t.mail.at) < 36e5); if (hit) mend(t, hit.text);
   }
 }
 /** Who is in the family? Looks back half a year at letters from schools, teachers, doctors and classes, once a week. This makes every later email easier to understand. */
 export async function family(store, c, own, m) {
   const uids = (await c.search({ gmraw: 'newer_than:180d -category:promotions -category:social {teacher grade kindergarten "pre-k" seesaw classdojo parentsquare pediatric "your child" "parent/guardian" journal homework "report card"}' }, { uid: true }).catch(() => [])) || [];
-  const all = await pull(c, uids.slice(-140), own, 420), one = new Map(); for (const x of all.reverse()) { const k = name(x) + '|' + x.subject.replace(/[\d,]+/g, '').slice(0, 30); if (!one.has(k)) one.set(k, x); } await learnFamily(store, [...one.values()].slice(0, 70)); m.family = Date.now(); store.save();
+  const all = (await pull(c, uids.slice(-140), own, 420)).filter(x => !x.mine), one = new Map(); for (const x of all.reverse()) { const k = name(x) + '|' + x.subject.replace(/[\d,]+/g, '').slice(0, 30); if (!one.has(k)) one.set(k, x); } await learnFamily(store, [...one.values()].slice(0, 70)); m.family = Date.now(); store.save();
 }
 export async function learnFamily(store, mails) {
   if (!mails.length) return; const had = store.db.people.map(p => `${p.name} (${p.role || '?'}): ${p.notes.join('; ')}`).join('\n') || 'nobody yet';
@@ -79,20 +81,36 @@ export async function learnFamily(store, mails) {
 }
 const name = m => m.from.replace(/<[^>]*>|"/g, '').trim();
 export async function readMail(store, mails, at = store.db.mail) {
-  const skip = new Set(store.db.mail.skip || []), label = m => clip(`${name(m)} · ${m.subject}`, 90), good = mails.filter(m => worth(m) && !skip.has(label(m))).sort((a, b) => Number(!!b.school) - Number(!!a.school) || b.at - a.at).slice(0, 60).sort((a, b) => a.uid - b.uid), added = [], sent = m => { const l = local(m.at, store.tz); return `${l.wd} ${l.date} ${l.time}`; };
+  const skip = new Set(store.db.mail.skip || []), label = m => clip(`${name(m)} · ${m.subject}`, 90), added = [], sent = m => { const l = local(m.at, store.tz); return `${l.wd} ${l.date} ${l.time}`; };
+  // A conversation is read as one: your own answers tell what is already settled.
+  const mine = mails.filter(m => m.mine), inc = mails.filter(m => !m.mine), answer = m => mine.filter(x => m.thread && x.thread === m.thread && x.at > m.at).sort((a, b) => b.at - a.at)[0];
+  const openBy = new Map(store.db.tasks.filter(t => t.status === 'open' && t.mail?.thread).map(t => [t.mail.thread, t])), late = mine.filter(x => openBy.has(x.thread) && !inc.some(m => m.thread === x.thread));
+  const good = [...inc.filter(m => worth(m) && !skip.has(label(m))).sort((a, b) => Number(!!b.school) - Number(!!a.school) || b.at - a.at).slice(0, 60), ...late.slice(-12)].sort((a, b) => a.uid - b.uid), money = store.db.settings.sees.money !== false;
   for (let i = 0; i < good.length; i += 4) {
     const part = good.slice(i, i + 4), kids = store.db.people.filter(p => p.role === 'child').map(p => p.name);
-    const r = await think(store, { auto: true, data: `${context(store, 21)}\n\nEarlier emails, one line each:\n${store.db.letters.slice(-40).join('\n') || 'none'}\n\n=====\n\n` + part.map((m, n) => `EMAIL ${n}\nFrom: ${m.from}\nSent: ${sent(m)}\nSubject: ${m.subject}\n${m.text}`).join('\n\n-----\n\n'),
-      task: `You are reading new personal emails for the reader, a parent of two, like a thoughtful human assistant who knows the family. First understand each email: who wrote it, about which person, what is really needed, by when, and whether it is already over at the time "Now". Then give only what the reader must do, attend, pay or know in time.
+    const show = (m, n) => { const a = !m.mine && answer(m), old = !m.mine && openBy.get(m.thread); return m.mine ? `EMAIL ${n}\nThis is the READER'S OWN ANSWER in a conversation. The open task from that conversation: "${openBy.get(m.thread).title}"\nSent: ${sent(m)}\n${m.text}` : `EMAIL ${n}\nFrom: ${m.from}\nSent: ${sent(m)}\nSubject: ${m.subject}${old ? `\nAn open task from this same conversation: "${old.title}"` : ''}\n${m.text}${a ? `\n\nTHE READER ALREADY ANSWERED this email on ${sent(a)}: ${a.text}` : ''}`; };
+    const r = await think(store, { auto: true, data: `${context(store, 21)}\n\nEarlier emails, one line each:\n${store.db.letters.slice(-40).join('\n') || 'none'}\n\n=====\n\n` + part.map(show).join('\n\n-----\n\n'),
+      task: `You are reading new personal emails for the reader, a parent of two, like a thoughtful human assistant who knows the family. First understand each email: who wrote it, about which person, what is really required of the reader, by when, and whether it is already settled or over at the time "Now". Then give only what helps.
+Every item has a "need":
+- "do": the reader must act: pay, sign, answer, bring, book, buy, call. Only when the email truly requires it.
+- "attend": something on a day or time that the reader or a child goes to. If it needs preparing (things to buy, bring, wear, sign), put that in "plan" as steps with the day on which each should be done, some days before; the reader then sees each step on its day.
+- "know": worth knowing but nothing to do: rules, notices, a newsletter fact, a security notice about the reader's own action. One short line. Most notices are not even worth that: leave them out.
+When in doubt between "do" and "know", it is "know". Never make a "do" item that only says read, check, note or be aware.
+Settled things: if THE READER ALREADY ANSWERED and nothing more is required, make no item. If an email is the reader's own answer, or a new email in a conversation with an open task, decide what it means for that task and put it under "changed": finished, or its new date or facts.
 A school or teacher newsletter matters: take from it each coming date or request that concerns one of the children, going by their grade, class and teacher; a line for other grades does not concern them. Something for the whole school concerns all the children at that school.
-Leave out: adverts, other newsletters, receipts with nothing to do, anything already over (a film last Saturday, a past school day), and anything that is in the calendar or open tasks already. Two emails about the same thing are one item. Several things to bring or do for the same day and person are one item.
+Leave out: adverts, anything already over (a film last Saturday, a past school day), and anything that is in the calendar or open tasks already. Two emails about the same thing are one item. Several things to bring or do for the same day and person are one item.
 Who: use the people and the notes about them (class, teacher, school, activity) and what earlier emails show. If it is for a child and you cannot tell which one, set "who" to null, "who_unclear" to true, "ask" to ${kids.length > 1 ? `"Is this for ${kids.slice(0, -1).join(', ')} or ${kids[kids.length - 1]}?" and "choices" to ${JSON.stringify([...kids, 'Both'].slice(0, 4))}` : '"Which child is this for?" and "choices" to []'}. Never guess.
+Orders: for an email about something bought that is on its way (ordered, shipped, out for delivery, delivered, delayed, return or refund started), give one line under "orders". An order needs an item only if the reader must act (a problem, a return that ends soon, a pickup).
+${money ? 'Money: for a receipt, a charge, a bill or a refund that states an amount, give one line under "money". A bill that the reader must still pay is also a "do" item with its due date; a bill on autopay is not.' : 'Give no "money" lines.'}
 Links appear as [L1], [L2]: in an option or "link" write that email's "L1".
-Answer {"items":[{"email":number,"who_unclear":false,"clue":"the class, teacher, team or group named in the email, or null","link":"L1 or null",...and the fields of ${THING}}],"letters":[{"email":number,"line":"who, about whom, what, in at most 14 words"}],"people":[{"name":"","role":"child|partner|family","notes":["a lasting fact an email shows clearly, such as a child's class, teacher or activity, at most 12 words"]}],"habits":[{"key":"movie.taste","text":"a lasting fact about the reader, at most 12 words"}]}. people: only family members that an email clearly names as such. habits: at most 2, key like area.word. Empty lists when there is nothing. ${HOW}\n${PLAN}` });
+Answer {"items":[{"email":number,"who_unclear":false,"clue":"the class, teacher, team or group named in the email, or null","link":"L1 or null",...and the fields of ${THING}}],"changed":[{"title":"the exact title of the open task","finished":false,"change":{only the fields that change: "due","place","about","who"}}],"orders":[{"email":number,"store":"","what":"what was bought, at most 8 words","status":"ordered|shipped|out|delivered|delayed|return|refunded","eta":"YYYY-MM-DD or null","number":"order number or null","link":"L1 of the tracking or order page, or null"}],"money":[{"email":number,"who":"shop or biller","amount":number,"currency":"USD","type":"bill|purchase|refund|subscription","area":"groceries|food|shopping|travel|home|kids|health|fun|other","due":"YYYY-MM-DD for a bill, else null","autopay":false}],"letters":[{"email":number,"line":"who, about whom, what, in at most 14 words"}],"people":[{"name":"","role":"child|partner|family","notes":["a lasting fact an email shows clearly, such as a child's class, teacher or activity, at most 12 words"]}],"habits":[{"key":"movie.taste","text":"a lasting fact about the reader, at most 12 words"}]}. people: only family members that an email clearly names as such. habits: at most 2, key like area.word. Empty lists when there is nothing. ${HOW}\n${PLAN}` });
+    for (const x of (Array.isArray(r.changed) ? r.changed : []).slice(0, 6)) { const t = store.db.tasks.find(t => t.status === 'open' && t.title.toLowerCase() === String(x?.title || '').toLowerCase()); if (!t) continue; if (x.finished === true) { t.status = 'done'; t.doneAt = Date.now(); t.auto = 'You answered this'; } else if (x.change && typeof x.change === 'object') { const { due, place, about, who } = x.change; change(store, t, JSON.parse(JSON.stringify({ due, place, about, who }))); t.waiting = false; } }
+    for (const o of (Array.isArray(r.orders) ? r.orders : []).slice(0, 8)) { const m = part[o.email]; if (m && !m.mine) store.order({ ...o, link: m.links?.[+/^\[?L(\d+)\]?$/.exec(o.link || '')?.[1] - 1] || '', at: m.at }); }
+    if (money) for (const o of (Array.isArray(r.money) ? r.money : []).slice(0, 8)) { const m = part[o.email]; if (m && !m.mine) store.spend({ ...o, at: m.at }); }
     for (const x of (Array.isArray(r.items) ? r.items : []).slice(0, 12)) {
-      const m = part[x.email]; if (!m) continue; const url = l => m.links?.[+/^\[?L(\d+)\]?$/.exec(l || '')?.[1] - 1] || '';
-      const t = store.addTask({ ...x, link: url(x.link), whoAsk: x.who_unclear === true, options: (Array.isArray(x.options) ? x.options : []).map(o => (o?.do === 'link' ? { ...o, link: url(o.link) } : o)), why: '', mail: { acct: at.user || '', from: m.from, subject: m.subject, sent: sent(m), at: m.at, text: clip(m.text, 3500), clue: clip(x.clue, 60) } }, { type: 'gmail', label: label(m) });
-      if (t?.status === 'open') added.push(t);
+      const m = part[x.email]; if (!m || m.mine) continue; const url = l => m.links?.[+/^\[?L(\d+)\]?$/.exec(l || '')?.[1] - 1] || '';
+      const t = store.addTask({ ...x, link: url(x.link), whoAsk: x.who_unclear === true, options: (Array.isArray(x.options) ? x.options : []).map(o => (o?.do === 'link' ? { ...o, link: url(o.link) } : o)), why: '', mail: { acct: at.user || '', thread: m.thread || '', from: m.from, subject: m.subject, sent: sent(m), at: m.at, text: clip(m.text, 3500), clue: clip(x.clue, 60) } }, { type: 'gmail', label: label(m) });
+      if (t?.status === 'open' && t.need !== 'know') added.push(t);
     }
     for (const l of (Array.isArray(r.letters) ? r.letters : []).slice(0, 5)) if (part[l.email] && l.line) store.db.letters.push(`${sent(part[l.email]).slice(0, 14)}: ${clip(l.line, 130)}`); store.db.letters = store.db.letters.slice(-80);
     for (const p of (Array.isArray(r.people) ? r.people : []).slice(0, 4)) store.person(p.name, p.role, Array.isArray(p.notes) ? p.notes : []);

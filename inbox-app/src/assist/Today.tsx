@@ -9,14 +9,15 @@ import { useStore, useTheme, FONT_TITLE } from '@/lib/theme';
 import { waitingRooms } from '@/components/Deck';
 import { Avatar } from '@/components/Avatar';
 import { roomName, preview, fmtTime } from '@/lib/matrix';
-import { openChat, openDetail, openEvent, openHistory, openTask } from '@/lib/layout';
+import { openAsk, openChat, openDetail, openEvent, openHistory, openList, openTask } from '@/lib/layout';
 import { call, errText, finish, refresh, setHomeTab, setTask, Task, Ev, useAssist } from './store';
-import { AREA, areaColor, Btn, Card, clockText, dayStart, addDays, Head, IconName, isLate, Note, Title, Two, whenText } from './bits';
+import { AREA, areaColor, Btn, Card, clockText, dayStart, addDays, Head, IconName, isLate, Note, Title, Two, whenText, dayName } from './bits';
+import { buckets, LIST, ListKey, Step } from './lists';
 import { askCalendar, calendarAllowed, syncCalendar, useNamed } from './calendar';
 import { namePlace, placeGuess, placesOn, startPlaces, syncPlaces } from './places';
 
 export function TaskRow({ x, last, onOpen }: { x: Task; last?: boolean; onOpen: () => void }) {
-  const t = useTheme(), done = x.status !== 'open', sub = x.ask ? x.ask : x.status === 'past' ? 'Its time passed' : x.status === 'no' ? 'Not useful' : (x.kind === 'reply' ? 'Reply ready to check' : [x.who && !x.title.includes(x.who) ? x.who : '', whenText(x), x.place].filter(Boolean).join(' · ') || x.about || AREA[x.area].label);
+  const t = useTheme(), done = x.status !== 'open', sub = x.status === 'done' && x.auto ? x.auto : x.waiting && x.status === 'open' ? ['Waiting for an answer', whenText(x)].filter(Boolean).join(' · ') : x.ask ? x.ask : x.status === 'past' ? 'Its time passed' : x.status === 'no' ? 'Not useful' : (x.kind === 'reply' ? 'Reply ready to check' : [x.who && !x.title.includes(x.who) ? x.who : '', whenText(x), x.place].filter(Boolean).join(' · ') || x.about || AREA[x.area].label);
   // The tick plays to the end before the row leaves, so you see what happened.
   const [going, setGoing] = useState(false), late = useRef<ReturnType<typeof setTimeout> | undefined>(undefined); useEffect(() => () => clearTimeout(late.current), []);
   const bad = (e: unknown) => { setGoing(false); Alert.alert('That did not work', errText(e)); };
@@ -32,11 +33,25 @@ export function TaskRow({ x, last, onOpen }: { x: Task; last?: boolean; onOpen: 
       <Pressable onPress={() => onOpen()} accessibilityRole="button" style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11, paddingRight: 14 }}>
         <View style={{ flex: 1 }}>
           <Text numberOfLines={2} style={{ color: done || going ? t.soft : t.ink, fontSize: 17, lineHeight: 22, fontWeight: '600', textDecorationLine: x.status === 'done' || going ? 'line-through' : 'none' }}>{x.title}</Text>
-          {x.status !== 'done' && <Text numberOfLines={1} style={{ color: x.ask ? t.accent : isLate(x) ? t.red : t.soft, fontSize: 14, marginTop: 1 }}>{isLate(x) && !x.ask ? 'Late · ' : ''}{sub}</Text>}
+          {(x.status !== 'done' || !!x.auto) && <Text numberOfLines={1} style={{ color: x.status !== 'open' || x.waiting ? t.soft : x.ask ? t.accent : isLate(x) ? t.red : t.soft, fontSize: 14, marginTop: 1 }}>{isLate(x) && !x.ask && !x.waiting ? 'Late · ' : ''}{sub}</Text>}
         </View>
         <Ionicons name={x.kind === 'reply' ? 'create-outline' : AREA[x.area].icon} size={19} color={areaColor(x.area, t.dark)} />
       </Pressable>
     </View></Swipe>
+  );
+}
+/** One step of something later, shown on the day it should be done. */
+export function StepRow({ s, last }: { s: Step; last?: boolean }) {
+  const t = useTheme(), [on, setOn] = useState(false);
+  const tick = () => { if (on) return; setOn(true); Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}); setTimeout(() => setTask(s.task.id, { step: s.i, on: true, plan: s.task.plan!.map((q, k) => (k === s.i ? { ...q, done: true } : q)) }).catch(() => setOn(false)), 450); };
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: t.surface, borderBottomWidth: last ? 0 : 0.5, borderBottomColor: t.line }}>
+      <Press deep={0.85} onPress={tick} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={`Done: ${s.what}`} style={{ width: 54, minHeight: 64, alignItems: 'center', justifyContent: 'center' }}><Tick on={on} /></Press>
+      <Pressable onPress={() => openTask(s.task.id)} accessibilityRole="button" style={{ flex: 1, paddingVertical: 11, paddingRight: 14 }}>
+        <Text numberOfLines={2} style={{ color: on ? t.soft : t.ink, fontSize: 17, lineHeight: 22, fontWeight: '600', textDecorationLine: on ? 'line-through' : 'none' }}>{s.what}</Text>
+        <Text numberOfLines={1} style={{ color: t.soft, fontSize: 14, marginTop: 1 }}>To prepare for: {s.task.title}{s.task.due ? `, ${dayName(s.task.due)}` : ''}</Text>
+      </Pressable>
+    </View>
   );
 }
 export type Slot = { key: string; at: number; end?: number; title: string; sub: string; icon: IconName; color: string; task?: Task; ev?: Ev; past: boolean };
@@ -69,8 +84,9 @@ export function Today() {
   useEffect(() => { look(); const h = setInterval(() => tick(x => x + 1), 6e4); return () => clearInterval(h); }, []);
   const all = async () => { setPull(true); await refresh(); await Promise.allSettled([syncCalendar(true), syncPlaces()]); await look(); setPull(false); };
   const now = Date.now(), day = dayStart(), end = addDays(day, 1), tasks = data?.tasks || [], openT = tasks.filter(x => x.status === 'open');
-  const need = openT.filter(x => (x.kind !== 'event' || x.ask) && (!x.due || x.due < end)).sort((a, b) => Number(isLate(b)) - Number(isLate(a)) || (a.due || now + 4e7) - (b.due || now + 4e7)), done = tasks.filter(x => x.status !== 'open').sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
-  const people = waitingRooms('all'), line = slots(day, events, openT, t.dark), n = need.length + people.length;
+  const B = buckets(tasks), need = [...B.late, ...B.today], replies = need.filter(x => x.kind === 'reply' || !!x.draft), doing = need.filter(x => !replies.includes(x)), done = tasks.filter(x => x.status !== 'open' && x.need !== 'know').sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
+  const people = waitingRooms('all'), line = slots(day, events, openT.filter(x => x.need !== 'know'), t.dark), n = need.length + B.steps.length + people.length;
+  const tiles: [ListKey, number, string, string][] = [['today', B.today.length + B.steps.length, t.dark ? '#3A2318' : '#FDEBE4', t.accent], ['late', B.late.length, t.dark ? '#3A1A26' : '#FBE4EC', t.red], ['waiting', B.waiting.length, t.dark ? '#33290F' : '#FBF0D3', t.dark ? '#F2C562' : '#8A5A00'], ['all', B.all.length, t.fill, t.ink]];
   const h = new Date().getHours(), hello = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
   const nextUp = line.find(x => !x.past && x.at > now && !x.task?.allDay), until = (ms: number) => { const m = Math.round(ms / 6e4); return m < 60 ? `in ${m} min` : `in ${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`; };
   const nowAt = line.some(x => x.past) ? (line.findIndex(x => x.at > now) + line.length + 1) % (line.length + 1) : -1; // between what is over and what is next
@@ -93,9 +109,22 @@ export function Today() {
         {phase === 'wait' && <Card style={{ marginTop: 10 }}><Note t={t} text="The assistant on your server is getting ready. This can take about 15 minutes after an update. Your chats work as always. Pull down to try again." /></Card>}
         {!!data && !data.settings.claude.ok && <Card style={{ marginTop: 10 }}><Note t={t} text={`Claude is not answering: ${data.settings.claude.error}. Open Settings at the top right to fix it.`} /></Card>}
 
-        <Title>Needs you</Title>
+        {!!data && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 18 }}>{tiles.map(([k, c, bg, fg]) => (
+          <Press key={k} deep={0.96} onPress={() => { Haptics.selectionAsync().catch(() => {}); openList(k); }} accessibilityRole="button" accessibilityLabel={`${LIST[k]}: ${c}`} style={{ flexGrow: 1, flexBasis: '45%', backgroundColor: bg, borderRadius: 22, paddingHorizontal: 16, paddingVertical: 12 }}>
+            <Text style={{ color: fg, fontFamily: FONT_TITLE, fontWeight: '700', fontSize: 28 }}>{c}</Text><Text style={{ color: fg, fontSize: 15, fontWeight: '600' }}>{LIST[k]}</Text>
+          </Press>))}</View>}
+
+        <Title right={<Pressable onPress={() => openAsk()} accessibilityRole="button" accessibilityLabel="Add something" hitSlop={12} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Ionicons name="add" size={20} color={t.accent} /><Text style={{ color: t.accent, fontSize: 15, fontWeight: '600' }}>Add</Text></Pressable>}>Needs you</Title>
         <Card>
-          {need.slice(0, 12).map((x, i) => <Flow key={x.id} i={i}><TaskRow x={x} last={!people.length && i === Math.min(need.length, 12) - 1} onOpen={() => openTask(x.id)} /></Flow>)}
+          {B.steps.map((x, i) => <Flow key={x.task.id + x.i} i={i}><StepRow s={x} last={!doing.length && i === B.steps.length - 1} /></Flow>)}
+          {doing.slice(0, 12).map((x, i) => <Flow key={x.id} i={i}><TaskRow x={x} last={i === Math.min(doing.length, 12) - 1} onOpen={() => openTask(x.id)} /></Flow>)}
+          {doing.length > 12 && <Pressable onPress={() => openList('all')} accessibilityRole="button" style={{ padding: 14 }}><Text style={{ color: t.accent, fontSize: 15, fontWeight: '600' }}>See all {doing.length}</Text></Pressable>}
+          {!doing.length && !B.steps.length && <Note t={t} text="Nothing to do right now." />}
+        </Card>
+
+        {(replies.length > 0 || people.length > 0) && <Title>To reply</Title>}
+        {(replies.length > 0 || people.length > 0) && <Card>
+          {replies.slice(0, 6).map((x, i) => <Flow key={x.id} i={i}><TaskRow x={x} last={!people.length && i === Math.min(replies.length, 6) - 1} onOpen={() => openTask(x.id)} /></Flow>)}
           {people.slice(0, 3).map((r, i) => (
             <Pressable key={r.id} onPress={() => openChat(r.id)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, paddingVertical: 10, borderBottomWidth: i === Math.min(people.length, 3) - 1 && people.length <= 3 ? 0 : 0.5, borderBottomColor: t.line }}>
               <Avatar room={r} size={38} />
@@ -104,8 +133,7 @@ export function Today() {
             </Pressable>
           ))}
           {people.length > 3 && <Pressable onPress={() => setHomeTab('chats')} accessibilityRole="button" style={{ padding: 14 }}><Text style={{ color: t.accent, fontSize: 15, fontWeight: '600' }}>{people.length - 3} more {people.length === 4 ? 'person' : 'people'} waiting</Text></Pressable>}
-          {!n && <Note t={t} text="Nothing is waiting for you." />}
-        </Card>
+        </Card>}
 
   </>, day2 = <>
         {!!data && <>
@@ -125,6 +153,11 @@ export function Today() {
             <View style={{ flexDirection: 'row', gap: 10 }}><Btn style={{ flex: 1 }} label="Not useful" busy={busy === s.id + false} onPress={() => answer(s.id, false)} />{!!s.link && <Btn style={{ flex: 1 }} label="Read" onPress={() => Linking.openURL(s.link)} />}<Btn style={{ flex: 1 }} main label="Add it" busy={busy === s.id + true} onPress={() => answer(s.id, true)} /></View>
           </Card>
         ))}
+
+        {B.know.length > 0 && <><Title right={B.know.length > 4 ? <Pressable onPress={() => openList('know')} accessibilityRole="button" hitSlop={12}><Text style={{ color: t.accent, fontSize: 15, fontWeight: '600' }}>All {B.know.length}</Text></Pressable> : undefined}>Good to know</Title>
+          <Card>{B.know.slice(0, 4).map((x, i) => <Pressable key={x.id} onPress={() => openTask(x.id)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: i === Math.min(B.know.length, 4) - 1 ? 0 : 0.5, borderBottomColor: t.line }}>
+            <Ionicons name="information-circle-outline" size={21} color={t.soft} /><View style={{ flex: 1 }}><Text numberOfLines={2} style={{ color: t.ink, fontSize: 16, lineHeight: 21 }}>{x.title}</Text>{!!x.about && <Text numberOfLines={1} style={{ color: t.soft, fontSize: 14 }}>{x.about}</Text>}</View>
+          </Pressable>)}</Card><Text style={{ color: t.soft, fontSize: 13, marginTop: 6, marginLeft: 4 }}>Nothing to do here. These go away by themselves after three days.</Text></>}
 
   </>, rest = <>
         {!!setup.length && <><Title>Finish setting up</Title><Card>{setup.map((s, i) => (

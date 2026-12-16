@@ -5,7 +5,7 @@ import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme, FONT_TITLE } from '@/lib/theme';
-import { S } from '@/lib/matrix';
+import { S, sendText } from '@/lib/matrix';
 import { openChat } from '@/lib/layout';
 import { call, errText, finish, Option, setTask, Task, useAssist } from './store';
 import { Dots, Flow, Press, Tick, Words } from './motion';
@@ -35,6 +35,9 @@ export function TaskSheet({ id, onClose }: { id: string | null; onClose: () => v
   const open = task.status === 'open', opts = (task.options || []).filter(o => o.do !== 'remind' || (o.at || 0) > Date.now());
   const act = (o: Option) => { if (o.do === 'remind') remind(o.at!); else if (o.do === 'ask') say(o.text!); else Linking.openURL(o.link!).catch(() => Alert.alert('That link does not open')); };
   const input = { color: t.ink, fontSize: 16, lineHeight: 23, backgroundColor: t.surface, borderRadius: 18, padding: 14 };
+  const know = task.need === 'know', room = task.source.type === 'chat' && task.source.room ? S.rooms.get(task.source.room) : undefined;
+  const ymd = (k: number) => { const d = new Date(); d.setDate(d.getDate() + k); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }, wd = new Date().getDay();
+  const moves: [string, string][] = [['Today', ymd(0)], ['Tomorrow', ymd(1)], ['Saturday', ymd(((6 - wd + 7) % 7) || 7)], ['Next Monday', ymd(((1 - wd + 7) % 7) || 7)]];
   const meta = [whenText(task), task.place].filter(Boolean).join(' · ');
   return (
     <Body keepEnd onClose={onClose} label={[task.who, AREA[task.area].label].filter(Boolean).join(' · ')}>
@@ -46,7 +49,7 @@ export function TaskSheet({ id, onClose }: { id: string | null; onClose: () => v
         {!!task.remindAt && <Pressable onPress={() => run('x', () => setTask(task.id, { remindAt: null }))} accessibilityRole="button" accessibilityLabel="Remove the reminder" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 36 }}><Ionicons name="alarm" size={18} color={t.accent} /><Text style={{ color: t.ink, fontSize: 15 }}>I will remind you {dayName(task.remindAt).toLowerCase()} at {clockText(task.remindAt)}</Text><Ionicons name="close-circle" size={18} color={t.soft} /></Pressable>}
       </View>
 
-      {!open && <View style={{ ...input, gap: 12 }}><Text style={{ color: t.ink, fontSize: 16, lineHeight: 23 }}>{task.status === 'done' ? 'You finished this' : task.status === 'no' ? 'You said this was not useful' : 'Its time passed, so it left Today by itself'}{task.doneAt ? `, ${dayName(task.doneAt).toLowerCase()} at ${clockText(task.doneAt)}` : ''}.</Text><Btn label="Put it back" icon="arrow-undo-outline" main onPress={() => run('back', () => setTask(task.id, { status: 'open' }), true)} /></View>}
+      {!open && <View style={{ ...input, gap: 12 }}><Text style={{ color: t.ink, fontSize: 16, lineHeight: 23 }}>{task.status === 'done' ? (task.auto ? `Closed by itself: ${task.auto.toLowerCase()}` : 'You finished this') : task.status === 'no' ? 'You said this was not useful' : 'Its time passed, so it left Today by itself'}{task.doneAt ? `, ${dayName(task.doneAt).toLowerCase()} at ${clockText(task.doneAt)}` : ''}.</Text><Btn label="Put it back" icon="arrow-undo-outline" main onPress={() => run('back', () => setTask(task.id, { status: 'open' }), true)} /></View>}
 
       {!!task.plan?.length && <View style={{ gap: 2 }}>{task.plan.map((p, i) => <Flow key={i} i={i}><Pressable onPress={() => { Haptics.selectionAsync().catch(() => {}); setTask(task.id, { step: i, on: !p.done, plan: task.plan!.map((q, k) => (k === i ? { ...q, done: !q.done } : q)) }).catch(() => {}); }} accessibilityRole="checkbox" accessibilityState={{ checked: p.done }} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 52 }}>
         <Tick on={p.done} /><View style={{ flex: 1 }}><Text style={{ color: p.done ? t.soft : t.ink, fontSize: 16, lineHeight: 22 }}>{p.what}</Text></View>{!!p.at && <Text style={{ color: t.soft, fontSize: 14, fontWeight: '600' }}>{dayName(p.at) === dayName(task.due || Date.now()) ? clockText(p.at) : `${dayName(p.at)}, ${clockText(p.at)}`}</Text>}
@@ -67,14 +70,29 @@ export function TaskSheet({ id, onClose }: { id: string | null; onClose: () => v
         <Text style={{ color: t.soft, fontSize: 13, textAlign: 'center' }}>Check it first. You paste and send it yourself.</Text>
       </>}
 
-      {open && task.kind !== 'reply' && <View style={{ gap: 10 }}>
+      {open && know && <View style={{ gap: 10 }}>
+        <Text style={{ color: t.soft, fontSize: 15, lineHeight: 21 }}>Only good to know. There is nothing to do, and it goes away by itself.</Text>
+        <Btn main icon="checkmark" label="Got it" onPress={() => { close(); setTimeout(() => finish(task).catch(() => {}), 280); }} />
+        <Btn icon="add-circle-outline" label="Make it a task" busy={busy === 'need'} onPress={() => run('need', () => call('/task/set', { id: task.id, need: 'do' }))} />
+        <Btn icon="thumbs-down-outline" label="Not useful" onPress={() => { close(); setTimeout(() => finish(task, 'no').catch(() => {}), 280); }} />
+      </View>}
+      {open && !know && !!task.waiting && <View style={{ ...input, gap: 12 }}><Text style={{ color: t.ink, fontSize: 16, lineHeight: 23 }}>You are waiting for an answer. It stays in Waiting and does not count as late.</Text><Btn main icon="arrow-undo-outline" label="Got the answer" busy={busy === 'w'} onPress={() => run('w', () => setTask(task.id, { waiting: false }))} /></View>}
+      {open && !know && task.kind !== 'reply' && !!task.draft && room && <>
+        <Text style={{ color: t.soft, fontSize: 15 }}>A reply, ready for you. Change it if you like.</Text>
+        <TextInput value={draft} onChangeText={setDraft} multiline accessibilityLabel="Reply" style={[input, { minHeight: 90, textAlignVertical: 'top' }]} />
+        <Btn main icon="send" label={`Send to ${task.from?.name || 'the chat'}`} busy={busy === 'send'} onPress={() => { if (!draft.trim()) return; run('send', async () => { await sendText(room, draft.trim()); Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}); await setTask(task.id, { draft: '' }); }); }} />
+        <Text style={{ color: t.soft, fontSize: 13, textAlign: 'center' }}>It is sent only when you tap Send.</Text>
+      </>}
+      {open && !know && task.kind !== 'reply' && <View style={{ gap: 10 }}>
         {opts.filter(o => o.do !== 'done').map((o, i) => <Flow key={o.label} i={i}><Btn icon={ICON[o.do]} label={o.label} busy={busy === 'r' + o.at || (o.do === 'ask' && busy === 'talk')} onPress={() => act(o)} />{o.do === 'link' && <Text style={{ color: t.soft, fontSize: 13, marginTop: 4, textAlign: 'center' }}>Opens {host(o.link!)}</Text>}</Flow>)}
         {!!task.link && !opts.some(o => o.link === task.link) && <Btn icon="open-outline" label={`Open ${host(task.link)}`} onPress={() => Linking.openURL(task.link)} />}
         {task.source.type === 'chat' && !!task.source.room && S.rooms.has(task.source.room) && <Btn icon="chatbubble-outline" label={`Open the chat with ${task.from?.name || 'them'}`} onPress={() => { const id = task.source.room!; onClose(); setTimeout(() => openChat(id), 350); }} />}
         {!!task.place && <Btn icon="navigate-outline" label="Directions" onPress={() => Linking.openURL('https://maps.apple.com/?daddr=' + encodeURIComponent(task.place))} />}
         <Slide key={task.id} label={opts.find(o => o.do === 'done')?.label ? `Slide: ${opts.find(o => o.do === 'done')!.label}` : 'Slide when it is done'} onDone={() => { close(); setTimeout(() => finish(task).catch(e => Alert.alert('That did not work', errText(e))), 280); }} />
-        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 26 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 20, flexWrap: 'wrap' }}>
           <FloatMenu label="Remind me" items={choices.map(([title, ms]) => ({ title, icon: 'alarm', run: () => remind(ms) }))}><View style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: t.soft, fontSize: 15, fontWeight: '600' }}>{opts.some(o => o.do === 'remind') ? 'Another time' : 'Remind me'}</Text></View></FloatMenu>
+          <FloatMenu label="Move to another day" items={moves.map(([title, d]) => ({ title, icon: 'calendar', run: () => run('mv', () => call('/task/set', { id: task.id, due: d })) }))}><View style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: t.soft, fontSize: 15, fontWeight: '600' }}>Move</Text></View></FloatMenu>
+          {!task.waiting && <Pressable onPress={() => run('w', () => setTask(task.id, { waiting: true }))} accessibilityRole="button" accessibilityLabel="Waiting for an answer" style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: t.soft, fontSize: 15, fontWeight: '600' }}>Waiting</Text></Pressable>}
           <Pressable onPress={() => { close(); setTimeout(() => finish(task, 'no').catch(() => {}), 280); }} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: t.soft, fontSize: 15, fontWeight: '600' }}>Not for me</Text></Pressable>
         </View>
       </View>}
