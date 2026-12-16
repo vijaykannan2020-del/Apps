@@ -20,7 +20,7 @@ if 'error' in b: print(b)
 gs = get(f'/v1/apps/{APP}/betaGroups')
 for g in gs.get('data', []):
     at = g['attributes']; t = get(f"/v1/betaGroups/{g['id']}/betaTesters?limit=20")
-    print(f"group {at['name']}: internal={at.get('isInternalGroup')} autoDistribute={at.get('hasAccessToAllBuilds')} testers={[x['attributes'].get('email') for x in t.get('data', [])]}")
+    print(f"group {at['name']}: internal={at.get('isInternalGroup')} autoDistribute={at.get('hasAccessToAllBuilds')} testers={len(t.get('data', []))}")
 
 # Answer Apple's export-compliance question ("uses only standard encryption: HTTPS / WebRTC") for builds still waiting on it.
 if os.environ.get('FIX_COMPLIANCE') == '1':
