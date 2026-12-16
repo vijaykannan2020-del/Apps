@@ -27,7 +27,7 @@ export async function understand(store, list) {
   for (const x of Array.isArray(r.things) ? r.things : []) { const t = list[x.n]; if (!t || t.status !== 'open') continue; const due = t.due; change(store, t, { ...x, due: due ? undefined : x.due }); if (due) t.due = due; if (AREAS.includes(x.area)) t.area = x.area; }
   for (const t of list) t.thought = true; store.save();
 }
-export const LETTERS = t => (t.mail ? `\nThe email it came from:\nFrom: ${t.mail.from}\nSent: ${t.mail.sent}\nSubject: ${t.mail.subject}\n${t.mail.text}` : '');
+export const LETTERS = t => (t.mail?.chat ? `\nIt came from a chat with ${t.mail.from}, ${t.mail.sent}. What was said: ${t.mail.text}` : t.mail ? `\nThe email it came from:\nFrom: ${t.mail.from}\nSent: ${t.mail.sent}\nSubject: ${t.mail.subject}\n${t.mail.text}` : '');
 /** Tapping or typing in an opened task: Claude sees the task, its email, the family and the calendar. */
 export async function talk(store, t, text) {
   text = clip(text, 1000); if (!text) throw httpErr(400, 'Say or type something first.'); const l = x => (x ? `${local(x, store.tz).wd} ${local(x, store.tz).date} ${local(x, store.tz).time}` : 'none');
@@ -50,7 +50,7 @@ export function change(store, t, c) {
 /** "Asha or Mina?" answered: no thinking needed. The sender is remembered, so the next email from there is understood. */
 export function answerWho(store, t, text) {
   const ppl = store.db.people, kids = ppl.filter(p => p.role === 'child'), both = /^both|^all/i.test(text.trim()) && kids.length > 1, hit = ppl.find(p => p.name.toLowerCase() === text.trim().toLowerCase()); if (!both && !hit) return false;
-  const who = both ? kids.map(p => p.name).join(' and ') : hit.name, from = t.mail?.from.replace(/<[^>]*>|"/g, '').trim();
+  const who = both ? kids.map(p => p.name).join(' and ') : hit.name, from = t.mail?.chat ? '' : t.mail?.from.replace(/<[^>]*>|"/g, '').trim();
   const same = store.db.tasks.filter(x => x === t || (x.status === 'open' && x.whoAsk && from && x.mail?.from === t.mail.from)); // the same sender's other things get the same answer
   for (const x of same) { x.who = who; x.whoAsk = false; x.ask = ''; x.choices = []; if (!x.title.includes(who)) x.title = clip(`${who}: ${x.title[0].toLowerCase()}${x.title.slice(1)}`, 110); }
   if (from) for (const p of both ? kids : [hit]) store.person(p.name, '', [`${t.mail.clue || 'Emails'} from ${from} ${both ? 'can be' : 'are'} about ${p.name}`]); store.save(); return true;

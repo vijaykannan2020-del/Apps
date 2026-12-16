@@ -5,6 +5,8 @@ import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme, FONT_TITLE } from '@/lib/theme';
+import { S } from '@/lib/matrix';
+import { openChat } from '@/lib/layout';
 import { call, errText, finish, Option, setTask, Task, useAssist } from './store';
 import { Dots, Flow, Press, Tick, Words } from './motion';
 import { Slide } from './Slide';
@@ -68,6 +70,7 @@ export function TaskSheet({ id, onClose }: { id: string | null; onClose: () => v
       {open && task.kind !== 'reply' && <View style={{ gap: 10 }}>
         {opts.filter(o => o.do !== 'done').map((o, i) => <Flow key={o.label} i={i}><Btn icon={ICON[o.do]} label={o.label} busy={busy === 'r' + o.at || (o.do === 'ask' && busy === 'talk')} onPress={() => act(o)} />{o.do === 'link' && <Text style={{ color: t.soft, fontSize: 13, marginTop: 4, textAlign: 'center' }}>Opens {host(o.link!)}</Text>}</Flow>)}
         {!!task.link && !opts.some(o => o.link === task.link) && <Btn icon="open-outline" label={`Open ${host(task.link)}`} onPress={() => Linking.openURL(task.link)} />}
+        {task.source.type === 'chat' && !!task.source.room && S.rooms.has(task.source.room) && <Btn icon="chatbubble-outline" label={`Open the chat with ${task.from?.name || 'them'}`} onPress={() => { const id = task.source.room!; onClose(); setTimeout(() => openChat(id), 350); }} />}
         {!!task.place && <Btn icon="navigate-outline" label="Directions" onPress={() => Linking.openURL('https://maps.apple.com/?daddr=' + encodeURIComponent(task.place))} />}
         <Slide key={task.id} label={opts.find(o => o.do === 'done')?.label ? `Slide: ${opts.find(o => o.do === 'done')!.label}` : 'Slide when it is done'} onDone={() => { close(); setTimeout(() => finish(task).catch(e => Alert.alert('That did not work', errText(e))), 280); }} />
         <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 26 }}>
@@ -82,7 +85,7 @@ export function TaskSheet({ id, onClose }: { id: string | null; onClose: () => v
         <TextInput value={text} onChangeText={setText} multiline placeholder="Ask or tell me about this" placeholderTextColor={t.soft} style={[input, { flex: 1, minHeight: 50, maxHeight: 140 }]} />
         <Press deep={0.88} onPress={() => say(text)} disabled={!text.trim() || !!busy} accessibilityRole="button" accessibilityLabel="Send" style={{ width: 50, height: 50, borderRadius: 25, backgroundColor: text.trim() ? t.ink : t.fill, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="arrow-up" size={22} color={text.trim() ? t.bg : t.soft} /></Press>
       </View>}
-      <Text style={{ color: t.soft, fontSize: 14, lineHeight: 20 }}>{task.from ? `From an email by ${task.from.name}, ${dayName(task.from.sent).toLowerCase()}: “${task.from.subject}”` : task.source.label}</Text>
+      <Text style={{ color: t.soft, fontSize: 14, lineHeight: 20 }}>{task.from?.chat ? `From your chat with ${task.from.name}, ${dayName(task.from.sent).toLowerCase()}` : task.from ? `From an email by ${task.from.name}, ${dayName(task.from.sent).toLowerCase()}: “${task.from.subject}”` : task.source.label}</Text>
     </Body>
   );
 }

@@ -118,3 +118,19 @@ test('a story becomes a short card: article words without adverts, kept once, an
   const [x, y] = await Promise.all([story(s, f, 'a', ok), story(s, f, 'a', ok)]); assert.equal(n, 1); assert.equal(x, y); assert.equal(x.full, true); assert.ok(!/shoes/.test(saw)); await story(s, f, 'a', no); assert.equal(n, 1);
   const z = await story(s, f, 'b', no); assert.equal(z.full, false); assert.match(saw, /old one ends/); delete globalThis.__fakeClaude; await assert.rejects(story(s, f, 'zz'));
 });
+
+test('chats: a promise becomes a task, the messages are deleted, switching the chat off removes its open things', async () => {
+  const x = await up(), now = Date.now(); let saw = ''; globalThis.__fakeClaude = async q => { saw = q.data + q.task; return /CHAT 0/.test(q.data) ? { items: [{ chat: 0, quote: 'READER: I will bring the cake', title: 'Bring the cake on Saturday', kind: 'todo', area: 'home', about: 'You told Priya.' }], changed: [{ title: 'Old thing', finished: true }], people: [] } : {}; };
+  x.s.addTask({ title: 'Old thing', about: 'a' }, { type: 'you', label: '' }); const { readChats } = await import('../src/chats.mjs');
+  let r = await x.call('POST', '/chats', { chats: [{ room: '!a:x', name: 'Priya', app: 'WhatsApp', lines: [{ who: 'Priya', text: 'Can you bring the cake?', at: now - 9e4, old: true }, { me: true, text: 'I will bring the cake', at: now }] }, { room: '!b:x', name: 'Nothing new', lines: [{ text: 'old', at: 1, old: true }] }] }); assert.equal(r.j.waiting, 1);
+  await new Promise(f => setTimeout(f, 700)); delete globalThis.__fakeClaude; assert.match(saw, /READER: I will bring the cake/); assert.match(saw, /\(before\)/); assert.equal(x.s.db.chatq.length, 0);
+  r = await x.call('GET', '/state'); const t = r.j.tasks.find(i => /cake/.test(i.title)); assert.equal(t.source.room, '!a:x'); assert.equal(t.from.chat, true); assert.equal(r.j.tasks.find(i => i.title === 'Old thing').status, 'done'); assert.ok(!JSON.stringify(x.s.db).includes('Can you bring'));
+  r = await x.call('POST', '/chats/off', { room: '!a:x' }); assert.ok(!r.j.tasks.some(i => /cake/.test(i.title)));
+  x.s.db.chatq = [{ room: '!c', name: 'C', lines: [{ text: 'a', at: 1 }], tries: 3 }]; globalThis.__fakeClaude = async () => { throw new Error('x'); }; await assert.rejects(readChats(x.s)); delete globalThis.__fakeClaude; assert.equal(x.s.db.chatq.length, 0); x.end();
+});
+test('two Gmail addresses: the old one moves over, each has its own place, one can be taken away', async () => {
+  const s = new Store(dir()); s.setSecrets({ gmail: { user: 'a@x.com', pass: 'p' } }); s.db.mail.uid = 77; s.addTask({ title: 'From a', mail: { from: 'Z', subject: 'S', text: 't', at: Date.now() } }, { type: 'gmail', label: 'l' }); s.flush();
+  const n = new Store(s.dir); assert.deepEqual(n.secrets().gmails.map(g => g.user), ['a@x.com']); assert.equal(n.secrets().gmail, undefined); assert.equal(n.box('a@x.com').uid, 77); assert.equal(n.box('b@x.com').uid, 0); assert.equal(n.db.tasks[0].mail.acct, 'a@x.com');
+  n.setSecrets({ gmails: [...n.secrets().gmails, { user: 'b@x.com', pass: 'q' }] }); n.flush(); const { makeApp } = await import('../src/server.mjs'); const app = makeApp(n, new Feed(n), async () => '@me:x'); assert.deepEqual(app.state().settings.gmails.map(g => g.user), ['a@x.com', 'b@x.com']); assert.equal(app.state().settings.gmail.user, 'a@x.com');
+  const m = n.box('b@x.com'); globalThis.__fakeClaude = async () => ({ items: [{ email: 0, title: 'From b', about: 'x' }] }); await readMail(n, [{ uid: 5, from: 'Ms Lee <l@s.org>', subject: 'Field trip', text: 'Please sign', at: Date.now(), links: [] }], m); delete globalThis.__fakeClaude; assert.equal(m.uid, 5); assert.equal(n.box('a@x.com').uid, 77); assert.equal(n.db.tasks.find(t => t.title === 'From b').mail.acct, 'b@x.com');
+});

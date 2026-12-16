@@ -15,6 +15,8 @@ export function worth(m) { // m: {from, subject, text, bulk}
   if (m.bulk && !YES.test(m.subject + ' ' + m.from + ' ' + m.text.slice(0, 250))) return false; // a person wrote it: always read. A mailing list: only if it looks useful
   return !(m.bulk && /% off|sale\b|deal|save \$|shop now|last chance|offer/i.test(m.subject));
 }
+/** Your Gmail addresses, with their app passwords. */
+export const accounts = store => store.secrets().gmails || [];
 const client = c => new ImapFlow({ host: 'imap.gmail.com', port: 993, secure: true, auth: { user: c.user, pass: c.pass }, logger: false, connectionTimeout: 20e3, greetingTimeout: 15e3, socketTimeout: 60e3 });
 export async function testGmail(user, pass) {
   const c = client({ user, pass }); c.on('error', () => {});
@@ -30,24 +32,25 @@ export function unwrap(m) {
   return { ...m, from: clip(h[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>'), 120), subject: clip(h[3], 200), at: at > 0 && at <= m.at + 864e5 ? at : m.at, text: text || m.text, via: 'forwarded' };
 }
 async function open(c) { const all = (await c.list().catch(() => [])).find(b => b.specialUse === '\\All'); await c.mailboxOpen(all ? all.path : 'INBOX', { readOnly: true }); return !!all; } // "All Mail": inbox, archive and what you forwarded; never spam or trash. EXAMINE: nothing is marked as read, moved or deleted
+/** `own`: your addresses, one or several. */
 async function pull(c, uids, own, max) {
   const out = []; for await (const x of uids.length ? c.fetch(uids, { uid: true, envelope: true, labels: true, source: { maxLength: 400e3 } }, { uid: true }) : []) {
     if (x.labels?.has?.('\\Draft') || x.labels?.has?.('\\Drafts')) continue; const p = await simpleParser(x.source, { skipImageLinks: true }).catch(() => null); if (!p) continue;
     const tidyText = (s, links) => s.replace(/[\u034f\u200b-\u200f\u00ad\ufeff]/g, '').replace(/\bhttps?:\/\/[^\s<>()"']+/g, u => { if (links.length > 15 || u.length > 600 || /unsubscribe|optout|privacy|\.(png|gif|jpe?g)\b/i.test(u) || !u.startsWith('https')) return ''; links.push(u); return `[L${links.length}]`; }).replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n');
     const shown = p.html ? visible(p.html) : ''; // what the reader sees; the plain copy only when there is nothing else
-    const from = clip(p.from?.text, 120), me = x.labels?.has?.('\\Sent') || from.toLowerCase().includes(own.toLowerCase());
+    const from = clip(p.from?.text, 120), me = x.labels?.has?.('\\Sent') || [].concat(own).some(o => from.toLowerCase().includes(o.toLowerCase()));
     const one = s => { const links = []; return unwrap({ uid: x.uid, from, subject: clip(String(p.subject || '').replace(/\s+/g, ' '), 200), at: +(p.date || x.envelope?.date || Date.now()), text: tidyText(s, links), links, own: me, bulk: p.headers.has('list-unsubscribe') }); };
     const m = (shown.length > 40 && one(shown)) || one(p.text || shown); if (!m) continue;
     m.school = SCHOOL.test(m.from + ' ' + m.subject + ' ' + m.text.slice(0, 600)); m.text = clip(m.text, max || (m.school ? 9000 : 3000)); out.push(m);
   } return out;
 }
-export async function fetchMail(store) {
-  const g = store.secrets().gmail; if (!g) return [];
-  const c = client(g), m = store.db.mail; c.on('error', () => {}); await c.connect();
+/** New mail of one address. `m` keeps how far it was read. */
+export async function fetchMail(store, g, m) {
+  const own = accounts(store).map(x => x.user), c = client(g); c.on('error', () => {}); await c.connect();
   try {
-    await open(c); if (!m.family || Date.now() - m.family > 7 * 864e5) await family(store, c, g.user);
-    if (m.reread) { await reread(store, c, g.user); delete m.reread; store.save(); }
-    const uids = ((await c.search({ since: new Date(Date.now() - 21 * 864e5) }, { uid: true })) || []).filter(u => u > m.uid).slice(-400), out = await pull(c, uids, g.user);
+    await open(c); if (!m.family || Date.now() - m.family > 7 * 864e5) await family(store, c, own, m);
+    if (m.reread) { await reread(store, c, own); delete m.reread; store.save(); }
+    const uids = ((await c.search({ since: new Date(Date.now() - 21 * 864e5) }, { uid: true })) || []).filter(u => u > m.uid).slice(-400), out = await pull(c, uids, own);
     if (uids.length) m.next = uids[uids.length - 1]; return out;
   } finally { await c.logout().catch(() => c.close()); }
 }
@@ -58,15 +61,15 @@ export function mend(t, now) {
   if (odd) { t.thought = false; t.talk = []; } return odd;
 }
 async function reread(store, c, own) {
-  for (const t of store.db.tasks.filter(t => t.status === 'open' && t.mail?.text).slice(0, 60)) {
+  for (const t of store.db.tasks.filter(t => t.status === 'open' && t.mail?.text && !t.mail.chat).slice(0, 60)) {
     const s = t.mail.subject.replace(/\s+/g, ' ').trim(), word = s.split(' ').sort((a, b) => b.length - a.length)[0]; if (!word) continue;
     const uids = (await c.search({ subject: word, since: new Date(t.mail.at - 2 * 864e5) }, { uid: true }).catch(() => [])) || [], hit = (await pull(c, uids.slice(-25), own)).find(m => bare(m.subject) === bare(s) && m.from === t.mail.from && Math.abs(m.at - t.mail.at) < 36e5); if (hit) mend(t, hit.text);
   }
 }
 /** Who is in the family? Looks back half a year at letters from schools, teachers, doctors and classes, once a week. This makes every later email easier to understand. */
-export async function family(store, c, own) {
+export async function family(store, c, own, m) {
   const uids = (await c.search({ gmraw: 'newer_than:180d -category:promotions -category:social {teacher grade kindergarten "pre-k" seesaw classdojo parentsquare pediatric "your child" "parent/guardian" journal homework "report card"}' }, { uid: true }).catch(() => [])) || [];
-  const all = await pull(c, uids.slice(-140), own, 420), one = new Map(); for (const m of all.reverse()) { const k = name(m) + '|' + m.subject.replace(/[\d,]+/g, '').slice(0, 30); if (!one.has(k)) one.set(k, m); } await learnFamily(store, [...one.values()].slice(0, 70)); store.db.mail.family = Date.now(); store.save();
+  const all = await pull(c, uids.slice(-140), own, 420), one = new Map(); for (const x of all.reverse()) { const k = name(x) + '|' + x.subject.replace(/[\d,]+/g, '').slice(0, 30); if (!one.has(k)) one.set(k, x); } await learnFamily(store, [...one.values()].slice(0, 70)); m.family = Date.now(); store.save();
 }
 export async function learnFamily(store, mails) {
   if (!mails.length) return; const had = store.db.people.map(p => `${p.name} (${p.role || '?'}): ${p.notes.join('; ')}`).join('\n') || 'nobody yet';
@@ -75,7 +78,7 @@ export async function learnFamily(store, mails) {
   for (const p of (Array.isArray(r.people) ? r.people : []).slice(0, 8)) { const have = store.person(p.name, p.role, [...(Array.isArray(p.notes) ? p.notes : []), ...(p.role === 'child' && Array.isArray(r.school) ? r.school.slice(0, 2) : [])]); if (have) have.seen = true; }
 }
 const name = m => m.from.replace(/<[^>]*>|"/g, '').trim();
-export async function readMail(store, mails) {
+export async function readMail(store, mails, at = store.db.mail) {
   const skip = new Set(store.db.mail.skip || []), label = m => clip(`${name(m)} · ${m.subject}`, 90), good = mails.filter(m => worth(m) && !skip.has(label(m))).sort((a, b) => Number(!!b.school) - Number(!!a.school) || b.at - a.at).slice(0, 60).sort((a, b) => a.uid - b.uid), added = [], sent = m => { const l = local(m.at, store.tz); return `${l.wd} ${l.date} ${l.time}`; };
   for (let i = 0; i < good.length; i += 4) {
     const part = good.slice(i, i + 4), kids = store.db.people.filter(p => p.role === 'child').map(p => p.name);
@@ -88,14 +91,14 @@ Links appear as [L1], [L2]: in an option or "link" write that email's "L1".
 Answer {"items":[{"email":number,"who_unclear":false,"clue":"the class, teacher, team or group named in the email, or null","link":"L1 or null",...and the fields of ${THING}}],"letters":[{"email":number,"line":"who, about whom, what, in at most 14 words"}],"people":[{"name":"","role":"child|partner|family","notes":["a lasting fact an email shows clearly, such as a child's class, teacher or activity, at most 12 words"]}],"habits":[{"key":"movie.taste","text":"a lasting fact about the reader, at most 12 words"}]}. people: only family members that an email clearly names as such. habits: at most 2, key like area.word. Empty lists when there is nothing. ${HOW}\n${PLAN}` });
     for (const x of (Array.isArray(r.items) ? r.items : []).slice(0, 12)) {
       const m = part[x.email]; if (!m) continue; const url = l => m.links?.[+/^\[?L(\d+)\]?$/.exec(l || '')?.[1] - 1] || '';
-      const t = store.addTask({ ...x, link: url(x.link), whoAsk: x.who_unclear === true, options: (Array.isArray(x.options) ? x.options : []).map(o => (o?.do === 'link' ? { ...o, link: url(o.link) } : o)), why: '', mail: { from: m.from, subject: m.subject, sent: sent(m), at: m.at, text: clip(m.text, 3500), clue: clip(x.clue, 60) } }, { type: 'gmail', label: label(m) });
+      const t = store.addTask({ ...x, link: url(x.link), whoAsk: x.who_unclear === true, options: (Array.isArray(x.options) ? x.options : []).map(o => (o?.do === 'link' ? { ...o, link: url(o.link) } : o)), why: '', mail: { acct: at.user || '', from: m.from, subject: m.subject, sent: sent(m), at: m.at, text: clip(m.text, 3500), clue: clip(x.clue, 60) } }, { type: 'gmail', label: label(m) });
       if (t?.status === 'open') added.push(t);
     }
     for (const l of (Array.isArray(r.letters) ? r.letters : []).slice(0, 5)) if (part[l.email] && l.line) store.db.letters.push(`${sent(part[l.email]).slice(0, 14)}: ${clip(l.line, 130)}`); store.db.letters = store.db.letters.slice(-80);
     for (const p of (Array.isArray(r.people) ? r.people : []).slice(0, 4)) store.person(p.name, p.role, Array.isArray(p.notes) ? p.notes : []);
-    if (part[part.length - 1].uid > store.db.mail.uid) store.db.mail.uid = part[part.length - 1].uid; store.save(); // if the next part fails, this one is not read twice
+    if (part[part.length - 1].uid > at.uid) at.uid = part[part.length - 1].uid; store.save(); // if the next part fails, this one is not read twice
     for (const h of (Array.isArray(r.habits) ? r.habits : []).slice(0, 2)) if (/^[a-z]+\.[a-z-]{2,30}$/.test(h.key || '') && h.text) note(store.db, 'mail:' + h.key, h.text, 'From your emails');
   }
-  if (store.db.mail.next) { store.db.mail.uid = store.db.mail.next; delete store.db.mail.next; } store.tidy(); store.save();
+  if (at.next) { at.uid = at.next; delete at.next; } store.tidy(); store.save();
   return added.filter(t => t.status === 'open');
 }

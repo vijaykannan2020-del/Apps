@@ -4,7 +4,7 @@ import { readJSON, writeJSON, rid, clip, parseWhen, hash, local } from './util.m
 
 export const AREAS = ['work', 'kids', 'home', 'movie', 'travel', 'other'];
 export const KINDS = ['todo', 'reply', 'bill', 'idea', 'event'];
-const FRESH = () => ({ v: 4, tasks: [], people: [], letters: [], events: [], samples: {}, facts: [], suggestions: [], usage: { day: '', auto: 0, asked: 0 }, mail: { uid: 0, seen: [], lastRun: 0, error: '' }, ics: {}, feed: { topics: {}, tags: {}, hidden: [], opened: [] }, style: [],
+const FRESH = () => ({ v: 5, tasks: [], people: [], letters: [], events: [], samples: {}, facts: [], suggestions: [], usage: { day: '', auto: 0, asked: 0 }, mail: { uid: 0, seen: [], lastRun: 0, error: '' }, mails: {}, chatq: [], ics: {}, feed: { topics: {}, tags: {}, hidden: [], opened: [] }, style: [],
   settings: { tz: 'America/Chicago', dailyAuto: 80, quickModel: 'haiku', writeModel: 'sonnet', maxSuggestions: 3, leaveAlerts: true, sees: { calendar: true, gmail: true, places: true, chats: false }, ics: [], feeds: [] } });
 
 export class Store {
@@ -23,7 +23,12 @@ export class Store {
       this.db.tasks = this.db.tasks.filter(t => t.source?.type !== 'gmail' || (t.status !== 'open' && t.status !== 'past') || t.remindAt || t.talk?.length || (t.who && !t.whoAsk)); Object.assign(m, { uid: 0, lastRun: 0, family: 0 }); this.db.letters = []; this.db.usage.auto = 0; this.db.settings.dailyAuto = Math.max(120, this.db.settings.dailyAuto); this.flush();
     }
     if (d && (d.v || 1) < 4) { this.db.v = 4; this.db.mail.reread = true; this.db.mail.lastRun = 0; this.flush(); } // version 4 reads what an email shows, not its hidden copy: check the open things again
+    const sec = this.secrets(); if (sec.gmail) { // version 5: several Gmail addresses, each with its own place in the mailbox
+      const u = sec.gmail.user; this.db.mails[u] = { ...this.db.mail, user: u }; for (const t of this.db.tasks) if (t.mail && !t.mail.acct) t.mail.acct = u; this.setSecrets({ gmails: [sec.gmail], gmail: null }); this.flush();
+    } this.db.v = 5; for (const c of this.db.chatq) delete c.busy;
   }
+  /** How far one address has been read. */
+  box(user) { return (this.db.mails[user] ||= { user, uid: 0, lastRun: 0, error: '' }); }
   save() { clearTimeout(this.t); this.t = setTimeout(() => this.flush(), 300); }
   flush() { clearTimeout(this.t); writeJSON(this.file, this.db); }
   secrets() { return readJSON(this.sec, {}); }
@@ -50,7 +55,7 @@ export class Store {
     if (t.until) return t.until; const day = d => parseWhen(local(d, this.tz).date + 'T23:59', this.tz);
     if (t.kind === 'event') return t.due ? (t.allDay ? day(t.due) : t.due + 3 * 36e5) : t.created + 14 * 864e5;
     if (t.kind === 'bill') return t.due ? t.due + 14 * 864e5 : t.created + 30 * 864e5;
-    if (t.source.type === 'gmail') return t.due ? day(t.due) : (t.mail?.at || t.created) + 10 * 864e5; return Infinity;
+    if (t.source.type === 'gmail' || t.source.type === 'chat') return t.due ? day(t.due) : (t.mail?.at || t.created) + 10 * 864e5; return Infinity;
   }
   /** Things whose time has passed leave Today by themselves and go to History. */
   tidy(now = Date.now()) { let n = 0; for (const t of this.db.tasks) if (t.status === 'open' && this.overAt(t) < now) { t.status = 'past'; t.doneAt = now; n++; } if (n) this.save(); return n; }

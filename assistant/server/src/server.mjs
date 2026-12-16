@@ -7,12 +7,13 @@ import { Feed, TOPICS, SOURCES } from './feed.mjs';
 import { credential } from './claude.mjs';
 import { addSample, learn } from './habits.mjs';
 import { ask, redraft, learnStyle, suggestReply, reflect, offer, talk, answerWho, understand } from './brain.mjs';
-import { fetchMail, readMail, testGmail } from './mail.mjs';
+import { accounts, fetchMail, readMail, testGmail } from './mail.mjs';
 import { getIcs, refreshIcs } from './ics.mjs';
 import { story } from './story.mjs';
+import { dropChat, readChats, takeChats } from './chats.mjs';
 import { clip, httpErr, hash, local, parseWhen, validTz, clock } from './util.mjs';
 
-export const VERSION = 5;
+export const VERSION = 6;
 const SYNAPSE = process.env.SYNAPSE_URL || 'http://synapse:8008', PUSH = process.env.PUSH_URL || 'http://pushgw:8081/alert';
 
 const tokens = new Map();
@@ -29,11 +30,12 @@ async function body(req, max = 1e6) { let n = 0; const a = []; for await (const 
 
 export function makeApp(store, feed, auth = owner) {
   const db = () => store.db, today = () => local(Date.now(), store.tz).date;
+  const mails = () => accounts(store).map(g => { const m = store.box(g.user); return { user: g.user, at: m.lastRun, error: m.error || '' }; });
   const settings = () => { const s = db().settings, sec = store.secrets(), c = credential(store); return { tz: s.tz, sees: s.sees, maxSuggestions: s.maxSuggestions, leaveAlerts: s.leaveAlerts, dailyAuto: s.dailyAuto, used: db().usage.day === new Date().toISOString().slice(0, 10) ? db().usage.auto + db().usage.asked : 0, claude: c ? { ok: !db().usage.error, from: c.from, error: db().usage.error?.m || '' } : { ok: false, from: '', error: 'Not connected' }, ownKey: !!sec.anthropicKey,
-    gmail: sec.gmail ? { user: sec.gmail.user, at: db().mail.lastRun, error: db().mail.error } : null, ics: s.ics, feeds: s.feeds, sources: [...SOURCES.map(([t, n, u]) => ({ topic: t, name: n, ...(feed.health[u] || {}) }))] }; };
+    gmail: mails()[0] || null, gmails: mails(), ics: s.ics, feeds: s.feeds, sources: [...SOURCES.map(([t, n, u]) => ({ topic: t, name: n, ...(feed.health[u] || {}) }))] }; };
   const state = () => ({ version: VERSION, today: today(), now: Date.now(), tasks: (store.tidy(), db().tasks).filter(t => t.status === 'open' || (t.status !== 'past' && t.doneAt && local(t.doneAt, store.tz).date === today())).map(slim), people: db().people, events: db().settings.sees.calendar ? db().events.filter(e => e.end > Date.now() - 12 * 36e5 && e.start < Date.now() + 15 * 864e5) : [],
     suggestions: db().suggestions.filter(s => !s.answer && s.at > Date.now() - 36 * 36e5).slice(0, 3), facts: db().facts.filter(f => f.status !== 'forgotten'), settings: settings(), mix: feed.mix() });
-  const slim = ({ mail, key, ...t }) => ({ options: [], talk: [], who: '', about: '', ...t, choices: t.whoAsk ? kids() : t.choices, plan: [], ...(t.plan ? { plan: t.plan } : {}), from: mail ? { name: mail.from.replace(/<[^>]*>|"/g, '').trim(), subject: mail.subject, sent: mail.at } : null }); // the email text itself stays on the server
+  const slim = ({ mail, key, ...t }) => ({ options: [], talk: [], who: '', about: '', ...t, choices: t.whoAsk ? kids() : t.choices, plan: [], ...(t.plan ? { plan: t.plan } : {}), from: mail ? { chat: !!mail.chat, name: mail.from.replace(/<[^>]*>|"/g, '').trim(), subject: mail.subject, sent: mail.at } : null }); // the email text itself stays on the server
   const kids = () => { const k = db().people.filter(p => p.role === 'child').map(p => p.name); return k.length > 1 ? [...k, 'Both'] : k; };
   const find = id => { const t = db().tasks.find(x => x.id === id); if (!t) throw httpErr(404, 'That is already gone.'); return t; };
   const R = {
@@ -76,16 +78,23 @@ export function makeApp(store, feed, auth = owner) {
     'POST /settings': b => { const s = db().settings; if (b.sees) for (const k of Object.keys(s.sees)) if (typeof b.sees[k] === 'boolean') s.sees[k] = b.sees[k]; if (b.tz && validTz(b.tz)) s.tz = b.tz; if (typeof b.leaveAlerts === 'boolean') s.leaveAlerts = b.leaveAlerts; if (b.maxSuggestions >= 0) s.maxSuggestions = Math.min(8, b.maxSuggestions | 0); if (b.dailyAuto >= 0) s.dailyAuto = Math.min(300, b.dailyAuto | 0);
       if (typeof b.anthropicKey === 'string') { if (b.anthropicKey && !/^sk-ant-[\w-]{20,}$/.test(b.anthropicKey.trim())) throw httpErr(400, 'That does not look like a Claude API key.'); store.setSecrets({ anthropicKey: b.anthropicKey.trim() }); delete db().usage.error; }
       if (b.sees?.calendar === false) db().events = []; if (b.sees?.places === false) { for (const k of Object.keys(db().samples)) delete db().samples[k]; db().facts = db().facts.filter(f => !/^(leave|arrive):/.test(f.key || '')); } store.save(); return state(); },
-    'POST /connect/gmail': async b => { const user = clip(b.user, 120).toLowerCase(), pass = String(b.pass || '').replace(/\s/g, ''); if (!/^[^@\s]+@[^@\s]+$/.test(user)) throw httpErr(400, 'Type your Gmail address.'); if (!/^[a-z]{16}$/i.test(pass)) throw httpErr(400, 'An app password has 16 letters. Your normal password will not work here.'); await testGmail(user, pass); store.setSecrets({ gmail: { user, pass } }); Object.assign(db().mail, { uid: 0, error: '', lastRun: 0 }); store.save(); setTimeout(() => jobs.mail(), 500); return state(); },
-    'POST /disconnect/gmail': () => { store.setSecrets({ gmail: null }); store.save(); return state(); },
+    'POST /connect/gmail': async b => { const user = clip(b.user, 120).toLowerCase(), pass = String(b.pass || '').replace(/\s/g, ''); if (!/^[^@\s]+@[^@\s]+$/.test(user)) throw httpErr(400, 'Type your Gmail address.'); if (!/^[a-z]{16}$/i.test(pass)) throw httpErr(400, 'An app password has 16 letters. Your normal password will not work here.'); const all = accounts(store); if (!all.some(g => g.user === user) && all.length >= 3) throw httpErr(400, 'Three addresses at most.'); await testGmail(user, pass); const old = all.some(g => g.user === user); store.setSecrets({ gmails: old ? all.map(g => (g.user === user ? { user, pass } : g)) : [...all, { user, pass }] }); const m = store.box(user); m.error = ''; m.lastRun = 0; if (!old) m.uid = 0; store.save(); setTimeout(() => jobs.mail(), 500); return state(); },
+    'POST /disconnect/gmail': b => { const all = accounts(store), user = b.user || all[0]?.user; store.setSecrets({ gmails: all.filter(g => g.user !== user) }); delete db().mails[user]; db().tasks = db().tasks.filter(t => t.status !== 'open' || t.source.type !== 'gmail' || t.mail?.acct !== user); store.save(); return state(); },
+    // New messages of the chats you chose on the phone, and a chat that you switched off again ("all" = every one).
+    'POST /chats': b => { const r = takeChats(store, b.chats); setTimeout(() => jobs.chats().catch(() => {}), 300); return r; },
+    'POST /chats/off': b => { dropChat(store, b.all ? null : String(b.room || '')); return state(); },
     'POST /connect/ics': async b => { await getIcs(b.link); const id = hash(b.link), s = db().settings; if (s.ics.length >= 6 && !s.ics.some(c => c.id === id)) throw httpErr(400, 'Six calendar links at most.'); s.ics = s.ics.filter(c => c.id !== id).concat({ id, name: clip(b.name, 40) || 'Calendar', busy: b.busy !== false }); store.setSecrets({ ics: { ...(store.secrets().ics || {}), [id]: String(b.link).trim() } }); await refreshIcs(store); return state(); },
     'POST /disconnect/ics': b => { db().settings.ics = db().settings.ics.filter(c => c.id !== b.id); const l = { ...(store.secrets().ics || {}) }; delete l[b.id]; store.setSecrets({ ics: l }); db().events = db().events.filter(e => e.src !== 'ics:' + b.id); store.save(); return state(); },
     'POST /feeds': b => { const s = db().settings; s.feeds = (Array.isArray(b.feeds) ? b.feeds : []).slice(0, 12).filter(f => TOPICS[f.topic] && /^https:\/\/[\w.-]+\.[a-z]{2,}(\/|$)/i.test(f.url || '')).map(f => ({ topic: f.topic, name: clip(f.name, 30) || new URL(f.url).hostname, url: clip(f.url, 300) })); store.save(); return state(); },
-    'GET /export': () => { const { mail, ...d } = db(); return { ...d, mail: { lastRun: mail.lastRun } }; },
-    'POST /forget-all': () => { store.wipe(); feed.briefs = {}; feed.digests = {}; feed.save(); return state(); },
+    'GET /export': () => { const { mail, mails, chatq, ...d } = db(); return d; },
+    'POST /forget-all': () => { store.wipe(); store.setSecrets({ gmails: null, ics: null }); db().settings.ics = []; feed.briefs = {}; feed.digests = {}; feed.save(); return state(); },
   };
   let user = null; const jobs = {
-    async mail() { if (!store.secrets().gmail || !db().settings.sees.gmail || jobs.m) return; jobs.m = true; const first = !db().mail.uid; try { const add = await readMail(store, await fetchMail(store)); db().mail.error = ''; db().mail.lastRun = Date.now(); const soon = add.filter(t => t.due); if (add.length) await alert(first ? `I found ${add.length} things in your email` : add[0].title, first ? 'Open Today to check them.' : add[0].ask || `${soon[0] ? when(soon[0]) + ' · ' : ''}${add[0].about || 'From your email'}`); } catch (e) { db().mail.error = clip(e.authenticationFailed ? 'Gmail needs a new app password.' : e.message, 120); } finally { jobs.m = false; store.save(); } },
+    async mail() {
+      if (!db().settings.sees.gmail || jobs.m) return; jobs.m = true;
+      try { for (const g of accounts(store)) { const m = store.box(g.user), first = !m.uid; try { const add = await readMail(store, await fetchMail(store, g, m), m); m.error = ''; m.lastRun = Date.now(); const soon = add.filter(t => t.due); if (add.length) await alert(first ? `I found ${add.length} things in your email` : add[0].title, first ? 'Open Today to check them.' : add[0].ask || `${soon[0] ? when(soon[0]) + ' · ' : ''}${add[0].about || 'From your email'}`); } catch (e) { m.error = clip(e.authenticationFailed ? 'Gmail needs a new app password.' : e.message, 120); } store.save(); } } finally { jobs.m = false; }
+    },
+    async chats() { if (jobs.c) return; jobs.c = true; try { for (let i = 0; i < 6 && db().chatq.length; i++) await readChats(store); } finally { jobs.c = false; } },
     async due() { const now = Date.now(); store.tidy(now); for (const t of db().tasks) if (t.status === 'open' && t.remindAt && t.remindAt <= now) { const at = t.remindAt; t.remindAt = null; store.save(); if (now - at < 3 * 36e5) await alert(t.title, [t.about || t.notes, t.place].filter(Boolean).join(' · ') || 'You asked me to remind you', true); } for (const t of db().tasks) if (t.status === 'open' && t.due && !t.alerted) { const at = t.allDay ? parseWhen(local(t.due, store.tz).date + 'T08:00', store.tz) : t.due; if (at <= now) { t.alerted = now; store.save(); if (now - at < 3 * 36e5) await alert(t.title, [t.allDay ? 'Today' : when(t), t.place].filter(Boolean).join(' · '), true); } } },
     async leave() { // a gentle word 10 minutes before you usually go, only for a proven habit, once a day for each place
       if (!db().settings.leaveAlerts || !db().settings.sees.places) return; const l = local(Date.now(), store.tz), part = /Sat|Sun/.test(l.wd) ? 'we' : 'wk', said = (db().left ||= {});
@@ -114,7 +123,7 @@ if (process.argv[1] === new URL(import.meta.url).pathname) {
   const run = (n, f) => Promise.resolve().then(f).catch(e => console.error('job', n, clip(e.message, 200)));
   const every = (ms, n, f) => { setInterval(() => run(n, f), ms); };
   setTimeout(() => run('news', jobs.news), 3e3); setTimeout(() => run('mail', jobs.mail), 2e4); setTimeout(() => run('ics', () => refreshIcs(store)), 1e4);
-  every(6e4, 'due', jobs.due); every(6e4, 'leave', jobs.leave); every(2 * 6e4, 'think', jobs.think); every(30 * 6e4, 'news', jobs.news); every(8 * 6e4, 'feeds', () => feed.refresh()); every(10 * 6e4, 'mail', jobs.mail); every(30 * 6e4, 'ics', () => refreshIcs(store));
+  every(6e4, 'due', jobs.due); every(6e4, 'leave', jobs.leave); every(2 * 6e4, 'think', jobs.think); every(30 * 6e4, 'news', jobs.news); every(8 * 6e4, 'feeds', () => feed.refresh()); every(10 * 6e4, 'mail', jobs.mail); every(3 * 6e4, 'chats', jobs.chats); every(30 * 6e4, 'ics', () => refreshIcs(store));
   every(6e4, 'clock', async () => { const l = local(Date.now(), store.tz), d = store.db; if (d.fadeDay !== l.date) { d.fadeDay = l.date; feed.fade(); } for (const [k, at] of [['am', 390], ['pm', 960]]) if (l.min >= at && l.min < at + 120 && d['r' + k] !== l.date) { d['r' + k] = l.date; store.save(); await jobs.reflect(); } });
   for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { store.flush(); process.exit(0); });
   process.on('unhandledRejection', e => console.error('unhandled', clip(e?.message, 200)));
