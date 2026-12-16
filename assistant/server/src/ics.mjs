@@ -14,7 +14,7 @@ export async function getIcs(link, hops = 0) {
 }
 export function expand(text, { id, name, busy }, from, to) {
   const out = [], data = ical.sync.parseICS(text), text1 = v => typeof v === 'object' && v ? v.val : v;
-  const push = (e, start, end) => { if (+end <= from || +start >= to || e.status === 'CANCELLED' || /^(FREE|TRANSPARENT)$/i.test(e.transparency === 'TRANSPARENT' && busy ? 'FREE' : '')) return; out.push({ id: hash(id + e.uid + +start), start: +start, end: +end, allDay: e.datetype === 'date', title: busy ? 'Busy' : clip(text1(e.summary), 120) || 'Event', place: busy ? '' : clip(text1(e.location), 120), cal: name, busy: !!busy, src: 'ics:' + id }); };
+  const push = (e, start, end) => { if (+end <= from || +start >= to || e.status === 'CANCELLED' || /^\s*cancell?ed\b/i.test(text1(e.summary) || '') || /^(FREE|TRANSPARENT)$/i.test(e.transparency === 'TRANSPARENT' && busy ? 'FREE' : '')) return; out.push({ id: hash(id + e.uid + +start), start: +start, end: +end, allDay: e.datetype === 'date', title: busy ? 'Busy' : clip(text1(e.summary), 120) || 'Event', place: busy ? '' : clip(text1(e.location), 120), cal: name, busy: !!busy, src: 'ics:' + id }); };
   for (const e of Object.values(data)) {
     if (e?.type !== 'VEVENT' || !e.start) continue; const len = Math.max(0, (e.end || e.start) - e.start);
     if (!e.rrule) { push(e, e.start, new Date(+e.start + (len || 18e5))); continue; }

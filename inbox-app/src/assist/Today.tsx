@@ -12,7 +12,7 @@ import { roomName, preview, fmtTime } from '@/lib/matrix';
 import { openChat, openDetail, openEvent, openHistory, openTask } from '@/lib/layout';
 import { call, errText, finish, refresh, setHomeTab, setTask, Task, Ev, useAssist } from './store';
 import { AREA, areaColor, Btn, Card, clockText, dayStart, addDays, Head, IconName, isLate, Note, Title, Two, whenText } from './bits';
-import { askCalendar, calendarAllowed, syncCalendar } from './calendar';
+import { askCalendar, calendarAllowed, syncCalendar, useNamed } from './calendar';
 import { namePlace, placeGuess, placesOn, startPlaces, syncPlaces } from './places';
 
 export function TaskRow({ x, last, onOpen }: { x: Task; last?: boolean; onOpen: () => void }) {
@@ -63,14 +63,14 @@ export function SlotRow({ s, last, onOpen }: { s: Slot; last?: boolean; onOpen?:
 }
 
 export function Today() {
-  const { data, phase } = useAssist(); useStore(); const t = useTheme();
+  const { data, phase } = useAssist(); useStore(); const t = useTheme(), events = useNamed(data?.events);
   const [pull, setPull] = useState(false), [cal, setCal] = useState(true), [loc, setLoc] = useState(true), [guess, setGuess] = useState<Awaited<ReturnType<typeof placeGuess>>>(null), [busy, setBusy] = useState(''), [, tick] = useState(0);
   const look = useCallback(async () => { setCal(await calendarAllowed()); setLoc(!!(await placesOn())); setGuess(await placeGuess()); }, []);
   useEffect(() => { look(); const h = setInterval(() => tick(x => x + 1), 6e4); return () => clearInterval(h); }, []);
   const all = async () => { setPull(true); await refresh(); await Promise.allSettled([syncCalendar(true), syncPlaces()]); await look(); setPull(false); };
   const now = Date.now(), day = dayStart(), end = addDays(day, 1), tasks = data?.tasks || [], openT = tasks.filter(x => x.status === 'open');
   const need = openT.filter(x => (x.kind !== 'event' || x.ask) && (!x.due || x.due < end)).sort((a, b) => Number(isLate(b)) - Number(isLate(a)) || (a.due || now + 4e7) - (b.due || now + 4e7)), done = tasks.filter(x => x.status !== 'open').sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
-  const people = waitingRooms('all'), line = slots(day, data?.events || [], openT, t.dark), n = need.length + people.length;
+  const people = waitingRooms('all'), line = slots(day, events, openT, t.dark), n = need.length + people.length;
   const h = new Date().getHours(), hello = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
   const nextUp = line.find(x => !x.past && x.at > now && !x.task?.allDay), until = (ms: number) => { const m = Math.round(ms / 6e4); return m < 60 ? `in ${m} min` : `in ${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`; };
   const nowAt = line.some(x => x.past) ? (line.findIndex(x => x.at > now) + line.length + 1) % (line.length + 1) : -1; // between what is over and what is next
