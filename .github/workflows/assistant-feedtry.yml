@@ -1,0 +1,13 @@
+name: Assistant feed candidates
+on:
+  push:
+    branches: [assistant-dev]
+    paths: ['assistant/feedtry.mjs']
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: cd assistant/server && npm ci --silent && node ../feedtry.mjs | sort
