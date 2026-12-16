@@ -1,0 +1,17 @@
+# Dev branch only: waits until the assistant answers on the real server (401 = running and locked), and checks chats still answer.
+name: Assistant live check
+on:
+  push:
+    branches: [assistant-dev]
+    paths: ['.github/workflows/assistant-live.yml']
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - run: |
+          B=https://vijayinbox.duckdns.org
+          for i in $(seq 1 70); do
+            A=$(curl -s -m 10 -o /tmp/a -w '%{http_code}' $B/assistant/api/state); C=$(curl -s -m 10 -o /dev/null -w '%{http_code}' $B/_matrix/client/versions)
+            echo "$(date -u +%T) assistant $A chats $C $(head -c 120 /tmp/a)"; [ "$A" = 401 ] && [ "$C" = 200 ] && exit 0; sleep 30
+          done; exit 1
