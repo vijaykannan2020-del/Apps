@@ -12,10 +12,10 @@ import { Glass } from '@/components/Glass';
 export const SPRING = { damping: 26, stiffness: 260, mass: 0.9 };
 type Props = { onClose: () => void; label: string; children: ReactNode; keepEnd?: boolean };
 export function Body({ onClose, label, children, keepEnd }: Props) {
-  const t = useTheme(), ins = useSafeAreaInsets(), sc = useRef<React.ComponentRef<typeof ScrollView>>(null), tall = useRef(0);
+  const t = useTheme(), ins = useSafeAreaInsets(), sc = useRef<React.ComponentRef<typeof ScrollView>>(null), tall = useRef(0), born = useRef(Date.now());
   return (
     <ScrollView ref={sc} style={{ flex: 1, backgroundColor: t.bg }} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" automaticallyAdjustKeyboardInsets showsVerticalScrollIndicator={false}
-      onContentSizeChange={(_, h) => { if (keepEnd && tall.current && h > tall.current + 20) sc.current?.scrollToEnd({ animated: true }); tall.current = h; }}
+      onContentSizeChange={(_, h) => { if (keepEnd && Date.now() - born.current > 1500 && tall.current && h > tall.current + 20) sc.current?.scrollToEnd({ animated: true }); tall.current = h; }}
       contentContainerStyle={{ paddingLeft: 20 + ins.left, paddingRight: 20 + ins.right, paddingTop: 18, paddingBottom: ins.bottom + 24, gap: 16, width: '100%', maxWidth: 640, alignSelf: 'center' }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <Glass interactive style={{ borderRadius: 22 }}><Pressable onPress={onClose} hitSlop={8} accessibilityRole="button" accessibilityLabel="Close" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>{Platform.OS === 'ios' ? <SymbolView name="xmark" size={17} weight="semibold" tintColor={t.ink} /> : <Ionicons name="close" size={22} color={t.ink} />}</Pressable></Glass>
