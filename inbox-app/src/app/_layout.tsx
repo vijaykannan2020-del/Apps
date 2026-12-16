@@ -59,6 +59,7 @@ function Shell() {
         <Stack.Screen name="info/[id]" options={{ ...page, headerLargeTitleEnabled: false, title: '' }} />
         <Stack.Screen name="media/[id]" options={{ ...page, headerTransparent: false, headerLargeTitleEnabled: false, title: 'Media', headerStyle: { backgroundColor: t.bg } }} />
         <Stack.Screen name="list/[k]" options={{ ...page, title: '' }} />
+        <Stack.Screen name="money" options={{ ...page, title: 'Money' }} />
         <Stack.Screen name="accounts" options={{ ...page, title: 'Accounts' }} />
         <Stack.Screen name="assistant" options={{ ...page, title: 'Your assistant' }} />
         <Stack.Screen name="task/[id]" options={sheet} />

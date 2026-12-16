@@ -150,3 +150,10 @@ test('version 6 data: untouched email tasks are read again with the new reader, 
   const s = new Store(dir()); s.addTask({ title: 'Guess' }, { type: 'gmail', label: 'A · b' }); const t = s.addTask({ title: 'Mine now' }, { type: 'gmail', label: 'C · d' }); t.waiting = true; s.addTask({ title: 'Typed', kind: 'event' }, { type: 'you', label: '' }); s.box('a@x.com').uid = 50; s.db.v = 6; s.flush();
   const n = new Store(s.dir).db; assert.deepEqual(n.tasks.map(t => t.title).sort(), ['Mine now', 'Typed']); assert.equal(n.mails['a@x.com'].uid, 0); assert.equal(n.tasks.find(t => t.title === 'Typed').need, 'attend'); assert.equal(n.v, 7);
 });
+
+test('a word about what is open: late things and steps of today are named, things to know and waiting ones are not', async () => {
+  const got = [], old = globalThis.fetch; globalThis.fetch = async (u, o) => { if (String(u).includes('pushgw')) { got.push(JSON.parse(o.body)); return new Response('{}'); } return old(u, o); };
+  const x = await up(), now = Date.now(); x.s.db.owner = '@me:x'; x.s.addTask({ title: 'Pay rent', due: now - 3 * 864e5 }, { type: 'you', label: '' }); x.s.addTask({ title: 'A rule', need: 'know' }, { type: 'you', label: '' }); const w = x.s.addTask({ title: 'Waits', due: now - 3 * 864e5 }, { type: 'you', label: '' }); w.waiting = true;
+  x.s.addTask({ title: 'Party', need: 'attend', due: now + 3 * 864e5, plan: [{ when: new Date(now - 26 * 36e5).toISOString(), what: 'Buy plates' }] }, { type: 'you', label: '' });
+  try { await x.a.jobs.brief(false); assert.equal(got.length, 1); assert.match(got[0].title, /2 things need you today/); assert.match(got[0].body, /1 late\. Pay rent · Buy plates/); x.s.db.settings.brief = false; await x.a.jobs.brief(true); assert.equal(got.length, 1); } finally { globalThis.fetch = old; x.end(); }
+});
