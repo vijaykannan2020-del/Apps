@@ -1,7 +1,7 @@
 // The first screen: Today, Chats, Feed and Life in Apple's own tab bar (Liquid Glass, shrinks while you scroll), with
 // "Tell me" as the separate round button beside it. The assistant belongs to the server's owner: anyone else signed in to
 // Inbox keeps the chat screen they had.
-import { ReactNode, useState } from 'react';
+import { ReactNode, useEffect, useState } from 'react';
 import { View, Text, Pressable, Platform } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, ZoomIn, ZoomOut } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -13,9 +13,11 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { Deck, waitingRooms } from '@/components/Deck';
 import { ChatList } from '@/components/ChatList';
-import { getRootTop, setListTab, useLayout, useSides } from '@/lib/layout';
+import { ChatView } from '@/components/ChatView';
+import { onShowChats, openAsk, setListTab, useLayout, useSides, useWide } from '@/lib/layout';
+import { S } from '@/lib/matrix';
 import { useStore, useTheme } from '@/lib/theme';
-import { HomeTab, setAsking, setHomeTab, takeBack, dropUndo, useAssist } from './store';
+import { HomeTab, setHomeTab, takeBack, dropUndo, useAssist } from './store';
 import { IconName, isLate, Me } from './bits';
 import { useAssistSync } from './sync';
 import { Today } from './Today';
@@ -26,9 +28,22 @@ import { Guard } from './Guard';
 const TABS: { k: HomeTab; label: string; sf: string; on: string; ion: IconName }[] = [
   { k: 'today', label: 'Today', sf: 'sun.max', on: 'sun.max.fill', ion: 'sunny-outline' }, { k: 'chats', label: 'Chats', sf: 'bubble.left.and.bubble.right', on: 'bubble.left.and.bubble.right.fill', ion: 'chatbubbles-outline' },
   { k: 'feed', label: 'Feed', sf: 'newspaper', on: 'newspaper.fill', ion: 'newspaper-outline' }, { k: 'life', label: 'Life', sf: 'heart', on: 'heart.fill', ion: 'heart-outline' }];
-const tell = () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); setAsking(true); };
+const tell = () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); openAsk(); };
 
-function Chats() { const { tab } = useLayout(); return <ChatList tab={tab} onTab={setListTab} home={<Me />} />; }
+/** Unfolded: the list on the left and the open chat on the right, meeting at the fold. Otherwise only the list. */
+function Beside({ list }: { list: ReactNode }) {
+  const wide = useWide(), t = useTheme(), side = useSides(), { current } = useLayout();
+  if (!wide) return list;
+  return (
+    <View style={{ flex: 1, flexDirection: 'row' }}>
+      <View style={{ flex: 1 }}>{list}</View>
+      <View style={{ flex: 1, borderLeftWidth: 0.5, borderLeftColor: t.line, paddingRight: side.right }}>
+        {current && S.rooms.has(current) ? <ChatView key={current} id={current} /> : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 }}><Ionicons name="chatbubbles-outline" size={52} color={t.soft} /><Text style={{ color: t.soft, fontSize: 17 }}>Pick a chat</Text></View>}
+      </View>
+    </View>
+  );
+}
+function Chats() { const { tab } = useLayout(); return <Beside list={<ChatList tab={tab} onTab={setListTab} home={<Me />} />} />; }
 const SCREEN: Record<HomeTab, () => ReactNode> = { today: () => <Guard><Today /></Guard>, chats: () => <Guard><Chats /></Guard>, feed: () => <Guard><Feed /></Guard>, life: () => <Guard><Life /></Guard> };
 
 /** A small dark pill drops from the top: what just happened, and Undo. Flick it up to send it away. */
@@ -37,7 +52,7 @@ function Undo() {
   const flick = Gesture.Pan().onChange(e => { y.value = Math.min(10, e.translationY); }).onEnd(e => { if (e.translationY < -14) scheduleOnRN(dropUndo); y.value = withSpring(0, SPRING); }), move = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
   if (!undo) return null;
   return (
-    <View pointerEvents="box-none" style={{ position: 'absolute', left: 16 + side.left, right: 16 + side.right, top: Math.max(8, Math.min(ins.top, getRootTop() >= 0 ? getRootTop() : ins.top) - 4), alignItems: 'center' }}>
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: 16 + side.left, right: 16 + side.right, top: Math.max(8, ins.top - 4), alignItems: 'center' }}>
       <Animated.View key={undo.id} entering={ZoomIn.springify().damping(17).stiffness(230)} exiting={ZoomOut.duration(200)}><GestureDetector gesture={flick}><Animated.View style={[{ maxWidth: 420, flexDirection: 'row', alignItems: 'center', borderRadius: 28, backgroundColor: t.dark ? '#2B2F38' : '#0B0B0D', paddingLeft: 12, paddingRight: 6, minHeight: 56, gap: 12 }, move]}>
         <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: '#FF7A52', alignItems: 'center', justifyContent: 'center' }}><Ionicons name={undo.text.startsWith('Done') ? 'checkmark' : 'remove'} size={19} color="#1F0A03" /></View>
         <Text numberOfLines={1} accessibilityLiveRegion="polite" style={{ flexShrink: 1, color: '#FFFFFF', fontSize: 15, fontWeight: '600' }}>{undo.text.replace(/^Done: /, '')}</Text>
@@ -48,11 +63,12 @@ function Undo() {
 }
 
 export function Home() {
-  const { phase, tab, data } = useAssist(); useStore(); const { single } = useLayout(); const t = useTheme(), ins = useSafeAreaInsets();
+  const { phase, tab, data } = useAssist(); useStore(); const wide = useWide(), t = useTheme(), ins = useSafeAreaInsets();
   const [prov, setProv] = useState(0), [seen, setSeen] = useState<HomeTab[]>([tab]);
   if (!seen.includes(tab)) setSeen([...seen, tab]); // a tab you have opened stays as you left it
   useAssistSync(phase === 'ok');
-  if (phase === 'no') return <Deck wide={!single} />;
+  useEffect(() => onShowChats(() => setHomeTab('chats')), []);
+  if (phase === 'no') return <Beside list={<Deck wide={wide} />} />;
   const waiting = waitingRooms('all').length, late = (data?.tasks || []).filter(isLate).length, badge = (k: HomeTab) => { const n = k === 'chats' ? waiting : k === 'today' ? late : 0; return n ? (n > 99 ? '99+' : String(n)) : undefined; };
   if (Platform.OS === 'ios') return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>

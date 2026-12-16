@@ -9,20 +9,22 @@ import { call, errText, finish, Option, setTask, Task, useAssist } from './store
 import { Dots, Flow, Press, Tick, Words } from './motion';
 import { Slide } from './Slide';
 import { FloatMenu } from './FloatMenu';
-import { AREA, Btn, Chip, clockText, dayName, IconName, Page, whenText } from './bits';
+import { AREA, Btn, Chip, clockText, dayName, IconName, Body, whenText } from './bits';
 
 const ICON: Record<Option['do'], IconName> = { done: 'checkmark', remind: 'alarm-outline', ask: 'help-circle-outline', link: 'open-outline' };
 const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
-/** `was`: a finished thing opened from History. */
-export function TaskSheet({ id, onClose, was }: { id: string | null; onClose: () => void; was?: Task }) {
-  const { data } = useAssist(); const t = useTheme(); const task: Task | undefined = data?.tasks.find(x => x.id === id) || (was?.id === id ? was : undefined);
+let old: Task | undefined;
+/** A finished thing that is no longer in the day's list: History hands it over just before opening it. */
+export const keepOld = (x: Task) => { old = x; };
+export function TaskSheet({ id, onClose }: { id: string | null; onClose: () => void }) {
+  const { data } = useAssist(); const t = useTheme(); const task: Task | undefined = data?.tasks.find(x => x.id === id) || (old?.id === id ? old : undefined);
   const [draft, setDraft] = useState(''), [title, setTitle] = useState(''), [text, setText] = useState(''), [busy, setBusy] = useState(''), [edit, setEdit] = useState(false);
   useEffect(() => { setDraft(task?.draft || ''); }, [task?.draft, id]);
   useEffect(() => { setTitle(task?.title || ''); }, [task?.title, id]);
   useEffect(() => { setText(''); setEdit(false); }, [id]);
-  const shut = useRef<(() => void) | null>(null), close = () => (shut.current || onClose)(), talks = useRef(task?.talk?.length || 0); useEffect(() => { talks.current = task?.talk?.length || 0; }, [id]);
+  const close = onClose, talks = useRef(task?.talk?.length || 0); useEffect(() => { talks.current = task?.talk?.length || 0; }, [id]);
   const run = async (k: string, f: () => Promise<any>, end = false) => { if (busy) return; setBusy(k); try { await f(); if (end) close(); } catch (e) { Alert.alert('That did not work', errText(e)); } setBusy(''); };
-  if (!task) return null;
+  if (!task) return <Body onClose={onClose} label=""><Text style={{ color: t.soft, fontSize: 16 }}>{data ? 'This is no longer here.' : 'One moment…'}</Text></Body>;
   const say = (x: string) => { const q = x.trim(); if (q) run('talk', async () => { await call('/task/talk', { id: task.id, text: q }); setText(''); Haptics.selectionAsync().catch(() => {}); }); };
   const answer = (x: string) => run('ask', async () => { await call('/task/answer', { id: task.id, text: x }); Haptics.selectionAsync().catch(() => {}); });
   const at = (k: number, h: number) => { const d = new Date(); d.setDate(d.getDate() + k); d.setHours(h, 0, 0, 0); return +d; };
@@ -33,7 +35,7 @@ export function TaskSheet({ id, onClose, was }: { id: string | null; onClose: ()
   const input = { color: t.ink, fontSize: 16, lineHeight: 23, backgroundColor: t.surface, borderRadius: 18, padding: 14 };
   const meta = [whenText(task), task.place].filter(Boolean).join(' · ');
   return (
-    <Page visible keepEnd closer={shut} onClose={onClose} label={[task.who, AREA[task.area].label].filter(Boolean).join(' · ')}>
+    <Body keepEnd onClose={onClose} label={[task.who, AREA[task.area].label].filter(Boolean).join(' · ')}>
       <View style={{ gap: 6 }}>
         {edit ? <TextInput autoFocus value={title} onChangeText={setTitle} multiline accessibilityLabel="Name" onBlur={() => { setEdit(false); if (title.trim() && title.trim() !== task.title) setTask(task.id, { title: title.trim() }).catch(() => {}); }} style={{ color: t.ink, fontFamily: FONT_TITLE, fontWeight: '700', fontSize: 26, lineHeight: 32, padding: 0 }} />
           : <Text accessibilityRole="header" onLongPress={() => setEdit(true)} style={{ color: t.ink, fontFamily: FONT_TITLE, fontWeight: '700', fontSize: 26, lineHeight: 32 }}>{task.title}</Text>}
@@ -81,6 +83,6 @@ export function TaskSheet({ id, onClose, was }: { id: string | null; onClose: ()
         <Press deep={0.88} onPress={() => say(text)} disabled={!text.trim() || !!busy} accessibilityRole="button" accessibilityLabel="Send" style={{ width: 50, height: 50, borderRadius: 25, backgroundColor: text.trim() ? t.ink : t.fill, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="arrow-up" size={22} color={text.trim() ? t.bg : t.soft} /></Press>
       </View>}
       <Text style={{ color: t.soft, fontSize: 14, lineHeight: 20 }}>{task.from ? `From an email by ${task.from.name}, ${dayName(task.from.sent).toLowerCase()}: “${task.from.subject}”` : task.source.label}</Text>
-    </Page>
+    </Body>
   );
 }

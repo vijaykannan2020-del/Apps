@@ -2,15 +2,18 @@
 import fs from 'node:fs'; const r=(f,a,b)=>{const s=fs.readFileSync(f,'utf8'); if(!s.includes(a)) throw new Error(f+': '+a); fs.writeFileSync(f,s.replace(a,b))};
 r('src/lib/matrix.ts',"S.token = await getItem('inbox.token'); S.userId = await getItem('inbox.user');","S.server = 'http://localhost:9101'; S.token = 't'; S.userId = '@vijay:x';");
 r('src/app/_layout.tsx',"startPush(); startCalls(); startConns();","startConns(); walk();");
-r('src/assist/Today.tsx',"const look = useCallback(","(globalThis as any).__open = setOpen; const look = useCallback(");
 fs.appendFileSync('src/app/_layout.tsx',`
-import { setHomeTab, setAsking, finish, getData } from '@/assist/store'; import { askCalendar } from '@/assist/calendar'; import { startPlaces, placesOn } from '@/assist/places'; import { openDetail, openChat, backToList } from '@/lib/layout';
+import { setHomeTab, finish, getData } from '@/assist/store'; import { askCalendar } from '@/assist/calendar'; import { startPlaces } from '@/assist/places'; import { openDetail, openChat, openTask, openAsk, openHistory, backToList } from '@/lib/layout'; import { router as rt } from 'expo-router'; import { Dimensions as Dim } from 'react-native';
 const say = (m: string) => fetch('http://localhost:9101/assistant/api/walk', { method: 'POST', body: m }).catch(() => {});
-const poke2 = () => { const t = getData()?.tasks.find(x => x.id === 'd'); if (t) finish(t); };
 async function walk() {
   const w = (s: number) => new Promise(f => setTimeout(f, s * 1000)); const G: any = globalThis; const old = G.ErrorUtils?.getGlobalHandler?.(); G.ErrorUtils?.setGlobalHandler?.((e: any, f: boolean) => { say('JSERROR ' + e?.message); old?.(e, f); });
-  await w(5); say('SHOT today'); await w(25); (globalThis as any).__open?.('c'); await w(2); say('SHOT task'); await w(25); (globalThis as any).__open?.(null); await w(1); poke2(); await w(1); say('SHOT undo'); await w(25); setHomeTab('chats'); await w(2); say('SHOT chats'); await w(25); setHomeTab('feed'); await w(3); say('SHOT feed'); await w(25); setHomeTab('life'); await w(2); say('SHOT life'); await w(25);
-  setAsking(true); await w(3); say('SHOT ask'); await w(25); setAsking(false); await w(2); openDetail('/assistant'); await w(3); say('SHOT settings'); await w(25); openChat('!r1:x'); await w(3); say('SHOT chat'); await w(25); backToList(); setHomeTab('today'); await w(2);
-  try { say('calendar ' + await askCalendar()); } catch (e: any) { say('CALERROR ' + e?.message); } try { say('places ' + await startPlaces() + ' ' + await placesOn()); } catch (e: any) { say('LOCERROR ' + e?.message); } await w(2); say('SHOT today2'); await w(11); say('END');
+  const shot = async (n: string) => { const d = Dim.get('window'); await say('SIZE ' + Math.round(d.width) + 'x' + Math.round(d.height)); await say('SHOT ' + n); await w(9); };
+  const round = async (k: string) => {
+    setHomeTab('today'); await w(2); await shot(k + 'today'); openTask('c'); await w(3); await shot(k + 'task'); rt.back(); await w(2);
+    for (const x of ['chats', 'feed', 'life'] as const) { setHomeTab(x); await w(3); await shot(k + x); }
+    openChat('!r1:x'); await w(3); await shot(k + 'chat'); openAsk(); await w(4); await shot(k + 'ask'); rt.back(); await w(2); openDetail('/assistant'); await w(3); await shot(k + 'settings'); openDetail('/accounts'); await w(3); await shot(k + 'accounts'); backToList(); await w(2); openHistory(); await w(3); await shot(k + 'history'); rt.back(); await w(2);
+  };
+  await w(5); try { say('calendar ' + await askCalendar()); } catch (e: any) { say('CALERROR ' + e?.message); } try { say('places ' + await startPlaces()); } catch (e: any) { say('LOCERROR ' + e?.message); } await w(2);
+  await round('a-'); openChat('!r1:x'); await w(3); await say('FOLD'); await w(14); await shot('b-kept'); backToList(); await w(2); await round('b-'); openChat('!r2:x'); await w(2); await say('FOLD'); await w(14); await shot('c-closed'); const t = getData()?.tasks.find(x => x.id === 'd'); backToList(); if (t) finish(t); await w(1); await shot('c-undo'); say('END');
 }
 `);

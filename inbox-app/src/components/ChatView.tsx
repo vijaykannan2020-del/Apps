@@ -5,7 +5,6 @@ import { router } from 'expo-router';
 import { Image } from 'expo-image';
 import { Glass } from '@/components/Glass';
 import { startCall, callsAvailable } from '@/lib/calls';
-import { useStatusGutter } from '@/lib/layout';
 import * as Clipboard from 'expo-clipboard';
 import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
@@ -225,8 +224,29 @@ const Bubble = memo(function Bubble({ r, ev, first, last, recent, t, onLong, onR
   );
 });
 
-export function ChatView({ id, onBack, embedded, nativeActions }: { id: string; onBack?: () => void; embedded?: boolean; nativeActions?: boolean }) {
-  const v = useStore(); const t = useTheme(); const ins = useSafeAreaInsets(); const { width: winW, height } = useWindowDimensions(); const gut = useStatusGutter();
+/** Photo, name and what they are doing. Tap it for the chat's page. Used in Apple's bar and beside the list. */
+export function ChatWho({ r }: { r: Room }) {
+  useStore(); const t = useTheme(), n = netOf(r) || botNetOf(r);
+  const peer = !isGroup(r) ? others(r)[0] : undefined;
+  const seen = peer ? presenceText(peer) : '';
+  const sub = r.typing.length ? (isGroup(r) ? `${memberName(r, r.typing[0]).split(' ')[0]} is typing…` : 'typing…')
+    : isGroup(r) ? `${memberCount(r)} members${n ? ' · ' + NETS[n].label : ''}`
+    : seen ? (n ? `${seen} · ${NETS[n].label}` : seen) : n ? NETS[n].label : isPrivateRoom(r) ? 'Private chat' : '';
+  const showInfo = () => router.push({ pathname: '/info/[id]', params: { id: r.id } });
+  return (
+    <Pressable onPress={showInfo} accessibilityRole="button" accessibilityLabel={`${roomName(r)}. ${sub}`} style={styles.hInfo}>
+      <Avatar room={r} size={34} />
+      <View style={{ flexShrink: 1, marginLeft: 9, marginRight: 6 }}>
+        <Text numberOfLines={1} style={[styles.hName, { color: t.ink, fontFamily: FONT_TITLE, fontWeight: '700' }]}>{roomName(r)}{S.muted.has(r.id) ? '  🔕' : ''}</Text>
+        {!!sub && <Text numberOfLines={1} style={[styles.hSub, { color: r.typing.length || seen === 'online' ? t.accent : t.soft }]}>{sub}</Text>}
+      </View>
+    </Pressable>
+  );
+}
+
+/** `bar`: false when Apple's own bar is above this chat and shows who it is. */
+export function ChatView({ id, embedded, bar = true }: { id: string; embedded?: boolean; bar?: boolean }) {
+  const v = useStore(); const t = useTheme(); const ins = useSafeAreaInsets(); const { width: winW, height } = useWindowDimensions();
   const r = S.rooms.get(id);
   const [text, setText] = useState(S.drafts[id] || '');
   const [replyTo, setReplyTo] = useState<MEvent | null>(null); const [editing, setEditing] = useState<MEvent | null>(null);
@@ -293,12 +313,6 @@ export function ChatView({ id, onBack, embedded, nativeActions }: { id: string; 
 
   if (!r) return <View style={{ flex: 1, backgroundColor: t.bg, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator /></View>;
   const n = netOf(r) || botNetOf(r);
-  const peer = !isGroup(r) ? others(r)[0] : undefined;
-  const seen = peer ? presenceText(peer) : '';
-  const sub = r.typing.length ? (isGroup(r) ? `${memberName(r, r.typing[0]).split(' ')[0]} is typing…` : 'typing…')
-    : isGroup(r) ? `${memberCount(r)} members${n ? ' · ' + NETS[n].label : ''}`
-    : seen ? (n ? `${seen} · ${NETS[n].label}` : seen) : n ? NETS[n].label : isPrivateRoom(r) ? 'Private chat' : '';
-  const showInfo = () => router.push({ pathname: '/info/[id]', params: { id: r.id } });
 
   function onLong(ev: MEvent) { if (ev.redacted || ev.pending) return; Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); setMenu(ev); }
   function onChange(s: string) {
@@ -389,7 +403,7 @@ export function ChatView({ id, onBack, embedded, nativeActions }: { id: string; 
               ? <View style={styles.unreadLine}><View style={[styles.ul, { backgroundColor: t.line }]} /><Text style={{ color: t.soft, fontSize: 12, fontWeight: '600' }}>Unread messages</Text><View style={[styles.ul, { backgroundColor: t.line }]} /></View>
               : item.ev.type === 'm.call.invite' ? <CallRow r={r} ev={item.ev} t={t} v={v} />
               : <Bubble r={r} ev={item.ev} first={item.first} last={item.last} recent={item.recent} t={t} onLong={onLong} onReply={setReplyTo} onPhoto={setPhoto} width={width} fs={fs} v={v} />}
-          contentContainerStyle={{ paddingTop: 8, paddingBottom: ins.top + 70, paddingHorizontal: 10 }}
+          contentContainerStyle={{ paddingTop: 8, paddingBottom: ins.top + (bar ? 70 : 10), paddingHorizontal: 10 }}
           onEndReached={() => loadOlder(r)}
           onEndReachedThreshold={0.5}
           ListFooterComponent={r.loadingOlder ? <ActivityIndicator style={{ margin: 12 }} /> : undefined}
@@ -466,24 +480,15 @@ export function ChatView({ id, onBack, embedded, nativeActions }: { id: string; 
         </View>
       </KeyboardAvoidingView>
 
-      {/* glass header — controls stay on the left (the iPhone Duo's status pill sits top-right) */}
-      <View pointerEvents="none" style={[styles.statusFade, { height: ins.top + 60, backgroundColor: t.bg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.line }]} />
-      <View pointerEvents="box-none" style={[styles.header, { paddingTop: ins.top + 4, paddingRight: 12 + gut }]}>
-        {onBack && <Glass interactive style={styles.backBtn}><Pressable onPress={onBack} hitSlop={8} style={styles.backHit}><Ionicons name="chevron-back" size={26} color={t.ink} /></Pressable></Glass>}
-        <View style={styles.hCapsule}>
-          <Pressable onPress={showInfo} style={styles.hInfo}>
-            <Avatar room={r} size={34} />
-            <View style={{ flexShrink: 1, marginLeft: 9, marginRight: 6 }}>
-              <Text numberOfLines={1} style={[styles.hName, { color: t.ink, fontFamily: FONT_TITLE, fontWeight: '700' }]}>{roomName(r)}{S.muted.has(r.id) ? '  🔕' : ''}</Text>
-              {!!sub && <Text numberOfLines={1} style={[styles.hSub, { color: r.typing.length || seen === 'online' ? t.accent : t.soft }]}>{sub}</Text>}
-            </View>
-          </Pressable>
-        </View>
-        {isPrivateRoom(r) && callsAvailable && !nativeActions && <>
+      {!bar && <View pointerEvents="none" style={[styles.statusFade, { height: ins.top, backgroundColor: t.bg }]} />}
+      {bar && <><View pointerEvents="none" style={[styles.statusFade, { height: ins.top + 60, backgroundColor: t.bg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.line }]} />
+      <View pointerEvents="box-none" style={[styles.header, { paddingTop: ins.top + 4 }]}>
+        <View style={styles.hCapsule}><ChatWho r={r} /></View>
+        {isPrivateRoom(r) && callsAvailable && <>
           <Glass interactive style={styles.backBtn}><Pressable onPress={() => startCall(r, false).catch((e: any) => Alert.alert('Can’t call', e.message || ''))} hitSlop={6} style={styles.backHit} accessibilityLabel="Voice call"><Ionicons name="call" size={20} color={t.ink} /></Pressable></Glass>
           <Glass interactive style={styles.backBtn}><Pressable onPress={() => startCall(r, true).catch((e: any) => Alert.alert('Can’t call', e.message || ''))} hitSlop={6} style={styles.backHit} accessibilityLabel="Video call"><Ionicons name="videocam" size={22} color={t.ink} /></Pressable></Glass>
         </>}
-      </View>
+      </View></>}
 
       {/* message menu */}
       <Sheet visible={!!menu} onClose={() => setMenu(null)} title={menu ? bodyPreview(menu).slice(0, 80) : ''}>

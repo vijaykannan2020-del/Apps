@@ -7,7 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeInUp, FadeOutUp, useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import { Press } from './motion';
-import { useSides } from '@/lib/layout';
+import { useSides, useWide } from '@/lib/layout';
 import { FloatMenu } from './FloatMenu';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, FONT_TITLE, Theme } from '@/lib/theme';
@@ -17,8 +17,8 @@ import { ago, Btn, Card, Chip, Head, Note, TOPIC, topicColor, TopFade } from './
 const ON_X: Record<Topic | 'all', string> = { all: '(H1B OR USCIS OR "Team India" OR Kollywood)', immigration: '(H1B OR USCIS OR "L-1 visa")', cricket: '("Team India" OR IPL OR BCCI)', movies: '(Kollywood OR "Tamil cinema")', politics: '("Tamil Nadu" politics)' };
 const meta = (s: Story) => `${s.source} · ${ago(s.at)}${s.more ? ` · ${s.more} more` : ''}`;
 /** Three shapes, so the page has a rhythm: a big lead, a photo card, and a short row. */
-function Item({ s, t, i, onOpen, onAct }: { s: Story; t: Theme; i: number; onOpen: () => void; onAct: (a: 'more' | 'less') => void }) {
-  const [broken, setBroken] = useState(false), [said, setSaid] = useState(''); const photo = !!s.img && !broken, shape = !photo || s.brief?.means ? (photo ? 'card' : 'row') : i % 5 === 0 ? 'lead' : i % 5 === 2 ? 'card' : 'row';
+function Item({ s, t, i, tile, onOpen, onAct }: { tile?: boolean; s: Story; t: Theme; i: number; onOpen: () => void; onAct: (a: 'more' | 'less') => void }) {
+  const [broken, setBroken] = useState(false), [said, setSaid] = useState(''); const photo = !!s.img && !broken, shape = tile ? 'card' : !photo || s.brief?.means ? (photo ? 'card' : 'row') : i % 5 === 0 ? 'lead' : i % 5 === 2 ? 'card' : 'row';
   const items = [{ title: 'More like this', icon: 'plus.circle', run: () => { setSaid('You will see more like this'); onAct('more'); } }, { title: 'Less like this', icon: 'minus.circle', run: () => { setSaid('You will see less like this'); onAct('less'); } }, { title: 'Share', icon: 'square.and.arrow.up', run: () => { Share.share({ url: s.link, message: s.title }).catch(() => {}); } }, { title: 'Search on X', icon: 'magnifyingglass', run: () => { Linking.openURL('https://x.com/search?q=' + encodeURIComponent(s.title.split(' ').slice(0, 7).join(' '))).catch(() => {}); } }];
   const more = (c: string) => <FloatMenu label="More or less like this, share" items={items}><View style={{ width: 44, height: 40, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="ellipsis-horizontal" size={20} color={c} /></View></FloatMenu>;
   const topic = <Text style={{ color: topicColor(s.topic, t.dark), fontSize: 14, fontWeight: '700' }}>{TOPIC[s.topic]}</Text>, img = (style: object) => <Image source={s.img} onError={() => setBroken(true)} recyclingKey={s.id} style={[{ backgroundColor: t.fill }, style]} contentFit="cover" transition={260} />;
@@ -39,8 +39,8 @@ function Item({ s, t, i, onOpen, onAct }: { s: Story; t: Theme; i: number; onOpe
       {photo && img({ width: 96, height: 96, borderRadius: 18 })}
     </Press>);
   return (
-    <Press {...p} style={{ marginHorizontal: 16, marginBottom: 14, borderRadius: 26, overflow: 'hidden', backgroundColor: t.surface }}>
-      {img({ width: '100%', aspectRatio: 16 / 9 })}
+    <Press {...p} style={[{ borderRadius: 26, overflow: 'hidden', backgroundColor: t.surface }, tile ? { flex: 1 } : { marginHorizontal: 16, marginBottom: 14 }]}>
+      {photo && img({ width: '100%', aspectRatio: 16 / 9 })}
       <View style={{ padding: 16, paddingBottom: 6, paddingRight: 8, gap: 5 }}>{topic}
         <Text style={{ color: s.opened ? t.soft : t.ink, fontFamily: FONT_TITLE, fontWeight: '700', fontSize: 20, lineHeight: 26 }}>{s.title}</Text>
         {s.brief?.means ? <Text style={{ color: t.ink, fontSize: 15, lineHeight: 22 }}><Text style={{ fontWeight: '700' }}>For you: </Text>{s.brief.means}{s.brief.act ? ' ' + s.brief.act : ''}</Text> : !!s.sum && <Text numberOfLines={2} style={{ color: t.soft, fontSize: 15, lineHeight: 21 }}>{s.sum}</Text>}
@@ -49,7 +49,7 @@ function Item({ s, t, i, onOpen, onAct }: { s: Story; t: Theme; i: number; onOpe
 }
 let kept: { topic: Topic | 'all'; items: Story[]; end: boolean; at: number; next: number } | null = null; // so changing tabs keeps your place
 export function Feed() {
-  const t = useTheme(); const [topic, setTopic] = useState<Topic | 'all'>(kept?.topic || 'all'), [items, setItems] = useState<Story[]>(kept?.items || []), [end, setEnd] = useState(kept?.end || false), [busy, setBusy] = useState(false), [pull, setPull] = useState(false), [err, setErr] = useState(''), [fresh, setFresh] = useState(0), [upd, setUpd] = useState(0); const ins = useSafeAreaInsets(), side = useSides(), { tab } = useAssist(); const at = useRef(kept?.next || 0);
+  const t = useTheme(); const [topic, setTopic] = useState<Topic | 'all'>(kept?.topic || 'all'), [items, setItems] = useState<Story[]>(kept?.items || []), [end, setEnd] = useState(kept?.end || false), [busy, setBusy] = useState(false), [pull, setPull] = useState(false), [err, setErr] = useState(''), [fresh, setFresh] = useState(0), [upd, setUpd] = useState(0); const ins = useSafeAreaInsets(), side = useSides(), wide = useWide(), { tab } = useAssist(); const at = useRef(kept?.next || 0);
   const turn = useRef(0), loading = useRef(false), top = useRef<FlatList<Story>>(null);
   const load = useCallback(async (k: Topic | 'all', from: Story[]) => {
     const me = ++turn.current; loading.current = true; setBusy(true); setErr('');
@@ -77,7 +77,7 @@ export function Feed() {
   };
   return (
     <View style={{ flex: 1 }}>
-      <Animated.FlatList ref={top as any} data={items} keyExtractor={s => s.id} onScroll={onScroll} scrollEventThrottle={16} renderItem={({ item, index }) => <Item i={index} s={item} t={t} onOpen={() => open(item)} onAct={a => signal(item.id, a)} />}
+      <Animated.FlatList key={wide ? 'two' : 'one'} numColumns={wide ? 2 : 1} columnWrapperStyle={wide ? { gap: 14, paddingHorizontal: 16, marginBottom: 14 } : undefined} ref={top as any} data={items} keyExtractor={s => s.id} onScroll={onScroll} scrollEventThrottle={16} renderItem={({ item, index }) => <Item tile={wide} i={index} s={item} t={t} onOpen={() => open(item)} onAct={a => signal(item.id, a)} />}
         ListHeaderComponent={<View style={{ marginBottom: 8 }}>
       <View style={{ paddingHorizontal: 16 }}><Head title="Feed" sub={upd ? (Date.now() - upd < 9e4 ? "Updated just now" : `Updated ${ago(upd)} ago`) : undefined} /></View>
       <View><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 8, gap: 8 }}>

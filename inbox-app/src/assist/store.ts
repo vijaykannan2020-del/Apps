@@ -19,12 +19,11 @@ export type HomeTab = 'today' | 'chats' | 'feed' | 'life';
 
 // 'wait': the server part is not there yet (or no network). 'no': this login is not the owner, so only chats are shown.
 let undo: { id: string; text: string } | null = null, undoT: ReturnType<typeof setTimeout> | undefined;
-let data: Data | null = null, phase: 'load' | 'ok' | 'wait' | 'no' = 'load', tab: HomeTab = 'today', asking = false, ver = 0;
+let data: Data | null = null, phase: 'load' | 'ok' | 'wait' | 'no' = 'load', tab: HomeTab = 'today', ver = 0;
 const subs = new Set<() => void>(), emit = () => { ver++; subs.forEach(f => f()); };
-export function useAssist() { useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f); }; }, () => ver, () => ver); return { data, phase, tab, asking, undo }; }
+export function useAssist() { useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f); }; }, () => ver, () => ver); return { data, phase, tab, undo }; }
 export const getData = () => data;
 export const setHomeTab = (t: HomeTab) => { if (t !== tab) { tab = t; emit(); } };
-export const setAsking = (v: boolean) => { if (v !== asking) { asking = v; emit(); } };
 export const poke = emit;
 
 const P = '/assistant/api', KEY = 'assist.state.v1';

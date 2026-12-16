@@ -4,12 +4,13 @@
     "slug": "my-inbox",
     "scheme": "myinbox",
     "version": "1.0.0",
-    "orientation": "portrait",
+    "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
-    "runtimeVersion": "6",
+    "runtimeVersion": "7",
     "ios": {
       "supportsTablet": true,
+      "requireFullScreen": false,
       "bundleIdentifier": "com.vijaykannan.myinbox",
       "infoPlist": {
         "NSPhotoLibraryUsageDescription": "Inbox lets you send photos from your library.",

@@ -1,15 +1,15 @@
 // Small shared pieces for the assistant's screens, in Inbox's own look.
 import { ReactNode } from 'react';
-import { View, Text, Pressable, StyleSheet, StyleProp, ViewStyle, ActivityIndicator } from 'react-native';
+import { View, Text, Pressable, StyleSheet, StyleProp, ViewStyle, ActivityIndicator, RefreshControl } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { S } from '@/lib/matrix';
 import { useTheme, Theme, FONT_TITLE } from '@/lib/theme';
 import { Glass } from '@/components/Glass';
-import { openDetail, getRootTop } from '@/lib/layout';
+import { openDetail, useSides, useWide } from '@/lib/layout';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Area, Task, Topic } from './store';
 import { ClockShade, Press } from './motion';
-import type { SharedValue } from 'react-native-reanimated';
+import Animated, { SharedValue, useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
 
 export type IconName = React.ComponentProps<typeof Ionicons>['name'];
 export const AREA: Record<Area, { icon: IconName; label: string }> = { work: { icon: 'briefcase-outline', label: 'Work' }, kids: { icon: 'school-outline', label: 'Kids' }, home: { icon: 'home-outline', label: 'Home' }, movie: { icon: 'film-outline', label: 'Movies' }, travel: { icon: 'airplane-outline', label: 'Travel' }, other: { icon: 'ellipse-outline', label: 'To do' } };
@@ -27,9 +27,9 @@ export const isLate = (t: Task) => !!t.due && t.status === 'open' && (t.allDay ?
 export const ago = (n: number) => { const m = Math.max(1, Math.round((Date.now() - n) / 6e4)); return m < 60 ? `${m} min` : m < 1440 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} d`; };
 
 export function Head({ title, sub }: { title: string; sub?: string }) {
-  const t = useTheme(), ins = useSafeAreaInsets(); const top = getRootTop() >= 0 ? Math.min(ins.top, getRootTop()) : ins.top;
+  const t = useTheme(), ins = useSafeAreaInsets();
   return (
-    <View style={[st.head, { paddingTop: top + 10, paddingRight: 2 }]}>
+    <View style={[st.head, { paddingTop: ins.top + 10, paddingRight: 2 }]}>
       <View style={{ flex: 1 }}>
         <Text accessibilityRole="header" style={{ color: t.ink, fontFamily: FONT_TITLE, fontWeight: '700', fontSize: 34, letterSpacing: -0.5 }}>{title}</Text>
         {!!sub && <Text style={{ color: t.soft, fontSize: 14, marginTop: 1 }}>{sub}</Text>}
@@ -49,8 +49,17 @@ export function Me() {
   );
 }
 /** Keeps what scrolls under the clock readable. Comes after the scroll view, so iOS still finds that first (the tab bar follows it). */
-export function TopFade({ y }: { y: SharedValue<number> }) { const ins = useSafeAreaInsets(); return <ClockShade y={y} height={getRootTop() >= 0 ? Math.min(ins.top, getRootTop()) : ins.top} />; }
-export { Page } from './Grow';
+export function TopFade({ y }: { y: SharedValue<number> }) { const ins = useSafeAreaInsets(); return <ClockShade y={y} height={ins.top} />; }
+export { Page, Body } from './Grow';
+const AScroll = Animated.ScrollView;
+/** One page on a phone. With room (Duo unfolded, landscape) two sides that scroll by themselves and meet in the middle, at the fold. */
+export function Two({ a, b, pull, onPull }: { a: ReactNode; b: ReactNode; pull: boolean; onPull: () => void }) {
+  const t = useTheme(), ins = useSafeAreaInsets(), side = useSides(), wide = useWide(), y = useSharedValue(0), onScroll = useAnimatedScrollHandler(e => { y.value = e.contentOffset.y; });
+  const pane = (left: boolean, right: boolean, main: boolean, body: ReactNode) => (
+    <AScroll onScroll={main ? onScroll : undefined} scrollEventThrottle={16} style={{ flex: 1 }} showsVerticalScrollIndicator={false} refreshControl={main ? <RefreshControl refreshing={pull} onRefresh={onPull} tintColor={t.soft} /> : undefined}
+      contentContainerStyle={{ paddingLeft: left ? 16 + side.left : 14, paddingRight: right ? 16 + side.right : 14, paddingBottom: ins.bottom + 28, paddingTop: main ? 0 : ins.top }}>{body}</AScroll>);
+  return <View style={{ flex: 1 }}>{wide ? <View style={{ flex: 1, flexDirection: 'row' }}>{pane(true, false, true, a)}{pane(false, true, false, b)}</View> : pane(true, true, true, <>{a}{b}</>)}<TopFade y={y} /></View>;
+}
 export const Title = ({ children, right }: { children: ReactNode; right?: ReactNode }) => { const t = useTheme(); return <View style={st.titleRow}><Text accessibilityRole="header" style={{ color: t.ink, fontFamily: FONT_TITLE, fontWeight: '700', fontSize: 21, flex: 1 }}>{children}</Text>{right}</View>; };
 export const Card = ({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) => { const t = useTheme(); return <View style={[{ backgroundColor: t.surface, borderRadius: 26, overflow: 'hidden' }, style]}>{children}</View>; };
 export function Btn({ label, onPress, main, icon, busy, danger, style }: { label: string; onPress: () => void; main?: boolean; icon?: IconName; busy?: boolean; danger?: boolean; style?: StyleProp<ViewStyle> }) {
