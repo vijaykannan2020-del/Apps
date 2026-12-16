@@ -5,7 +5,7 @@ import { openChat, openDetail, useLayout, getRootTop } from '@/lib/layout';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import ReanimatedSwipeable, { SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { S, Room, MEvent, Net, NETS, visibleRooms, roomName, preview, fmtTime, isUnread, isGroup, isPinned, isArchived, netOf,
   lastMine, setTag, setMarkedUnread, markRead, setMuted, setReminder, dueReminders, searchMessages, bodyPreview, memberName,
   startWhatsAppChat, others , callSummary } from '@/lib/matrix';
@@ -75,7 +75,7 @@ const Row = memo(function Row({ r, t, open, onMore, selected, fs, compact, edge 
 });
 
 /** The full chat list. In the new look it lives behind "Everything else" (a sheet on phones) and "All chats" on the open Duo. */
-export function ChatList({ tab, onTab, embedded = false, onClose, focusSearch = false }: { tab: Tab; onTab: (t: Tab) => void; embedded?: boolean; onClose?: () => void; focusSearch?: boolean }) {
+export function ChatList({ tab, onTab, embedded = false, onClose, focusSearch = false, home }: { tab: Tab; onTab: (t: Tab) => void; embedded?: boolean; onClose?: () => void; focusSearch?: boolean; home?: React.ReactNode }) {
   const v = useStore(); const t = useTheme(); const ins = useSafeAreaInsets(); const { width, height: winH } = useWindowDimensions();
   const gut = useStatusGutter();
   const { single: collapsed, current } = useLayout();
@@ -107,17 +107,18 @@ export function ChatList({ tab, onTab, embedded = false, onClose, focusSearch = 
     if (kind === 'groups') list = list.filter(isGroup);
     const qq = q.trim().toLowerCase();
     if (qq) list = inTab.filter(r => roomName(r).toLowerCase().includes(qq) || others(r).some(id => memberName(r, id).toLowerCase().includes(qq)));
-    list.sort((a, b) => (Number(isPinned(b)) - Number(isPinned(a))) || b.lastTs - a.lastTs);
+    const waits = (r: Room) => Number(!!home && isUnread(r) && !S.muted.has(r.id)); // in the assistant's Chats tab, people waiting come first
+    list.sort((a, b) => (waits(b) - waits(a)) || (Number(isPinned(b)) - Number(isPinned(a))) || b.lastTs - a.lastTs);
     const counts: Record<string, number> = {};
     for (const n of Object.keys(NETS)) counts[n] = all.filter(r => netOf(r) === n && isUnread(r) && !isArchived(r)).length;
     counts.all = all.filter(r => isUnread(r) && !isArchived(r)).length;
     return { list, counts, archCount: inTab.filter(isArchived).length };
-  }, [v, tab, kind, q, archived]);
+  }, [v, tab, kind, q, archived, !!home]);
 
 
   if (!S.token) return null;
   const open = (id: string) => { onClose?.(); setTimeout(() => openChat(id), onClose ? 250 : 0); };
-  const title = archived ? 'Archived' : onClose ? 'Everything else' : embedded ? 'All chats' : tab === 'all' ? 'Inbox' : NETS[tab].label;
+  const title = archived ? 'Archived' : onClose ? 'Everything else' : embedded ? 'All chats' : tab === 'all' ? (home ? 'Chats' : 'Inbox') : NETS[tab].label;
   const starredView = kind === 'starred' && !archived && !q;
   const compact = false;
 
@@ -128,6 +129,13 @@ export function ChatList({ tab, onTab, embedded = false, onClose, focusSearch = 
         {archived && <Pressable onPress={() => setArchived(false)} hitSlop={12}><Ionicons name="chevron-back" size={30} color={t.ink} /></Pressable>}
         <Text style={[styles.title, { color: t.ink }]}>{title}</Text>
         {!archived && !embedded && <ConnDots />}
+        {!!home && !archived && <View style={{ marginLeft: 'auto', flexDirection: 'row', alignItems: 'center' }}>
+          {(Object.keys(NETS) as Net[]).map(n => { const on = tab === n; return (
+            <Pressable key={n} onPress={() => { Haptics.selectionAsync().catch(() => {}); onTab(on ? 'all' : n); }} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={on ? 'Show all chats' : `Only ${NETS[n].label}`} style={{ width: 40, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+              {n === 'messenger' ? <MaterialCommunityIcons name="facebook-messenger" size={22} color={on ? t.accent : t.soft} /> : <Ionicons name={n === 'whatsapp' ? 'logo-whatsapp' : 'logo-instagram'} size={22} color={on ? t.accent : t.soft} />}
+            </Pressable>); })}
+          {home}
+        </View>}
         {onClose && <Pressable onPress={onClose} hitSlop={10} style={{ marginLeft: 'auto', minHeight: 44, justifyContent: 'center' }}><Text style={{ color: t.accent, fontWeight: '600', fontSize: 16 }}>Close</Text></Pressable>}
       </View>}
       {!archived && !embedded && <ConnBanner />}
@@ -179,7 +187,7 @@ export function ChatList({ tab, onTab, embedded = false, onClose, focusSearch = 
     <View style={{ flex: 1 }}>
       {starredView ? (
         <FlatList data={S.starred} keyExtractor={x => x.event} ListHeaderComponent={header} extraData={v}
-          contentContainerStyle={{ paddingBottom: ins.bottom + 16 + (collapsed && !embedded ? SWITCHER_SPACE : 0) }}
+          contentContainerStyle={{ paddingBottom: ins.bottom + 16 + (collapsed && !embedded && !home ? SWITCHER_SPACE : 0) }}
           ListEmptyComponent={<Text style={[styles.emptyTxt, { color: t.soft, textAlign: 'center', paddingTop: 40, paddingHorizontal: 30 }]}>No starred messages yet. Long-press a message → Star.</Text>}
           renderItem={({ item: x }) => {
             const r = S.rooms.get(x.room); if (!r) return null;
@@ -204,12 +212,12 @@ export function ChatList({ tab, onTab, embedded = false, onClose, focusSearch = 
                 : <Text style={[styles.emptyTxt, { color: t.soft }]}>{kind === 'unread' ? 'All caught up ✓' : 'No chats yet'}</Text>}
             </View>
           )}
-          contentContainerStyle={{ paddingBottom: ins.bottom + 16 + (collapsed && !embedded ? SWITCHER_SPACE : 0) }}
+          contentContainerStyle={{ paddingBottom: ins.bottom + 16 + (collapsed && !embedded && !home ? SWITCHER_SPACE : 0) }}
           keyboardDismissMode="on-drag" initialNumToRender={14} windowSize={11}
         />
       )}
       {/* Duo open: these live in iOS's native side bar instead (DuoBar). */}
-      {collapsed && !embedded && <AppSwitcher current={tab} counts={counts} onSelect={k => k === 'accounts' ? openDetail('/accounts') : onTab(k)} />}
+      {collapsed && !embedded && !home && <AppSwitcher current={tab} counts={counts} onSelect={k => k === 'accounts' ? openDetail('/accounts') : onTab(k)} />}
     </View>
   );
 

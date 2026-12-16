@@ -6,6 +6,7 @@ import { Stack, usePathname, router } from 'expo-router';
 import { useImage } from 'expo-image';
 import { useLayout, setListTab, openDetail, ListTab } from '@/lib/layout';
 import { useTheme } from '@/lib/theme';
+import { setHomeTab } from '@/assist/store';
 
 export type DuoActions = { onVideo?: () => void; onCall?: () => void; onInfo?: () => void };
 
@@ -23,7 +24,7 @@ export function DuoBar({ actions }: { actions?: DuoActions }) {
   const on = '#0A84FF', off = t.ink;
   const tabBtn = (img: any, label: string, k: ListTab) => {
     const sel = !onAccounts && tab === k;
-    return <Stack.Toolbar.Button image={img} iconRenderingMode="template" tintColor={sel ? on : off} accessibilityLabel={label} selected={sel} onPress={() => { setListTab(k); if (onAccounts) { try { router.dismissTo('/'); } catch { router.navigate('/'); } } }} />;
+    return <Stack.Toolbar.Button image={img} iconRenderingMode="template" tintColor={sel ? on : off} accessibilityLabel={label} selected={sel} onPress={() => { setListTab(k); setHomeTab('chats'); if (onAccounts || path === '/assistant') { try { router.dismissTo('/'); } catch { router.navigate('/'); } } }} />;
   };
   return (
     <Stack.Toolbar>

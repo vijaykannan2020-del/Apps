@@ -15,6 +15,9 @@ import { Banner } from '@/components/Banner';
 import { startPush } from '@/lib/push';
 import { startCalls } from '@/lib/calls';
 import { startConns } from '@/lib/conn';
+import { startAssist, stopAssist } from '@/assist/store';
+import { stopPlaces } from '@/assist/places'; // iOS can wake the app for a place: the task must exist at start
+import { AskSheet } from '@/assist/AskSheet';
 import { CallPill } from '@/components/CallPill';
 import { Sidebar } from '@/components/Sidebar';
 import { LoginScreen } from '@/components/LoginScreen';
@@ -25,6 +28,8 @@ export default function RootLayout() {
   useFonts({ SpaceGrotesk_600SemiBold, SpaceGrotesk_700Bold }); // titles; system font until loaded
   const [loaded, setLoaded] = useState(false);
   useEffect(() => { restore().finally(() => { setLoaded(true); if (S.token) { startPush(); startCalls(); startConns(); } }); }, []);
+  const signedIn = loaded && !!S.token;
+  useEffect(() => { if (signedIn) { startAssist(); return () => { stopAssist(); stopPlaces(); }; } }, [signedIn]);
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: t.bg }}>
       <SafeAreaProvider>
@@ -38,6 +43,7 @@ export default function RootLayout() {
         )}
         {loaded && !!S.token && <Banner />}
         {loaded && !!S.token && <CallPill />}
+        {loaded && !!S.token && <AskSheet />}
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

@@ -24,3 +24,7 @@
 - v51: Home card scrolls through all new messages; links and Instagram posts tappable on the card
 - v52: card shows Instagram reels/posts as a clean label + Open in Instagram button
 - v53: chats open at the newest message (incl. from notifications) and follow new ones; composer sits on the keyboard
+- v54: THE ASSISTANT (runtimeVersion 5, needs a new TestFlight build; older installs get nothing over the air). Home = Today / Chats / middle "Tell me anything" / Feed / Life (src/assist/). Only for the server's owner: the server answers 403 to anyone else and they keep the Deck home.
+  - Server part: assistant/server (container assistant-api, /opt/assistant, own auto-update), reached at /assistant/api. Claude runs there with no tools, on the owner's Forge sign-in or an own API key.
+  - store.ts = data and calls, calendar.ts = Apple Calendar (Exchange/Outlook calendars are sent as Busy only), places.ts + placesCore.ts = background location, worked out on the phone (only "leave:home:wk 8:10" lines are sent), Suggest.tsx = reply ideas in a chat (off until switched on).
+  - This repo is public: never put names, addresses, calendar links, emails or tokens in it.

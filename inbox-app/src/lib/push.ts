@@ -5,7 +5,8 @@ import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { S, api, visibleRooms, isUnread, isArchived, setupRoom, Net } from '@/lib/matrix';
-import { openChat } from '@/lib/layout';
+import { openChat, backToList } from '@/lib/layout';
+import { refresh, setHomeTab } from '@/assist/store';
 
 export const IOS_APP = 'com.vijaykannan.myinbox';
 const PUSH_URL = 'http://pushgw:8080/_matrix/push/v1/notify';
@@ -14,7 +15,8 @@ export const pushCapable = Platform.OS === 'ios' && Device.isDevice && Constants
 
 // While the app is open, our own in-app banner shows new messages — don't double up.
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({ shouldShowBanner: false, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: true }),
+  // The assistant's own reminders have no in-app banner, so those do show.
+  handleNotification: async n => ({ shouldShowBanner: ((n.request.content.data as any)?.body?.screen || (n.request.trigger as any)?.payload?.body?.screen) === 'today', shouldShowList: true, shouldPlaySound: false, shouldSetBadge: true }),
 });
 
 export const apnsApi = {
@@ -80,6 +82,7 @@ export function startPush() {
     // "Instagram disconnected" alert: open that app's login chat.
     const req: any = r?.notification.request; const extra: any = req?.content?.data?.body || req?.trigger?.payload?.body || {};
     const conn = extra.screen === 'connections' && extra.net ? setupRoom(extra.net as Net) : null;
+    if (extra.screen === 'today') { if (key === lastHandled) return; lastHandled = key; setTimeout(() => { setHomeTab('today'); backToList(); refresh(); }, coldStart ? 900 : 0); return; }
     const room = roomOf(r) || conn?.id;
     if (!room || key === lastHandled) return;
     lastHandled = key;

@@ -36,6 +36,7 @@ function DetailStack() {
       <Stack.Screen name="info/[id]" />
       <Stack.Screen name="media/[id]" />
       <Stack.Screen name="accounts" options={{ animation: anim, gestureEnabled: wideSingle }} />
+      <Stack.Screen name="assistant" options={{ animation: anim, gestureEnabled: wideSingle }} />
       <Stack.Screen name="call" options={{ presentation: 'fullScreenModal', gestureEnabled: false, animation: 'fade' }} />
     </Stack>
   );

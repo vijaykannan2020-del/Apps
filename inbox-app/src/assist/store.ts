@@ -1,0 +1,49 @@
+// The assistant's data on the phone: a copy of what your server knows, plus the calls to change it.
+import { useSyncExternalStore } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { api, S } from '@/lib/matrix';
+
+export type Area = 'work' | 'kids' | 'home' | 'movie' | 'travel' | 'other';
+export type Task = { id: string; title: string; kind: 'todo' | 'reply' | 'bill' | 'idea'; area: Area; due: number | null; allDay: boolean; notes: string; place: string; ask: string; choices: string[]; question: string; draft: string; why: string; link: string; source: { type: string; label: string }; status: 'open' | 'done' | 'no'; doneAt?: number };
+export type Ev = { id: string; start: number; end: number; allDay: boolean; title: string; place: string; cal: string; busy: boolean; src: string };
+export type Suggestion = { id: string; text: string; why: string; area: Area; link: string };
+export type Fact = { id: string; key?: string; text: string; level: 'habit' | 'guess'; status: string; evidence: string };
+export type Settings = { tz: string; sees: Record<'calendar' | 'gmail' | 'places' | 'chats', boolean>; maxSuggestions: number; dailyAuto: number; used: number; leaveAlerts: boolean; claude: { ok: boolean; from: string; error: string }; ownKey: boolean; gmail: { user: string; at: number; error: string } | null; ics: { id: string; name: string; busy: boolean; ok?: boolean; error?: string }[]; feeds: { topic: string; name: string; url: string }[]; sources: { topic: string; name: string; ok?: boolean; n?: number; error?: string }[] };
+export type Data = { tasks: Task[]; events: Ev[]; suggestions: Suggestion[]; facts: Fact[]; settings: Settings; mix: Record<Topic, number>; now: number };
+export type Topic = 'immigration' | 'cricket' | 'movies' | 'politics';
+export type Story = { id: string; topic: Topic; source: string; title: string; sum: string; link: string; img: string; at: number; tags: string[]; more: number; opened: boolean; brief: { matters: number; means: string; date: string | null; act: string } | null };
+export type HomeTab = 'today' | 'chats' | 'feed' | 'life';
+
+// 'wait': the server part is not there yet (or no network). 'no': this login is not the owner, so only chats are shown.
+let data: Data | null = null, phase: 'load' | 'ok' | 'wait' | 'no' = 'load', tab: HomeTab = 'today', asking = false, ver = 0;
+const subs = new Set<() => void>(), emit = () => { ver++; subs.forEach(f => f()); };
+export function useAssist() { useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f); }; }, () => ver, () => ver); return { data, phase, tab, asking }; }
+export const getData = () => data;
+export const setHomeTab = (t: HomeTab) => { if (t !== tab) { tab = t; emit(); } };
+export const setAsking = (v: boolean) => { if (v !== asking) { asking = v; emit(); } };
+export const poke = emit;
+
+const P = '/assistant/api', KEY = 'assist.state.v1';
+const isState = (x: any): x is Data => !!x && Array.isArray(x.tasks) && Array.isArray(x.events) && !!x.settings;
+function take(x: any) { const s = isState(x) ? x : isState(x?.state) ? x.state : null; if (s) { data = s; phase = 'ok'; emit(); AsyncStorage.setItem(KEY, JSON.stringify(s)).catch(() => {}); AsyncStorage.setItem('assist.who', S.userId || '').catch(() => {}); } return x; }
+export async function call<T = any>(path: string, body?: unknown): Promise<T> { return take(await api(body === undefined ? 'GET' : 'POST', P + path, body)); }
+export async function refresh() {
+  try { await Promise.race([call('/state'), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 15e3))]); }
+  catch (e: any) { phase = e?.status === 403 ? 'no' : data ? 'ok' : phase === 'no' ? 'no' : 'wait'; if (phase === 'no') { data = null; AsyncStorage.multiRemove([KEY, 'assist.talk']).catch(() => {}); AsyncStorage.setItem('assist.not', S.userId || '').catch(() => {}); } emit(); }
+  return phase;
+}
+let timer: ReturnType<typeof setInterval> | null = null;
+export async function startAssist() {
+  if (timer) return;
+  timer = setInterval(() => { if (phase !== 'no') refresh(); }, 90e3);
+  try { if (S.userId && (await AsyncStorage.getItem('assist.not')) === S.userId) { phase = 'no'; emit(); } } catch {}
+  try { if ((await AsyncStorage.getItem('assist.who')) === S.userId) { const c = JSON.parse((await AsyncStorage.getItem(KEY)) || 'null'); if (!data && isState(c)) { data = c; phase = 'ok'; emit(); } } } catch {}
+  await refresh();
+}
+export async function stopAssist() { if (timer) clearInterval(timer); timer = null; data = null; phase = 'load'; tab = 'today'; await AsyncStorage.multiRemove([KEY, 'assist.who', 'assist.talk']).catch(() => {}); emit(); }
+/** Change a task on screen at once, then on the server. */
+export async function setTask(id: string, patch: Partial<Task> & { later?: number }) {
+  const before = data; if (data) { data = { ...data, tasks: data.tasks.map(t => (t.id === id ? { ...t, ...patch, doneAt: patch.status && patch.status !== 'open' ? Date.now() : t.doneAt } : t)) }; emit(); }
+  try { await call('/task/set', { id, ...patch }); } catch (e) { data = before; emit(); throw e; }
+}
+export const errText = (e: any) => (e?.status === 502 || e?.status === 404 ? 'The assistant on your server is not answering yet.' : e?.status ? e.message : 'No connection. Try again.');

@@ -1,0 +1,119 @@
+// Home: everything that needs you, your day as a line of time, and one or two ideas.
+import { useCallback, useEffect, useState } from 'react';
+import { View, Text, Pressable, ScrollView, RefreshControl, Alert, Linking } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
+import { useStore, useTheme, FONT_TITLE } from '@/lib/theme';
+import { waitingRooms } from '@/components/Deck';
+import { Avatar } from '@/components/Avatar';
+import { roomName, preview, fmtTime } from '@/lib/matrix';
+import { openChat, openDetail } from '@/lib/layout';
+import { call, errText, refresh, setHomeTab, setTask, Task, Ev, useAssist } from './store';
+import { AREA, areaColor, Btn, Card, clockText, dayStart, addDays, Head, IconName, isLate, Note, Title, whenText } from './bits';
+import { TaskSheet } from './TaskSheet';
+import { askCalendar, calendarAllowed, syncCalendar } from './calendar';
+import { namePlace, placeGuess, placesOn, startPlaces, syncPlaces } from './places';
+
+export function TaskRow({ x, last, onOpen }: { x: Task; last?: boolean; onOpen: () => void }) {
+  const t = useTheme(), done = x.status !== 'open', sub = x.ask || (x.kind === 'reply' ? 'Reply ready to check' : [whenText(x), x.place].filter(Boolean).join(' · ') || AREA[x.area].label);
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', borderBottomWidth: last ? 0 : 0.5, borderBottomColor: t.line }}>
+      <Pressable onPress={() => { Haptics.selectionAsync().catch(() => {}); setTask(x.id, { status: done ? 'open' : 'done' }).catch(e => Alert.alert('That did not work', errText(e))); }} accessibilityRole="checkbox" accessibilityState={{ checked: done }} accessibilityLabel={`Done: ${x.title}`} style={{ width: 52, minHeight: 62, alignItems: 'center', justifyContent: 'center' }}>
+        <Ionicons name={done ? 'checkmark-circle' : 'ellipse-outline'} size={25} color={done ? t.accent : t.soft} />
+      </Pressable>
+      <Pressable onPress={onOpen} accessibilityRole="button" style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11, paddingRight: 14 }}>
+        <View style={{ flex: 1 }}>
+          <Text numberOfLines={2} style={{ color: done ? t.soft : t.ink, fontSize: 16, lineHeight: 21, fontWeight: '600', textDecorationLine: done ? 'line-through' : 'none' }}>{x.title}</Text>
+          {!done && <Text numberOfLines={1} style={{ color: x.ask ? t.accent : isLate(x) ? t.red : t.soft, fontSize: 14, marginTop: 1 }}>{isLate(x) && !x.ask ? 'Late · ' : ''}{sub}</Text>}
+        </View>
+        <Ionicons name={x.kind === 'reply' ? 'create-outline' : AREA[x.area].icon} size={19} color={areaColor(x.area, t.dark)} />
+      </Pressable>
+    </View>
+  );
+}
+export type Slot = { key: string; at: number; end?: number; title: string; sub: string; icon: IconName; color: string; task?: Task; past: boolean };
+/** Events and timed tasks of one day. Work meetings that touch are shown as one busy block. */
+export function slots(day: number, events: Ev[], tasks: Task[], dark: boolean): Slot[] {
+  const to = addDays(day, 1), now = Date.now(), out: Slot[] = []; let busy: { a: number; b: number; n: number } | null = null;
+  const put = () => { if (busy) out.push({ key: 'b' + busy.a, at: busy.a, end: busy.b, title: busy.n > 1 ? `${busy.n} work meetings` : 'Work meeting', sub: `${clockText(busy.a)} to ${clockText(busy.b)}`, icon: 'briefcase-outline', color: areaColor('work', dark), past: busy.b < now }); busy = null; };
+  for (const e of events.filter(e => e.end > day && e.start < to).sort((a, b) => a.start - b.start)) {
+    if (e.busy) { if (e.allDay) continue; if (busy && e.start <= busy.b + 5 * 6e4) { busy.b = Math.max(busy.b, e.end); busy.n++; } else { put(); busy = { a: e.start, b: e.end, n: 1 }; } continue; }
+    out.push({ key: e.id, at: e.allDay ? day : e.start, end: e.end, title: e.title, sub: [e.allDay ? 'All day' : `${clockText(e.start)} to ${clockText(e.end)}`, e.place].filter(Boolean).join(' · '), icon: 'calendar-outline', color: dark ? '#B9B4FF' : '#5147C9', past: e.end < now });
+  }
+  put();
+  for (const x of tasks) if (x.status === 'open' && x.due && x.due >= day && x.due < to) out.push({ key: x.id, at: x.allDay ? day : x.due, title: x.title, sub: [x.allDay ? 'Today' : clockText(x.due), x.place].filter(Boolean).join(' · ').replace(/^Today/, 'Any time'), icon: AREA[x.area].icon, color: areaColor(x.area, dark), task: x, past: !x.allDay && x.due < now });
+  return out.sort((a, b) => a.at - b.at);
+}
+export function SlotRow({ s, last, onOpen }: { s: Slot; last?: boolean; onOpen?: () => void }) {
+  const t = useTheme();
+  return (
+    <Pressable disabled={!onOpen} onPress={onOpen} accessibilityRole={onOpen ? 'button' : undefined} style={{ flexDirection: 'row', gap: 14, paddingHorizontal: 16, minHeight: 58, opacity: s.past ? 0.5 : 1 }}>
+      <View style={{ alignItems: 'center', width: 22 }}><View style={{ height: 17 }} /><Ionicons name={s.icon} size={20} color={s.color} />{!last && <View style={{ flex: 1, width: 2, borderRadius: 1, backgroundColor: t.line, marginTop: 5 }} />}</View>
+      <View style={{ flex: 1, paddingVertical: 11 }}><Text numberOfLines={2} style={{ color: t.ink, fontSize: 16, lineHeight: 21, fontWeight: '600' }}>{s.title}</Text><Text numberOfLines={1} style={{ color: t.soft, fontSize: 14, marginTop: 1 }}>{s.sub}</Text></View>
+    </Pressable>
+  );
+}
+
+export function Today() {
+  const { data, phase } = useAssist(); useStore(); const t = useTheme();
+  const [open, setOpen] = useState<string | null>(null), [pull, setPull] = useState(false), [cal, setCal] = useState(true), [loc, setLoc] = useState(true), [guess, setGuess] = useState<Awaited<ReturnType<typeof placeGuess>>>(null), [busy, setBusy] = useState(''), [, tick] = useState(0);
+  const look = useCallback(async () => { setCal(await calendarAllowed()); setLoc(!!(await placesOn())); setGuess(await placeGuess()); }, []);
+  useEffect(() => { look(); const h = setInterval(() => tick(x => x + 1), 6e4); return () => clearInterval(h); }, []);
+  const all = async () => { setPull(true); await refresh(); await Promise.allSettled([syncCalendar(true), syncPlaces()]); await look(); setPull(false); };
+  const now = Date.now(), day = dayStart(), end = addDays(day, 1), tasks = data?.tasks || [], openT = tasks.filter(x => x.status === 'open');
+  const need = openT.filter(x => !x.due || x.due < end).sort((a, b) => Number(isLate(b)) - Number(isLate(a)) || (a.due || now + 4e7) - (b.due || now + 4e7)), done = tasks.filter(x => x.status === 'done');
+  const people = waitingRooms('all'), line = slots(day, data?.events || [], openT, t.dark), n = need.length + people.length;
+  const h = new Date().getHours(), hello = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+  const answer = async (id: string, yes: boolean) => { setBusy(id + yes); try { await call('/suggest', { id, yes }); } catch (e) { Alert.alert('That did not work', errText(e)); } setBusy(''); };
+  const setup: { icon: IconName; title: string; sub: string; go: () => any }[] = [];
+  if (data && !cal && data.settings.sees.calendar) setup.push({ icon: 'calendar-outline', title: 'Show it your calendar', sub: 'Work meetings are shared only as “busy”', go: async () => { if (!(await askCalendar())) Alert.alert('Calendar is off', 'You can allow it in iPhone Settings, Apps, Inbox.', [{ text: 'Not now' }, { text: 'Open Settings', onPress: () => Linking.openSettings() }]); look(); } });
+  if (data && !data.settings.gmail && data.settings.sees.gmail) setup.push({ icon: 'mail-outline', title: 'Connect Gmail', sub: 'For classes, school notes, tickets and bills', go: () => openDetail('/assistant') });
+  if (data && !loc && data.settings.sees.places) setup.push({ icon: 'location-outline', title: 'Let it learn your places', sub: 'Choose “Always”. Positions stay on this phone', go: async () => { const r = await startPlaces(); if (r !== 'on') Alert.alert(r === 'while' ? 'One more step' : 'Location is off', 'In iPhone Settings, Apps, Inbox, Location, choose “Always”. Then it can notice when you leave.', [{ text: 'Not now' }, { text: 'Open Settings', onPress: () => Linking.openSettings() }]); look(); } });
+  return (
+    <View style={{ flex: 1 }}>
+      <Head title="Today" sub={`${hello} · ${new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}`} />
+      <ScrollView refreshControl={<RefreshControl refreshing={pull} onRefresh={all} tintColor={t.soft} />} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 28 }} showsVerticalScrollIndicator={false}>
+        {phase === 'wait' && <Card style={{ marginTop: 10 }}><Note t={t} text="The assistant on your server is getting ready. This can take about 15 minutes after an update. Your chats work as always. Pull down to try again." /></Card>}
+        {!!data && !data.settings.claude.ok && <Card style={{ marginTop: 10 }}><Note t={t} text={`Claude is not answering: ${data.settings.claude.error}. Open Settings at the top right to fix it.`} /></Card>}
+
+        <Title right={n ? <Text style={{ color: t.soft, fontSize: 15 }}>{n}</Text> : undefined}>Needs you</Title>
+        <Card>
+          {need.slice(0, 12).map((x, i) => <TaskRow key={x.id} x={x} last={!people.length && i === Math.min(need.length, 12) - 1} onOpen={() => setOpen(x.id)} />)}
+          {people.slice(0, 3).map((r, i) => (
+            <Pressable key={r.id} onPress={() => openChat(r.id)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, paddingVertical: 10, borderBottomWidth: i === Math.min(people.length, 3) - 1 && people.length <= 3 ? 0 : 0.5, borderBottomColor: t.line }}>
+              <Avatar room={r} size={38} />
+              <View style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: t.ink, fontSize: 16, fontWeight: '600' }}>{roomName(r)}</Text><Text numberOfLines={1} style={{ color: t.soft, fontSize: 14 }}>{preview(r)}</Text></View>
+              <Text style={{ color: t.soft, fontSize: 13 }}>{fmtTime(r.lastTs)}</Text>
+            </Pressable>
+          ))}
+          {people.length > 3 && <Pressable onPress={() => setHomeTab('chats')} accessibilityRole="button" style={{ padding: 14 }}><Text style={{ color: t.accent, fontSize: 15, fontWeight: '600' }}>{people.length - 3} more {people.length === 4 ? 'person' : 'people'} waiting</Text></Pressable>}
+          {!n && <Note t={t} text="Nothing is waiting for you." />}
+        </Card>
+
+        {!!data && <>
+          <Title>Your day</Title>
+          <Card>{line.length ? line.map((s, i) => <SlotRow key={s.key} s={s} last={i === line.length - 1} onOpen={s.task ? () => setOpen(s.task!.id) : undefined} />) : <Note t={t} text={cal ? 'Nothing planned today.' : 'Your day shows here when it can see your calendar.'} />}</Card>
+        </>}
+
+        {(guess || !!data?.suggestions.length) && <Title>Ideas for you</Title>}
+        {guess && <Card style={{ padding: 16, gap: 12, marginBottom: 10 }}>
+          <View style={{ gap: 3 }}><Text style={{ color: t.ink, fontSize: 18, lineHeight: 24, fontFamily: FONT_TITLE }}>Is this your {guess.as}?</Text><Text style={{ color: t.soft, fontSize: 15, lineHeight: 21 }}>{guess.place.near || 'A place you stop at often'}. You were there {guess.place.n} times.</Text></View>
+          <View style={{ flexDirection: 'row', gap: 10 }}><Btn style={{ flex: 1 }} label="No" onPress={async () => { await namePlace(guess.place.id, null); look(); }} /><Btn style={{ flex: 1 }} main label="Yes" onPress={async () => { await namePlace(guess.place.id, guess.as).catch(() => {}); look(); refresh(); }} /></View>
+        </Card>}
+        {data?.suggestions.map(s => (
+          <Card key={s.id} style={{ padding: 16, gap: 12, marginBottom: 10 }}>
+            <View style={{ gap: 4 }}><Text style={{ color: t.ink, fontSize: 18, lineHeight: 24, fontFamily: FONT_TITLE }}>{s.text}</Text><Text style={{ color: t.soft, fontSize: 15, lineHeight: 21 }}>Why: {s.why}</Text></View>
+            <View style={{ flexDirection: 'row', gap: 10 }}><Btn style={{ flex: 1 }} label="Not useful" busy={busy === s.id + false} onPress={() => answer(s.id, false)} />{!!s.link && <Btn style={{ flex: 1 }} label="Read" onPress={() => Linking.openURL(s.link)} />}<Btn style={{ flex: 1 }} main label="Add it" busy={busy === s.id + true} onPress={() => answer(s.id, true)} /></View>
+          </Card>
+        ))}
+
+        {!!setup.length && <><Title>Finish setting up</Title><Card>{setup.map((s, i) => (
+          <Pressable key={s.title} onPress={s.go} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderBottomWidth: i === setup.length - 1 ? 0 : 0.5, borderBottomColor: t.line }}>
+            <Ionicons name={s.icon} size={22} color={t.accent} /><View style={{ flex: 1 }}><Text style={{ color: t.ink, fontSize: 16, fontWeight: '600' }}>{s.title}</Text><Text style={{ color: t.soft, fontSize: 14, marginTop: 1 }}>{s.sub}</Text></View><Ionicons name="chevron-forward" size={18} color={t.soft} />
+          </Pressable>))}</Card></>}
+        {!!done.length && <><Title>Done</Title><Card>{done.slice(0, 8).map((x, i) => <TaskRow key={x.id} x={x} last={i === Math.min(done.length, 8) - 1} onOpen={() => setOpen(x.id)} />)}</Card></>}
+      </ScrollView>
+      <TaskSheet id={open} onClose={() => setOpen(null)} />
+    </View>
+  );
+}

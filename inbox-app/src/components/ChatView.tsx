@@ -18,6 +18,7 @@ import { S, Room, MEvent, NETS, roomName, netOf, botNetOf, isGroup, memberName, 
   visibleRooms, setDraft, sendTyping, scheduleSend, sendVoice, linkPreview, reelLink, igMediaId, igOpenUrl, isUnread, sendRich, roomMembers, setupChips , isPrivateRoom, callSummary, others, presenceText } from '@/lib/matrix';
 import { DropZone, DroppedFile } from '@/components/DropZone';
 import { useTheme, useStore, Theme, FONT_TITLE } from '@/lib/theme';
+import { Suggest } from '@/assist/Suggest';
 import { Avatar } from '@/components/Avatar';
 import { Sheet, SheetGroup, SheetItem } from '@/components/Sheet';
 import { VideoBubble, VoiceBubble } from '@/components/Media';
@@ -414,6 +415,7 @@ export function ChatView({ id, onBack, embedded, nativeActions }: { id: string; 
               ))}
             </View>
           )}
+          {!botNetOf(r) && !recording && !editing && !text && <Suggest room={r} onPick={x => { onChange(x); inputRef.current?.focus(); }} />}
           {botNetOf(r) && !recording && (
             <View style={styles.chips}>
               {setupChips(r).map(c => (

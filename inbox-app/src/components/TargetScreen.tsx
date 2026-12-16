@@ -5,11 +5,13 @@ import { View } from 'react-native';
 import { useLayout } from '@/lib/layout';
 import { useTheme } from '@/lib/theme';
 import Accounts from '@/app/(detail)/accounts';
+import Assistant from '@/app/(detail)/assistant';
 import { ChatPage } from '@/app/(detail)/chat/[id]';
 
 export function TargetScreen() {
   const { target } = useLayout(); const t = useTheme();
   if (target === 'accounts') return <Accounts />;
+  if (target === JSON.stringify('/assistant')) return <Assistant />;
   if (target?.startsWith('chat:')) return <ChatPage id={target.slice(5)} />;
   return <View style={{ flex: 1, backgroundColor: t.bg }} />;
 }

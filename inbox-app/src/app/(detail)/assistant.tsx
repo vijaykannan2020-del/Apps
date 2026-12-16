@@ -1,0 +1,150 @@
+// The assistant's settings in three parts: what it can see, what it knows about you, what it can do by itself.
+import { ReactNode, useCallback, useEffect, useState } from 'react';
+import { View, Text, TextInput, Pressable, ScrollView, Switch, Alert, Linking, Share, StyleSheet } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { backToList, openDetail, useLayout, useStatusGutter } from '@/lib/layout';
+import { api } from '@/lib/matrix';
+import { useTheme, FONT_TITLE } from '@/lib/theme';
+import { DuoBar } from '@/components/DuoBar';
+import { TargetScreen } from '@/components/TargetScreen';
+import { call, errText, Fact, refresh, Topic, useAssist } from '@/assist/store';
+import { ago, Btn, Chip, Page, TOPIC, IconName } from '@/assist/bits';
+import { askCalendar, Cal, calendarAllowed, listCals, setShare } from '@/assist/calendar';
+import { listPlaces, namePlace, placesOn, startPlaces, stopPlaces } from '@/assist/places';
+import type { Place } from '@/assist/placesCore';
+
+const SHARE = { full: 'Full details', busy: 'Busy only', off: 'Off' } as const;
+const NAMES = { home: 'Home', office: 'Office', school: 'School' } as Record<string, string>;
+type Form = 'gmail' | 'ics' | 'feed' | 'key' | 'place' | 'fact' | null;
+
+const Row = ({ icon, label, sub, right, onPress, last, red }: { icon?: IconName; label: string; sub?: string; right?: ReactNode; onPress?: () => void; last?: boolean; red?: boolean }) => { const t = useTheme(); return (
+    <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined} style={({ pressed }) => [st.row, { backgroundColor: pressed ? t.fill : 'transparent', borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderBottomColor: t.line }]}>
+      {icon && <Ionicons name={icon} size={21} color={t.soft} />}
+      <View style={{ flex: 1 }}><Text style={{ color: red ? t.red : t.ink, fontSize: 16, lineHeight: 21, fontWeight: '600' }}>{label}</Text>{!!sub && <Text style={{ color: t.soft, fontSize: 14, lineHeight: 19, marginTop: 1 }}>{sub}</Text>}</View>
+      {right ?? (onPress && !red ? <Ionicons name="chevron-forward" size={18} color={t.soft} /> : null)}
+    </Pressable>
+  ); };
+const H = ({ children, note }: { children: string; note?: string }) => { const t = useTheme(); return <View style={{ marginTop: 30, marginBottom: 10 }}><Text accessibilityRole="header" style={{ color: t.ink, fontFamily: FONT_TITLE, fontSize: 21 }}>{children}</Text>{!!note && <Text style={{ color: t.soft, fontSize: 14, lineHeight: 20, marginTop: 2 }}>{note}</Text>}</View>; };
+
+export default function Assistant() {
+  const t = useTheme(), ins = useSafeAreaInsets(), gut = useStatusGutter(); const { collapsed, single, target } = useLayout(); const { data, phase } = useAssist(); const s = data?.settings;
+  const [form, setForm] = useState<Form>(null), [a, setA] = useState(''), [b, setB] = useState(''), [busyOnly, setBusyOnly] = useState(true), [topic, setTopic] = useState<Topic>('immigration'), [busy, setBusy] = useState(''), [err, setErr] = useState(''), [pick, setPick] = useState<any>(null);
+  const [cals, setCals] = useState<Cal[]>([]), [calOk, setCalOk] = useState(false), [loc, setLoc] = useState(false), [places, setPlaces] = useState<Place[]>([]);
+  const look = useCallback(async () => { setCalOk(await calendarAllowed()); setCals(await listCals().catch(() => [])); setLoc(!!(await placesOn())); setPlaces(await listPlaces()); }, []);
+  useEffect(() => { look(); refresh(); }, []);
+  if (collapsed && target && target !== JSON.stringify('/assistant')) return <TargetScreen />;
+  const open = (f: Form, x = '', y = '', p: any = null) => { setForm(f); setA(x); setB(y); setPick(p); setErr(''); };
+  const run = async (k: string, f: () => Promise<any>) => { setBusy(k); setErr(''); try { await f(); setForm(null); } catch (e) { if (form) setErr(errText(e)); else Alert.alert('That did not work', errText(e)); } setBusy(''); };
+  const sees = (k: string, v: boolean) => run('see' + k, () => call('/settings', { sees: { [k]: v } }));
+  const toSettings = (title: string, text: string) => Alert.alert(title, text, [{ text: 'Not now' }, { text: 'Open Settings', onPress: () => Linking.openSettings() }]);
+
+  const card = { backgroundColor: t.surface, borderRadius: 20, overflow: 'hidden' as const };
+  const sw = (label: string, v: boolean, f: (v: boolean) => void) => <Switch accessibilityLabel={label} value={v} onValueChange={f} trackColor={{ true: t.dark ? '#7FA62F' : t.accent, false: t.fill }} />;
+  const field = (label: string, v: string, set: (v: string) => void, more: object = {}) => <View style={{ gap: 6 }}><Text style={{ color: t.soft, fontSize: 14 }}>{label}</Text><TextInput accessibilityLabel={label} value={v} onChangeText={set} autoCapitalize="none" autoCorrect={false} placeholderTextColor={t.soft} style={{ color: t.ink, backgroundColor: t.surface, fontSize: 17, borderRadius: 16, paddingHorizontal: 14, height: 52 }} {...more} /></View>;
+  const bad = err ? <Text style={{ color: t.red, fontSize: 15, lineHeight: 21 }}>{err}</Text> : null;
+  const facts = (data?.facts || []).filter(f => f.status !== 'forgotten' && f.text).sort((x, y) => Number(y.level === 'habit') - Number(x.level === 'habit'));
+
+  const gmail = s?.gmail;
+  return (
+    <View style={{ flex: 1, backgroundColor: t.bg }}>
+      <DuoBar />
+      <ScrollView automaticallyAdjustsScrollIndicatorInsets={false} contentContainerStyle={{ paddingTop: ins.top + 6, paddingBottom: ins.bottom + 40, paddingHorizontal: 16, width: '100%', maxWidth: 640, alignSelf: 'center' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', paddingRight: gut, minHeight: 48 }}>
+          {single && !gut && <Pressable onPress={backToList} hitSlop={12} accessibilityRole="button" accessibilityLabel="Back"><Ionicons name="chevron-back" size={30} color={t.ink} /></Pressable>}
+          <Text accessibilityRole="header" style={{ color: t.ink, fontFamily: FONT_TITLE, fontSize: 32, letterSpacing: -0.5 }}>Your assistant</Text>
+        </View>
+        <View style={[card, { marginTop: 12 }]}><Row icon="chatbubbles-outline" label="Accounts and chat settings" sub="WhatsApp, Instagram, notifications, theme, backup" last onPress={() => openDetail('/accounts')} /></View>
+
+        {!s ? <Text style={{ color: t.soft, fontSize: 16, lineHeight: 23, marginTop: 24 }}>{phase === 'no' ? 'The assistant belongs to the owner of this server. Your chats work as always.' : 'The assistant on your server is not answering yet. Your chats work as always.'}</Text> : <>
+          <H note="Off means it stops looking. Calendar and places are then also deleted from your server.">What it can see</H>
+          <View style={card}>
+            <Row icon="calendar-outline" label="Calendar" sub={!s.sees.calendar ? 'Off' : calOk ? 'On' : 'Needs your permission'} right={sw('Calendar', s.sees.calendar && calOk, async v => { if (v) { if (!(await askCalendar())) { toSettings('Calendar is off', 'Allow it in iPhone Settings, Apps, Inbox, Calendars.'); return; } await sees('calendar', true); await askCalendar(); } else await sees('calendar', false); look(); })} />
+            {s.sees.calendar && calOk && cals.map(c => <Row key={c.id} label={c.title} sub={`${c.account ? c.account + ' · ' : ''}${SHARE[c.share]}`} right={<View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: c.color }} />} onPress={() => Alert.alert(c.title, 'How much may it see?', [...(['full', 'busy', 'off'] as const).map(k => ({ text: SHARE[k], onPress: async () => { try { await setShare(c.id, k); } catch (e) { Alert.alert('That did not work', errText(e)); } look(); } })), { text: 'Cancel', style: 'cancel' as const }])} />)}
+            {s.ics.map(c => <Row key={c.id} icon="link-outline" label={c.name} sub={c.error ? c.error : c.busy ? 'Calendar link · Busy only' : 'Calendar link · Full details'} onPress={() => Alert.alert(c.name, undefined, [{ text: 'Remove', style: 'destructive', onPress: () => run('x', () => call('/disconnect/ics', { id: c.id })) }, { text: 'Cancel', style: 'cancel' }])} />)}
+            <Row icon="add" label="Add a calendar link" sub="An ICS address" onPress={() => { setBusyOnly(true); open('ics'); }} />
+            <Row icon="mail-outline" label="Gmail" sub={!gmail ? 'Not connected' : gmail.error ? `${gmail.user} · ${gmail.error}` : `${gmail.user}${gmail.at ? ' · read ' + ago(gmail.at) + ' ago' : ' · first read starting'}`} right={gmail ? sw('Gmail', s.sees.gmail, v => sees('gmail', v)) : undefined} onPress={gmail ? () => Alert.alert('Gmail', gmail.user, [{ text: 'Change password', onPress: () => open('gmail', gmail.user) }, { text: 'Disconnect', style: 'destructive', onPress: () => run('x', () => call('/disconnect/gmail', {})) }, { text: 'Cancel', style: 'cancel' }]) : () => open('gmail')} />
+            <Row icon="location-outline" label="Places" sub={loc && s.sees.places ? 'On. Positions stay on this phone; only “left home at 8:10” goes to your server' : 'Off'} right={sw('Places', loc && s.sees.places, async v => { if (v) { const r = await startPlaces(); if (r !== 'on') { toSettings(r === 'while' ? 'One more step' : 'Location is off', 'In iPhone Settings, Apps, Inbox, Location, choose “Always”. Then switch this on again.'); return; } await sees('places', true); look(); } else Alert.alert('Switch off places?', 'It also forgets the places and times it learned.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Switch off', style: 'destructive', onPress: async () => { await stopPlaces(true); await sees('places', false); look(); } }]); })} />
+            <Row icon="chatbubble-ellipses-outline" label="Chats, for reply ideas" last sub={s.sees.chats ? 'On. Only the chat where you tap Suggest is read' : 'Off. It never reads your chats'} right={sw('Chats, for reply ideas', s.sees.chats, v => sees('chats', v))} />
+          </View>
+
+          <H note="It counts what repeats. Five days make a habit; less is only a guess. Tap one to fix or forget it.">What it knows about you</H>
+          <View style={card}>
+            {facts.map((f: Fact, i) => <Row key={f.id} label={f.text} sub={[f.status === 'fixed' ? 'You fixed this' : f.level === 'habit' ? 'Habit' : 'Guess', f.evidence].filter(Boolean).join(' · ')} last={i === facts.length - 1} onPress={() => open('fact', f.text, '', f)} />)}
+            {!facts.length && <Row label="Nothing yet" sub="Use the app for a few days. Every habit it finds shows here." last />}
+          </View>
+          {places.length > 0 && <><Text style={{ color: t.soft, fontSize: 15, marginTop: 18, marginBottom: 8 }}>Places you stop at (kept on this phone)</Text>
+            <View style={card}>{places.map((p, i) => <Row key={p.id} icon="location-outline" label={p.name ? NAMES[p.name] || p.name : p.near || 'A place without a name'} sub={`${p.n} ${p.n === 1 ? 'visit' : 'visits'}`} last={i === places.length - 1} onPress={() => open('place', p.name ? NAMES[p.name] || p.name : '', '', p)} />)}</View></>}
+
+          <H>What it does by itself</H>
+          <View style={card}>
+            <Row icon="checkmark-circle-outline" label="Makes tasks" sub="From your email, calendar and what you tell it. Each one says where it came from" />
+            <Row icon="walk-outline" label="Tells you when it is time to leave" sub="10 minutes before you usually go, for habits only" right={sw('Tells you when it is time to leave', s.leaveAlerts, v => run('l', () => call('/settings', { leaveAlerts: v })))} />
+            <View style={[st.row, { flexWrap: 'wrap', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.line }]}><Ionicons name="bulb-outline" size={21} color={t.soft} /><Text style={{ color: t.ink, fontSize: 16, fontWeight: '600', flexGrow: 1 }}>Ideas a day</Text><View style={{ flexDirection: 'row', gap: 6 }}>{[0, 1, 2, 3].map(n => <Chip key={n} label={String(n)} on={s.maxSuggestions === n} onPress={() => run('m', () => call('/settings', { maxSuggestions: n }))} />)}</View></View>
+            <Row icon="hand-left-outline" label="Always asks you first" sub="It never sends, books or pays anything. You do the last tap" last />
+          </View>
+
+          <H>News sources</H>
+          <View style={card}>
+            {(Object.keys(TOPIC) as Topic[]).map(k => { const l = s.sources.filter(x => x.topic === k); return <Row key={k} label={TOPIC[k]} sub={l.map(x => x.name + (x.ok === false || x.error ? ' (not loading)' : '')).join(', ') || 'No source yet'} />; })}
+            {s.feeds.map(f => <Row key={f.url} icon="newspaper-outline" label={f.name} sub={`You added this to ${TOPIC[f.topic as Topic]}`} onPress={() => Alert.alert(f.name, undefined, [{ text: 'Remove', style: 'destructive', onPress: () => run('x', () => call('/feeds', { feeds: s.feeds.filter(x => x.url !== f.url) })) }, { text: 'Cancel', style: 'cancel' }])} />)}
+            <Row icon="add" label="Add a source" sub="An RSS address" last onPress={() => open('feed')} />
+          </View>
+
+          <H>Claude</H>
+          <View style={card}>
+            <Row icon="sparkles-outline" label={s.claude.ok ? 'Claude is connected' : 'Claude is not answering'} sub={s.claude.ok ? `${s.claude.from ? s.claude.from + '. ' : ''}Used ${s.used} times today` : s.claude.error} />
+            <Row icon="key-outline" label={s.ownKey ? 'Your own API key is in use' : 'Use your own API key instead'} last onPress={() => s.ownKey ? Alert.alert('Remove your API key?', 'It then uses your Claude sign-in again.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Remove', style: 'destructive', onPress: () => run('x', () => call('/settings', { anthropicKey: '' })) }]) : open('key')} />
+          </View>
+          <Text style={{ color: t.soft, fontSize: 14, lineHeight: 20, marginTop: 10 }}>Everything is stored on your own server. To think, it sends the emails, tasks and texts it is working on to Claude. Apple is asked for the street name of a place. Nothing goes anywhere else.</Text>
+
+          <H>Your data</H>
+          <View style={card}>
+            <Row icon="download-outline" label="Save a copy of everything" onPress={() => run('x', async () => { await Share.share({ message: JSON.stringify(await api('GET', '/assistant/api/export'), null, 1) }); })} />
+            <Row icon="trash-outline" label="Forget everything" red last onPress={() => Alert.alert('Forget everything?', 'All tasks, habits, places and connections of the assistant are deleted. Your chats stay. This cannot be undone.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Forget everything', style: 'destructive', onPress: () => run('x', async () => { await stopPlaces(true); await call('/forget-all', {}); look(); }) }])} />
+          </View>
+        </>}
+      </ScrollView>
+
+      <Page visible={form === 'gmail'} onClose={() => setForm(null)} label="Connect Gmail">
+        <Text style={{ color: t.ink, fontSize: 16, lineHeight: 24 }}>Google needs a special password for this, not your normal one.{'\n'}1. Tap the button and sign in to Google.{'\n'}2. Type Inbox as the name and tap Create.{'\n'}3. Copy the 16 letters and paste them here.</Text>
+        <Btn icon="open-outline" label="Open Google app passwords" onPress={() => Linking.openURL('https://myaccount.google.com/apppasswords')} />
+        <Text style={{ color: t.soft, fontSize: 14, lineHeight: 20 }}>If Google says it is not available, switch on 2-Step Verification in your Google account first.</Text>
+        {field('Gmail address', a, setA, { keyboardType: 'email-address', textContentType: 'username' })}
+        {field('The 16 letters', b, setB, { secureTextEntry: true, textContentType: 'oneTimeCode' })}
+        {bad}
+        <Btn main label="Connect" busy={busy === 'gmail'} onPress={() => run('gmail', () => call('/connect/gmail', { user: a.trim(), pass: b }))} />
+        <Text style={{ color: t.soft, fontSize: 14, lineHeight: 20 }}>It reads new emails to find classes, tickets, bills and dates. It never sends, deletes or marks anything.</Text>
+      </Page>
+      <Page visible={form === 'ics'} onClose={() => setForm(null)} label="Add a calendar link">
+        {field('ICS address', a, setA, { keyboardType: 'url', placeholder: 'https://…' })}
+        {field('Name', b, setB, { autoCapitalize: 'sentences', placeholder: 'Work' })}
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}><View style={{ flex: 1 }}><Text style={{ color: t.ink, fontSize: 16, fontWeight: '600' }}>Busy only</Text><Text style={{ color: t.soft, fontSize: 14 }}>No titles or places. Right for work</Text></View>{sw('Busy only', busyOnly, setBusyOnly)}</View>
+        {bad}<Btn main label="Add" busy={busy === 'ics'} onPress={() => run('ics', () => call('/connect/ics', { link: a.trim(), name: b.trim(), busy: busyOnly }))} />
+      </Page>
+      <Page visible={form === 'feed'} onClose={() => setForm(null)} label="Add a news source">
+        {field('RSS address', a, setA, { keyboardType: 'url', placeholder: 'https://…' })}{field('Name', b, setB, { autoCapitalize: 'words' })}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{(Object.keys(TOPIC) as Topic[]).map(k => <Chip key={k} label={TOPIC[k]} on={topic === k} onPress={() => setTopic(k)} />)}</View>
+        {bad}<Btn main label="Add" busy={busy === 'feed'} onPress={() => run('feed', async () => { await call('/feeds', { feeds: [...(s?.feeds || []), { topic, name: b.trim(), url: a.trim() }] }); call('/feed/refresh', {}).catch(() => {}); })} />
+      </Page>
+      <Page visible={form === 'key'} onClose={() => setForm(null)} label="Your own API key">
+        <Text style={{ color: t.ink, fontSize: 16, lineHeight: 24 }}>Make one at platform.claude.com and paste it here. It is paid per use, apart from your Claude plan, and stays on your server.</Text>
+        {field('API key', a, setA, { secureTextEntry: true })}{bad}
+        <Btn main label="Save" busy={busy === 'key'} onPress={() => run('key', () => call('/settings', { anthropicKey: a.trim() }))} />
+      </Page>
+      <Page visible={form === 'place'} onClose={() => setForm(null)} label={pick?.near || 'Place'}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{['home', 'office', 'school'].map(k => <Chip key={k} label={NAMES[k]} on={a === NAMES[k]} onPress={() => setA(NAMES[k])} />)}</View>
+        {field('Name', a, setA, { autoCapitalize: 'sentences', placeholder: 'Swimming class' })}{bad}
+        <Btn main label="Save" busy={busy === 'place'} onPress={() => run('place', async () => { const n = a.trim(), k = Object.keys(NAMES).find(x => NAMES[x].toLowerCase() === n.toLowerCase()) || n; if (!k) return; await namePlace(pick.id, k).catch(() => {}); look(); refresh(); })} />
+        <Btn danger label="Forget this place" onPress={() => run('y', async () => { await namePlace(pick.id, null).catch(() => {}); look(); })} />
+      </Page>
+      <Page visible={form === 'fact'} onClose={() => setForm(null)} label="What it knows">
+        {field('In plain words', a, setA, { autoCapitalize: 'sentences', multiline: true, style: { color: t.ink, backgroundColor: t.surface, fontSize: 17, lineHeight: 24, borderRadius: 16, padding: 14, minHeight: 90 } })}
+        {!!pick?.evidence && <Text style={{ color: t.soft, fontSize: 15 }}>Why it thinks so: {pick.evidence}</Text>}{bad}
+        <Btn main label="Fix it" busy={busy === 'fact'} onPress={() => run('fact', () => call('/fact', { id: pick.id, text: a.trim() }))} />
+        <Btn danger label="Forget it" busy={busy === 'forget'} onPress={() => run('forget', () => call('/fact', { id: pick.id, forget: true }))} />
+      </Page>
+    </View>
+  );
+}
+const st = StyleSheet.create({ row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingVertical: 13, minHeight: 58 } });

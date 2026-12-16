@@ -7,7 +7,7 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
-    "runtimeVersion": "4",
+    "runtimeVersion": "5",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.vijaykannan.myinbox",
@@ -17,7 +17,8 @@
         "UIBackgroundModes": [
           "remote-notification",
           "voip",
-          "audio"
+          "audio",
+          "location"
         ],
         "NSMicrophoneUsageDescription": "Inbox uses the microphone for voice messages and calls.",
         "ITSAppUsesNonExemptEncryption": false,
@@ -54,8 +55,25 @@
         }
       ],
       "@config-plugins/react-native-callkeep",
+      [
+        "expo-calendar",
+        {
+          "calendarPermission": "Inbox shows your day and spots free time. Work calendars are shared with your own server only as “Busy”.",
+          "remindersPermission": "Inbox does not read your reminders today. If a later version offers it, it will ask you first."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Inbox learns the places you go to, such as home, office and school, so it can remind you in time.",
+          "locationAlwaysAndWhenInUsePermission": "With “Always”, Inbox notices when you leave or arrive even when it is closed. Your positions stay on this phone.",
+          "isIosBackgroundLocationEnabled": true,
+          "motionUsagePermission": false
+        }
+      ],
       "./plugins/withInboxVoip",
-      "./plugins/withNotificationService"
+      "./plugins/withNotificationService",
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": false

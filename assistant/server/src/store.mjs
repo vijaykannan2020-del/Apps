@@ -5,7 +5,7 @@ import { readJSON, writeJSON, rid, clip, parseWhen, hash } from './util.mjs';
 export const AREAS = ['work', 'kids', 'home', 'movie', 'travel', 'other'];
 export const KINDS = ['todo', 'reply', 'bill', 'idea'];
 const FRESH = () => ({ v: 1, tasks: [], events: [], samples: {}, facts: [], suggestions: [], usage: { day: '', auto: 0, asked: 0 }, mail: { uid: 0, seen: [], lastRun: 0, error: '' }, ics: {}, feed: { topics: {}, tags: {}, hidden: [], opened: [] }, style: [],
-  settings: { tz: 'America/Chicago', dailyAuto: 40, quickModel: 'haiku', writeModel: 'sonnet', maxSuggestions: 3, sees: { calendar: true, gmail: true, places: true, chats: false }, ics: [], feeds: [] } });
+  settings: { tz: 'America/Chicago', dailyAuto: 40, quickModel: 'haiku', writeModel: 'sonnet', maxSuggestions: 3, leaveAlerts: true, sees: { calendar: true, gmail: true, places: true, chats: false }, ics: [], feeds: [] } });
 
 export class Store {
   constructor(dir) {

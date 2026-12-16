@@ -1,11 +1,11 @@
-// Left column of the split view: the chat list with All / WhatsApp / Instagram / Messenger, and Accounts.
+// Left column of the split view: the assistant (Today, Chats, Feed, Life), or only the chats for family members.
 import { useRef } from 'react';
 import { View, Dimensions } from 'react-native';
 import { setSidebarRight, useLayout, setListTab, setCollapsed } from '@/lib/layout';
-import { Deck } from '@/components/Deck';
+import { Home } from '@/assist/Home';
 
 export function Sidebar({ standalone = false }: { standalone?: boolean }) {
-  const { single } = useLayout();
+  useLayout(); // re-measure when the pose changes
   const ref = useRef<any>(null);
   // Work out one-column vs side by side from the real layout: iOS only reports changes, not the starting state
   // (opening the app already unfolded sent nothing, so it was wrongly treated as folded).
@@ -15,7 +15,7 @@ export function Sidebar({ standalone = false }: { standalone?: boolean }) {
   });
   return (
     <View ref={ref} style={{ flex: 1 }} onLayout={() => { measure(); setTimeout(measure, 300); }}>
-      <Deck wide={!single} />
+      <Home />
     </View>
   );
 }
