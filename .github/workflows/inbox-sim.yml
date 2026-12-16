@@ -28,7 +28,7 @@ jobs:
           APP=$(ls -d /tmp/dd/Build/Products/Release-iphonesimulator/*.app | head -1); xcrun simctl install $U "$APP"; B=com.vijaykannan.myinbox
           xcrun simctl privacy $U grant calendar $B; xcrun simctl privacy $U grant location-always $B; xcrun simctl location $U set 33.0,-96.0
           xcrun simctl launch $U $B; seen=0
-          for i in $(seq 1 130); do sleep 1; n=$(grep -c SHOT /tmp/mock.log || true); while [ $seen -lt $n ]; do seen=$((seen+1)); nm=$(grep SHOT /tmp/mock.log | sed -n ${seen}p | awk '{print $NF}'); xcrun simctl io $U screenshot /tmp/shots/$seen-$nm.png >/dev/null 2>&1; done; grep -q "END" /tmp/mock.log && break; done
+          for i in $(seq 1 240); do sleep 1; n=$(grep -c SHOT /tmp/mock.log || true); while [ $seen -lt $n ]; do seen=$((seen+1)); nm=$(grep SHOT /tmp/mock.log | sed -n ${seen}p | awk '{print $NF}'); xcrun simctl io $U screenshot /tmp/shots/$seen-$nm.png >/dev/null 2>&1; done; grep -q "END" /tmp/mock.log && break; done
           xcrun simctl io $U screenshot /tmp/shots/99-last.png || true; cut -c1-300 /tmp/mock.log; xcrun simctl spawn $U launchctl list | grep myinbox || echo "APP IS NOT RUNNING"
           ls ~/Library/Logs/DiagnosticReports/ 2>/dev/null | head; for f in ~/Library/Logs/DiagnosticReports/Inbox*.ips; do [ -f "$f" ] && head -c 6000 "$f"; done; true
       - uses: actions/upload-artifact@v4

@@ -5,22 +5,62 @@ import { readJSON, writeJSON, hash, clip } from './util.mjs';
 import { think } from './claude.mjs';
 
 export const TOPICS = { immigration: 35, cricket: 25, movies: 20, politics: 20 };
-export const SOURCES = [
-  ['immigration', 'USCIS', 'https://www.uscis.gov/news/rss-feed/59144'],
-  ['immigration', 'Federal Register', 'https://www.federalregister.gov/api/v1/documents.rss?conditions%5Bagencies%5D%5B%5D=u-s-citizenship-and-immigration-services'],
-  ['immigration', 'Murthy Law', 'https://www.murthy.com/feed/'],
-  ['immigration', 'Economic Times', 'https://economictimes.indiatimes.com/nri/rssfeeds/7771250.cms'],
-  ['cricket', 'Cricinfo', 'https://www.espncricinfo.com/rss/content/story/feeds/6.xml'],
-  ['cricket', 'Times of India', 'https://timesofindia.indiatimes.com/rssfeeds/54829575.cms'],
-  ['movies', 'Cinema Express', 'https://www.cinemaexpress.com/feed'],
-  ['movies', 'Dinamalar', 'https://cinema.dinamalar.com/rss.php'],
-  ['movies', 'Times of India', 'https://timesofindia.indiatimes.com/rssfeeds/1081479906.cms'],
-  ['politics', 'New Indian Express', 'https://www.newindianexpress.com/states/tamil-nadu/rssfeed/'],
-  ['politics', 'DT Next', 'https://www.dtnext.in/feed'],
-  ['politics', 'Maalaimalar', 'https://www.maalaimalar.com/feed'],
-  ['politics', 'Daily Thanthi', 'https://www.dailythanthi.com/feed'],
-  ['politics', 'Vikatan', 'https://www.vikatan.com/feed'],
-];
+export const SOURCES = `immigration|USCIS|https://www.uscis.gov/news/rss-feed/59144
+immigration|Federal Register|https://www.federalregister.gov/api/v1/documents.rss?conditions%5Bagencies%5D%5B%5D=u-s-citizenship-and-immigration-services
+immigration|Labor Department rules|https://www.federalregister.gov/api/v1/documents.rss?conditions%5Bagencies%5D%5B%5D=employment-and-training-administration
+immigration|H-1B rules|https://www.federalregister.gov/api/v1/documents.rss?conditions%5Bterm%5D=H-1B
+immigration|Murthy Law|https://www.murthy.com/feed/
+immigration|Greenberg Traurig|https://www.gtlaw-insidebusinessimmigration.com/feed/
+immigration|Wolfsdorf|https://www.wolfsdorf.com/feed/
+immigration|Reddy Neumann Brown|https://rnlawgroup.com/feed/
+immigration|Cyrus Mehta|https://blog.cyrusmehta.com/feed
+immigration|Global Immigration Blog|https://www.globalimmigrationblog.com/feed/
+immigration|Visa Lawyer Blog|https://www.visalawyerblog.com/feed/
+immigration|RedBus2US|https://redbus2us.com/feed/
+immigration|American Immigration Council|https://www.americanimmigrationcouncil.org/feed/
+immigration|Economic Times|https://economictimes.indiatimes.com/nri/rssfeeds/7771250.cms
+immigration|Times of India|https://timesofindia.indiatimes.com/rssfeeds/7098551.cms
+immigration|Hindustan Times|https://www.hindustantimes.com/feeds/rss/world-news/us-news/rssfeed.xml
+cricket|Cricinfo|https://www.espncricinfo.com/rss/content/story/feeds/6.xml
+cricket|Cricinfo|https://www.espncricinfo.com/rss/content/story/feeds/0.xml
+cricket|Times of India|https://timesofindia.indiatimes.com/rssfeeds/54829575.cms
+cricket|Hindustan Times|https://www.hindustantimes.com/feeds/rss/cricket/rssfeed.xml
+cricket|NDTV Sports|https://feeds.feedburner.com/ndtvsports-cricket
+cricket|CricTracker|https://www.crictracker.com/feed/
+cricket|News18|https://www.news18.com/commonfeeds/v1/eng/rss/cricket.xml
+cricket|India Today|https://www.indiatoday.in/rss/1206550
+cricket|The Guardian|https://www.theguardian.com/sport/cricket/rss
+cricket|Sky Sports|https://www.skysports.com/rss/12123
+cricket|Cricket Times|https://www.crickettimes.com/feed/
+cricket|Cricket Addictor|https://cricketaddictor.com/feed/
+movies|Cinema Express|https://www.cinemaexpress.com/feed
+movies|Dinamalar|https://cinema.dinamalar.com/rss.php
+movies|Times of India|https://timesofindia.indiatimes.com/rssfeeds/1081479906.cms
+movies|Hindustan Times|https://www.hindustantimes.com/feeds/rss/entertainment/tamil-cinema/rssfeed.xml
+movies|Filmibeat Tamil|https://www.filmibeat.com/rss/feeds/tamil-fb.xml
+movies|Filmibeat|https://www.filmibeat.com/rss/feeds/filmibeat-fb.xml
+movies|123telugu|https://www.123telugu.com/feed
+movies|Bollywood Hungama|https://www.bollywoodhungama.com/rss/news.xml
+movies|NDTV Movies|https://feeds.feedburner.com/ndtvmovies-latest
+movies|Koimoi|https://www.koimoi.com/feed/
+movies|Variety|https://variety.com/v/film/feed/
+movies|Deadline|https://deadline.com/v/film/feed/
+politics|New Indian Express|https://www.newindianexpress.com/states/tamil-nadu/rssfeed/
+politics|New Indian Express|https://www.newindianexpress.com/cities/chennai/rssfeed/
+politics|DT Next|https://www.dtnext.in/feed
+politics|Times of India|https://timesofindia.indiatimes.com/rssfeeds/2950623.cms
+politics|The News Minute|https://www.thenewsminute.com/feed
+politics|Maalaimalar|https://www.maalaimalar.com/feed
+politics|Daily Thanthi|https://www.dailythanthi.com/feed
+politics|Vikatan|https://www.vikatan.com/feed
+politics|Puthiya Thalaimurai|https://www.puthiyathalaimurai.com/feed
+politics|Hindu Tamil|https://www.hindutamil.in/feed
+politics|Oneindia Tamil|https://tamil.oneindia.com/rss/feeds/oneindia-tamil-fb.xml
+politics|Polimer News|https://www.polimernews.com/feed
+politics|Nakkheeran|https://www.nakkheeran.in/rss.xml
+politics|News18 Tamil|https://tamil.news18.com/commonfeeds/v1/tam/rss/tamil-nadu.xml
+politics|ABP Nadu|https://tamil.abplive.com/news/tamil-nadu/feed
+politics|News7 Tamil|https://www.news7tamil.live/feed`.split('\n').map(l => l.split('|')); // each one checked by hand: it loads, is fresh and says what it is about
 const ent = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', rsquo: '’', lsquo: '‘', ldquo: '“', rdquo: '”', ndash: '–', mdash: '—', hellip: '…' };
 export const plain = s => { let t = String(s ?? ''); for (let i = 0; i < 2; i++) t = t.replace(/&(#x?[0-9a-f]+|\w+);/gi, (m, e) => e[0] === '#' ? (() => { try { return String.fromCodePoint(e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : +e.slice(1)); } catch { return ''; } })() : ent[e] ?? m); return t.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(); };
 const arr = x => (x == null ? [] : Array.isArray(x) ? x : [x]);
@@ -39,6 +79,9 @@ export function topicOf(topic, link, title) {
   if (/\/(cinema|entertainment|movies?)\b/.test(s)) return 'movies';
   if (/\b(ipl|cricket|odi|t20)\b|\/cricket\b|ஐபிஎல்|ஐ\.பி\.எல்|கிரிக்கெட்/.test(s)) return 'cricket';
   if (/\/(sports?|astrology|devotional|health|lifestyle|beauty|world|business|technology|food|spiritual|horoscope|photo|video|live-?wire)\b|ராசிபலன்|ராசி பலன்/.test(s)) return null;
+  if (/\/(education|jobs?|career|gold|recipes?|temple|spirituality|trending|viral|cooking|agriculture|automobile|web-?stories|district)\b/.test(s)) return null;
+  if (/thenewsminute\.com/.test(link) && !/tamil|chennai|dmk|tvk|stalin|madras|madurai|coimbatore/.test(s)) return null;
+  if (/hindutamil\.in|oneindia\.com|vikatan\.com|puthiyathalaimurai|polimernews|nakkheeran|news18\.com|abplive|news7tamil|maalaimalar|dailythanthi/.test(link)) return /dmk|tvk|bjp|congress|pmk|\bntk\b|stalin|vijay|governor|minister|assembly|election|court|\bcm\b|திமுக|அதிமுக|தவெக|பாஜக|காங்கிரஸ்|பாமக|நாதக|சீமான்|ஸ்டாலின்|விஜய்|எடப்பாடி|பழனிசாமி|அண்ணாமலை|முதல்வர்|முதலமைச்சர்|அமைச்சர்|ஆளுநர்|சட்டமன்ற|சட்டசபை|தேர்தல்|நீதிமன்ற|கூட்டணி|அரசியல்|எம்\.?எல்\.?ஏ|எம்\.?பி|அரசு/.test(s) ? 'politics' : null;
   return 'politics';
 }
 const TAG = { immigration: [['H-1B', /h-?1b/i], ['L-1', /\bl-?1\b/i], ['Visa bulletin', /visa bulletin|priority date|\beb-?[123]\b/i], ['Green card', /green card|i-140|i-485|perm\b/i], ['Fees and wages', /\bfees?\b|prevailing wage|salary/i], ['Students', /\bopt\b|f-?1\b|student/i]],
@@ -61,7 +104,7 @@ const words = s => new Set(s.toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).filter(
 const same = (a, b) => { let n = 0; for (const w of a) if (b.has(w)) n++; return n / Math.max(1, Math.min(a.size, b.size)); };
 
 export class Feed {
-  constructor(store) { this.store = store; this.file = path.join(store.dir, 'feed.json'); const d = readJSON(this.file, { items: [], briefs: {} }); this.items = d.items; this.briefs = d.briefs; this.health = {}; }
+  constructor(store) { this.store = store; this.file = path.join(store.dir, 'feed.json'); const d = readJSON(this.file, { items: [], briefs: {} }); this.items = d.items; this.briefs = d.briefs; this.health = {}; this.pages = {}; }
   save() { writeJSON(this.file, { items: this.items, briefs: this.briefs }); }
   async refresh(fetcher = fetch) {
     if (this.busy) return this.busy;
@@ -71,7 +114,7 @@ export class Feed {
         try {
           const r = await fetcher(url, { headers: { 'User-Agent': 'InboxAssistant/1.0 (personal feed reader)', Accept: 'application/rss+xml, application/xml, text/xml' }, signal: AbortSignal.timeout(20e3) });
           if (!r.ok) throw new Error('HTTP ' + r.status);
-          const list = parseFeed((await r.text()).slice(0, 4e6), topic, name).slice(0, 40); for (const i of list) got.set(i.id, { ...i, at: got.get(i.id)?.at ?? i.at });
+          const list = parseFeed((await r.text()).slice(0, 4e6), topic, name).slice(0, 40); for (const i of list) got.set(i.id, { ...i, at: got.get(i.id)?.at ?? i.at, got: got.get(i.id)?.got ?? Date.now() });
           this.health[url] = { ok: true, n: list.length, at: Date.now() };
         } catch (e) { this.health[url] = { ok: false, error: clip(e.message, 80), at: Date.now() }; }
       }));
@@ -81,7 +124,7 @@ export class Feed {
         if (twin) { twin.more = Math.max(twin.more || 0, 0) + 1; if (!twin.img && i.img) twin.img = i.img; continue; }
         i.more = 0; keep.push(Object.assign(i, { _w: w }));
       }
-      this.items = keep.slice(0, 700).map(({ _w, ...i }) => i); const ids = new Set(this.items.map(i => i.id)); for (const k of Object.keys(this.briefs)) if (!ids.has(k)) delete this.briefs[k];
+      this.last = Date.now(); this.items = keep.slice(0, 1500).map(({ _w, ...i }) => i); const ids = new Set(this.items.map(i => i.id)); for (const k of Object.keys(this.briefs)) if (!ids.has(k)) delete this.briefs[k];
       this.save();
     })().finally(() => { this.busy = null; });
     return this.busy;
@@ -97,19 +140,26 @@ export class Feed {
   }
   weight(k) { return Math.max(6, TOPICS[k] + 2.5 * (this.store.db.feed.topics[k] || 0)); }
   mix() { const k = Object.keys(TOPICS), s = k.reduce((a, t) => a + this.weight(t), 0); return Object.fromEntries(k.map(t => [t, Math.round(this.weight(t) / s * 100)])); }
+  /** A page of the feed. The order is fixed when you start at the top, so scrolling never repeats or skips a story; each new start puts what you have not seen yet first. */
   list({ topic, skip = 0, n = 20 } = {}) {
-    const f = this.store.db.feed, hid = new Set(f.hidden), seen = new Set(f.opened), now = Date.now();
-    const score = i => this.weight(i.topic) + 4 * Math.max(-3, Math.min(5, i.tags.reduce((a, t) => a + (f.tags[t] || 0), 0))) + 12 * Math.min(3, this.briefs[i.id]?.matters || 0) + (i.img ? 3 : 0) + Math.min(6, 2 * (i.more || 0)) - (now - i.at) / 36e5 * 1.1 - (seen.has(i.id) ? 25 : 0) - (i.topic === 'immigration' && this.briefs[i.id]?.matters === 0 ? 20 : 0);
-    const pool = this.items.filter(i => !hid.has(i.id) && (!topic || i.topic === topic)).map(i => ({ i, s: score(i) })).sort((a, b) => b.s - a.s), out = [];
-    // no topic three times in a row, and each topic gets its share, also one you read less
-    const used = {};
-    while (pool.length && out.length < skip + n) {
-      const l = out.slice(-2).map(x => x.topic); let k = 0;
-      if (!topic) { let best = -1e9; for (let j = 0, top = {}; j < pool.length && Object.keys(top).length < 4; j++) { const t = pool[j].i.topic; if (top[t]) continue; top[t] = 1; const v = pool[j].s - 260 / this.weight(t) * (used[t] || 0); if (v > best) { best = v; k = j; } } }
-      if (!topic) { if (l.length === 2 && l[0] === l[1] && pool[k].i.topic === l[0]) { const j = pool.findIndex(x => x.i.topic !== l[0]); if (j >= 0) k = j; } }
-      const x = pool.splice(k, 1)[0].i; used[x.topic] = (used[x.topic] || 0) + 1; out.push(x);
+    const k = topic || 'all', f = this.store.db.feed, seen = new Set(f.opened), hid = new Set(f.hidden); if (!skip || !this.pages[k]) this.pages[k] = this.order(topic).map(i => i.id);
+    const by = new Map(this.items.map(i => [i.id, i])), ids = this.pages[k], out = ids.slice(skip, skip + n).map(id => by.get(id)).filter(i => i && !hid.has(i.id)); f.shown ||= {};
+    for (const i of out) f.shown[i.id] = (f.shown[i.id] || 0) + 1; if (Object.keys(f.shown).length > 3000) for (const id of Object.keys(f.shown)) if (!by.has(id)) delete f.shown[id]; this.store.save();
+    return { items: out.map(i => ({ ...i, brief: this.briefs[i.id]?.matters ? this.briefs[i.id] : null, opened: seen.has(i.id) })), next: skip + n, end: skip + n >= ids.length, mix: this.mix(), updated: this.last || 0, total: ids.length };
+  }
+  /** Stories that came in after the given time. */
+  fresh(since, topic) { return this.items.filter(i => (i.got || 0) > since && (!topic || i.topic === topic)).length; }
+  order(topic) {
+    const f = this.store.db.feed, hid = new Set(f.hidden), seen = new Set(f.opened), now = Date.now(), shown = f.shown || {};
+    const score = i => this.weight(i.topic) + 4 * Math.max(-3, Math.min(5, i.tags.reduce((a, t) => a + (f.tags[t] || 0), 0))) + 12 * Math.min(3, this.briefs[i.id]?.matters || 0) + (i.img ? 3 : 0) + Math.min(6, 2 * (i.more || 0)) - (now - i.at) / 36e5 * 1.4 - (seen.has(i.id) ? 60 : 0) - Math.min(45, 15 * (shown[i.id] || 0)) - (i.topic === 'immigration' && this.briefs[i.id]?.matters === 0 ? 20 : 0);
+    const pool = this.items.filter(i => !hid.has(i.id) && (!topic || i.topic === topic)).map(i => ({ i, s: score(i) })).sort((a, b) => b.s - a.s), out = [], used = {}, from = [];
+    // each topic gets its share, no topic three times in a row, and no paper twice in a row
+    while (pool.length) {
+      const l = out.slice(-2); let k = 0, best = -1e9;
+      for (let j = 0, top = {}; j < pool.length && j < 250; j++) { const i = pool[j].i; top[i.topic] = (top[i.topic] || 0) + 1; if (top[i.topic] > 4) continue; const v = pool[j].s - (topic ? 0 : 260 / this.weight(i.topic) * (used[i.topic] || 0)) - (from.slice(-3).includes(i.source) ? 14 : 0) - (!topic && l.length === 2 && l[0].topic === i.topic && l[1].topic === i.topic ? 500 : 0); if (v > best) { best = v; k = j; } }
+      const x = pool.splice(k, 1)[0].i; used[x.topic] = (used[x.topic] || 0) + 1; from.push(x.source); out.push(x);
     }
-    return { items: out.slice(skip).map(i => ({ ...i, brief: this.briefs[i.id]?.matters ? this.briefs[i.id] : null, opened: seen.has(i.id) })), end: !pool.length, mix: this.mix() };
+    return out;
   }
   signal(id, act) {
     const i = this.items.find(x => x.id === id), f = this.store.db.feed; if (!i) return;

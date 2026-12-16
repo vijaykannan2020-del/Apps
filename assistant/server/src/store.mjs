@@ -1,11 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { readJSON, writeJSON, rid, clip, parseWhen, hash } from './util.mjs';
+import { readJSON, writeJSON, rid, clip, parseWhen, hash, local } from './util.mjs';
 
 export const AREAS = ['work', 'kids', 'home', 'movie', 'travel', 'other'];
-export const KINDS = ['todo', 'reply', 'bill', 'idea'];
-const FRESH = () => ({ v: 1, tasks: [], events: [], samples: {}, facts: [], suggestions: [], usage: { day: '', auto: 0, asked: 0 }, mail: { uid: 0, seen: [], lastRun: 0, error: '' }, ics: {}, feed: { topics: {}, tags: {}, hidden: [], opened: [] }, style: [],
-  settings: { tz: 'America/Chicago', dailyAuto: 40, quickModel: 'haiku', writeModel: 'sonnet', maxSuggestions: 3, leaveAlerts: true, sees: { calendar: true, gmail: true, places: true, chats: false }, ics: [], feeds: [] } });
+export const KINDS = ['todo', 'reply', 'bill', 'idea', 'event'];
+const FRESH = () => ({ v: 2, tasks: [], people: [], letters: [], events: [], samples: {}, facts: [], suggestions: [], usage: { day: '', auto: 0, asked: 0 }, mail: { uid: 0, seen: [], lastRun: 0, error: '' }, ics: {}, feed: { topics: {}, tags: {}, hidden: [], opened: [] }, style: [],
+  settings: { tz: 'America/Chicago', dailyAuto: 80, quickModel: 'haiku', writeModel: 'sonnet', maxSuggestions: 3, leaveAlerts: true, sees: { calendar: true, gmail: true, places: true, chats: false }, ics: [], feeds: [] } });
 
 export class Store {
   constructor(dir) {
@@ -14,6 +14,10 @@ export class Store {
     const f = FRESH(), d = readJSON(this.file, null);
     if (!d && fs.existsSync(this.file)) fs.copyFileSync(this.file, this.file + '.damaged-' + Date.now()); // never overwrite data that can't be read
     this.db = d ? { ...f, ...d, settings: { ...f.settings, ...d.settings, sees: { ...f.settings.sees, ...d.settings?.sees } }, mail: { ...f.mail, ...d.mail }, feed: { ...f.feed, ...d.feed } } : f;
+    if (d && (d.v || 1) < 2) { // version 2 understands emails much better: read the last three weeks again, but leave alone what you already ticked off
+      this.db.v = 2; this.db.settings.dailyAuto = Math.max(80, this.db.settings.dailyAuto); this.db.usage.auto = 0;
+      this.db.mail.skip = this.db.tasks.filter(t => t.source?.type === 'gmail' && t.status !== 'open' && t.doneAt).map(t => t.source.label); this.db.tasks = this.db.tasks.filter(t => t.source?.type !== 'gmail' || t.doneAt); Object.assign(this.db.mail, { uid: 0, lastRun: 0 }); this.flush();
+    }
   }
   save() { clearTimeout(this.t); this.t = setTimeout(() => this.flush(), 300); }
   flush() { clearTimeout(this.t); writeJSON(this.file, this.db); }
@@ -27,12 +31,39 @@ export class Store {
     const title = clip(x.title, 110); if (!title) return null;
     const due = typeof x.due === 'number' ? x.due : parseWhen(x.due, this.tz);
     const area = AREAS.includes(x.area) ? x.area : 'other', kind = KINDS.includes(x.kind) ? x.kind : 'todo';
-    const key = hash([title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), due ? Math.floor(due / 864e5) : '', kind].join('|'));
+    const until = typeof x.until === 'number' ? x.until : parseWhen(x.until, this.tz), who = clip(x.who, 60), remindAt = typeof x.remindAt === 'number' ? x.remindAt : parseWhen(x.remind, this.tz);
+    const key = hash([title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), due ? Math.floor(due / 864e5) : '', kind, who.toLowerCase()].join('|'));
     const dup = this.db.tasks.find(t => t.key === key && (t.status === 'open' || Date.now() - t.created < 14 * 864e5)); if (dup && kind !== 'reply') return dup;
     const t = { id: rid(), key, title, kind, area, due, allDay: !!due && typeof x.due === 'string' && !/[T ]\d\d:\d\d/.test(x.due), notes: clip(x.notes, 500), place: clip(x.place, 120), ask: clip(x.ask, 140), choices: (Array.isArray(x.choices) ? x.choices : []).slice(0, 4).map(c => clip(c, 40)).filter(Boolean),
-      question: clip(x.question, 4000), draft: clip(x.draft, 4000), why: clip(x.why, 160), link: /^https:\/\//.test(x.link || '') ? x.link : '', source: { type: source.type, label: clip(source.label, 90) }, status: 'open', created: Date.now() };
+      question: clip(x.question, 4000), draft: clip(x.draft, 4000), why: clip(x.why, 160), link: /^https:\/\//.test(x.link || '') ? x.link : '', who, whoAsk: !!x.whoAsk, about: clip(x.about, 400), options: cleanOptions(x.options, this.tz), until: until && (!due || until >= due) ? until : null, remindAt: remindAt > Date.now() ? remindAt : null, talk: [], mail: x.mail || null, source: { type: source.type, label: clip(source.label, 90) }, status: 'open', created: Date.now() };
     this.db.tasks.unshift(t);
     const old = this.db.tasks.filter(y => y.status !== 'open'); if (old.length > 300) { const drop = new Set(old.slice(300).map(y => y.id)); this.db.tasks = this.db.tasks.filter(y => !drop.has(y.id)); }
     this.save(); return t;
   }
+  /** When is this simply over? Bills and things you asked for yourself stay until you finish them. */
+  overAt(t) {
+    if (t.until) return t.until; const day = d => parseWhen(local(d, this.tz).date + 'T23:59', this.tz);
+    if (t.kind === 'event') return t.due ? (t.allDay ? day(t.due) : t.due + 3 * 36e5) : t.created + 14 * 864e5;
+    if (t.kind === 'bill') return t.due ? t.due + 14 * 864e5 : t.created + 30 * 864e5;
+    if (t.source.type === 'gmail') return t.due ? day(t.due) : (t.mail?.at || t.created) + 10 * 864e5; return Infinity;
+  }
+  /** Things whose time has passed leave Today by themselves and go to History. */
+  tidy(now = Date.now()) { let n = 0; for (const t of this.db.tasks) if (t.status === 'open' && this.overAt(t) < now) { t.status = 'past'; t.doneAt = now; n++; } if (n) this.save(); return n; }
+  /** Someone in the family or close to you. What is learned about them helps to understand the next email. */
+  person(name, role, notes = []) {
+    name = clip(name, 40); if (!/^[\p{L}][\p{L}\p{M} .'’-]*$/u.test(name)) return null;
+    let p = this.db.people.find(x => x.name.toLowerCase() === name.toLowerCase()); if (!p) { if (this.db.people.length >= 20) return null; p = { id: rid(), name, role: '', notes: [] }; this.db.people.push(p); }
+    if (['child', 'partner', 'family', 'friend', 'work'].includes(role)) p.role = role;
+    for (const n of notes.map(n => clip(n, 100)).filter(Boolean)) if (!p.notes.some(m => m.toLowerCase() === n.toLowerCase())) p.notes.push(n); p.notes = p.notes.slice(-12); this.save(); return p;
+  }
+}
+/** The buttons of a task. Claude proposes them; only these few kinds exist, and none of them sends or pays anything. */
+export function cleanOptions(a, tz) {
+  const out = []; for (const o of Array.isArray(a) ? a : []) {
+    const label = clip(o?.label, 32); if (!label || out.some(x => x.label === label)) continue;
+    if (o.do === 'done') out.push({ label, do: 'done' });
+    else if (o.do === 'remind') { const at = parseWhen(o.when, tz); if (at > Date.now() + 6e4) out.push({ label, do: 'remind', at }); }
+    else if (o.do === 'link' && /^https:\/\/[^\s"'<>]+$/.test(o.link || '')) out.push({ label, do: 'link', link: o.link });
+    else if (o.do === 'ask' && clip(o.text, 200)) out.push({ label, do: 'ask', text: clip(o.text, 200) });
+  } return out.slice(0, 4);
 }

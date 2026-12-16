@@ -4,20 +4,24 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api, S } from '@/lib/matrix';
 
 export type Area = 'work' | 'kids' | 'home' | 'movie' | 'travel' | 'other';
-export type Task = { id: string; title: string; kind: 'todo' | 'reply' | 'bill' | 'idea'; area: Area; due: number | null; allDay: boolean; notes: string; place: string; ask: string; choices: string[]; question: string; draft: string; why: string; link: string; source: { type: string; label: string }; status: 'open' | 'done' | 'no'; doneAt?: number };
+export type Task = { id: string; title: string; kind: 'todo' | 'reply' | 'bill' | 'idea' | 'event'; area: Area; due: number | null; allDay: boolean; notes: string; place: string; ask: string; choices: string[]; question: string; draft: string; why: string; link: string; source: { type: string; label: string }; status: 'open' | 'done' | 'no' | 'past'; doneAt?: number; created: number;
+  who?: string; about?: string; options?: Option[]; remindAt?: number | null; talk?: { me?: boolean; text: string }[]; from?: { name: string; subject: string; sent: number } | null };
+export type Option = { label: string; do: 'done' | 'remind' | 'ask' | 'link'; at?: number; text?: string; link?: string };
+export type Person = { id?: string; name: string; role: string; notes: string[] };
 export type Ev = { id: string; start: number; end: number; allDay: boolean; title: string; place: string; cal: string; busy: boolean; src: string };
 export type Suggestion = { id: string; text: string; why: string; area: Area; link: string };
 export type Fact = { id: string; key?: string; text: string; level: 'habit' | 'guess'; status: string; evidence: string };
 export type Settings = { tz: string; sees: Record<'calendar' | 'gmail' | 'places' | 'chats', boolean>; maxSuggestions: number; dailyAuto: number; used: number; leaveAlerts: boolean; claude: { ok: boolean; from: string; error: string }; ownKey: boolean; gmail: { user: string; at: number; error: string } | null; ics: { id: string; name: string; busy: boolean; ok?: boolean; error?: string }[]; feeds: { topic: string; name: string; url: string }[]; sources: { topic: string; name: string; ok?: boolean; n?: number; error?: string }[] };
-export type Data = { tasks: Task[]; events: Ev[]; suggestions: Suggestion[]; facts: Fact[]; settings: Settings; mix: Record<Topic, number>; now: number };
+export type Data = { tasks: Task[]; events: Ev[]; suggestions: Suggestion[]; facts: Fact[]; people?: Person[]; settings: Settings; mix: Record<Topic, number>; now: number };
 export type Topic = 'immigration' | 'cricket' | 'movies' | 'politics';
 export type Story = { id: string; topic: Topic; source: string; title: string; sum: string; link: string; img: string; at: number; tags: string[]; more: number; opened: boolean; brief: { matters: number; means: string; date: string | null; act: string } | null };
 export type HomeTab = 'today' | 'chats' | 'feed' | 'life';
 
 // 'wait': the server part is not there yet (or no network). 'no': this login is not the owner, so only chats are shown.
+let undo: { id: string; text: string } | null = null, undoT: ReturnType<typeof setTimeout> | undefined;
 let data: Data | null = null, phase: 'load' | 'ok' | 'wait' | 'no' = 'load', tab: HomeTab = 'today', asking = false, ver = 0;
 const subs = new Set<() => void>(), emit = () => { ver++; subs.forEach(f => f()); };
-export function useAssist() { useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f); }; }, () => ver, () => ver); return { data, phase, tab, asking }; }
+export function useAssist() { useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f); }; }, () => ver, () => ver); return { data, phase, tab, asking, undo }; }
 export const getData = () => data;
 export const setHomeTab = (t: HomeTab) => { if (t !== tab) { tab = t; emit(); } };
 export const setAsking = (v: boolean) => { if (v !== asking) { asking = v; emit(); } };
@@ -46,4 +50,10 @@ export async function setTask(id: string, patch: Partial<Task> & { later?: numbe
   const before = data; if (data) { data = { ...data, tasks: data.tasks.map(t => (t.id === id ? { ...t, ...patch, doneAt: patch.status && patch.status !== 'open' ? Date.now() : t.doneAt } : t)) }; emit(); }
   try { await call('/task/set', { id, ...patch }); } catch (e) { data = before; emit(); throw e; }
 }
+/** Tick something off (or say no to it). It stays in Done and History, and can be taken back for a few seconds. */
+export async function finish(t: Task, status: 'done' | 'no' = 'done') {
+  clearTimeout(undoT); undo = { id: t.id, text: `${status === 'done' ? 'Done' : 'Removed'}: ${t.title}` }; emit(); undoT = setTimeout(() => { undo = null; emit(); }, 7000);
+  try { await setTask(t.id, { status }); } catch (e) { undo = null; emit(); throw e; }
+}
+export const takeBack = () => { const id = undo?.id; clearTimeout(undoT); undo = null; emit(); return id ? setTask(id, { status: 'open' }) : undefined; };
 export const errText = (e: any) => (e?.status === 502 || e?.status === 404 ? 'The assistant on your server is not answering yet.' : e?.status ? e.message : 'No connection. Try again.');

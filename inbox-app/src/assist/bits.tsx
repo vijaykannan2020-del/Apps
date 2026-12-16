@@ -4,6 +4,7 @@ import { View, Text, Pressable, StyleSheet, StyleProp, ViewStyle, ActivityIndica
 import { Ionicons } from '@expo/vector-icons';
 import { S } from '@/lib/matrix';
 import { useTheme, Theme, FONT_TITLE } from '@/lib/theme';
+import { Glass } from '@/components/Glass';
 import { openDetail, getRootTop, useStatusGutter } from '@/lib/layout';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Area, Task, Topic } from './store';
@@ -26,7 +27,7 @@ export const ago = (n: number) => { const m = Math.max(1, Math.round((Date.now()
 export function Head({ title, sub }: { title: string; sub?: string }) {
   const t = useTheme(), ins = useSafeAreaInsets(), gut = useStatusGutter(); const top = getRootTop() >= 0 ? Math.min(ins.top, getRootTop()) : ins.top;
   return (
-    <View style={[st.head, { paddingTop: top + 10, paddingRight: 18 + gut }]}>
+    <View style={[st.head, { paddingTop: top + 10, paddingRight: 2 + gut }]}>
       <View style={{ flex: 1 }}>
         <Text accessibilityRole="header" style={{ color: t.ink, fontFamily: FONT_TITLE, fontSize: 34, letterSpacing: -0.5 }}>{title}</Text>
         {!!sub && <Text style={{ color: t.soft, fontSize: 14, marginTop: 1 }}>{sub}</Text>}
@@ -38,22 +39,27 @@ export function Head({ title, sub }: { title: string; sub?: string }) {
 export function Me() {
   const t = useTheme();
   return (
-    <Pressable onPress={() => openDetail('/assistant')} accessibilityRole="button" accessibilityLabel="Assistant settings and what it knows about you" style={[st.me, { backgroundColor: t.fill }]}>
-      <Text style={{ color: t.accent, fontFamily: FONT_TITLE, fontSize: 17 }}>{(S.userId || 'V').replace(/^@/, '').slice(0, 1).toUpperCase()}</Text>
-    </Pressable>
+    <Glass interactive style={{ borderRadius: 22 }}>
+      <Pressable onPress={() => openDetail('/assistant')} accessibilityRole="button" accessibilityLabel="Assistant settings and what it knows about you" style={st.me}>
+        <Text style={{ color: t.accent, fontFamily: FONT_TITLE, fontSize: 17 }}>{(S.userId || 'V').replace(/^@/, '').slice(0, 1).toUpperCase()}</Text>
+      </Pressable>
+    </Glass>
   );
 }
+/** Keeps what scrolls under the clock readable. Comes after the scroll view, so iOS still finds that first (the tab bar follows it). */
+export function TopFade() { const t = useTheme(), ins = useSafeAreaInsets(); const top = getRootTop() >= 0 ? Math.min(ins.top, getRootTop()) : ins.top; return <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: top, backgroundColor: t.bg, opacity: 0.92 }} />; }
 /** A card that slides up over the screen; iOS moves its content clear of the keyboard. Swipe down or tap the cross to close. */
-export function Page({ visible, onClose, label, children }: { visible: boolean; onClose: () => void; label: string; children: ReactNode }) {
+export function Page({ visible, onClose, label, children, foot }: { visible: boolean; onClose: () => void; label: string; children: ReactNode; foot?: ReactNode }) {
   const t = useTheme(), ins = useSafeAreaInsets();
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: t.bg }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', paddingLeft: 20, paddingRight: 14, paddingTop: 14, paddingBottom: 6 }}>
           <Text numberOfLines={1} style={{ flex: 1, color: t.soft, fontSize: 15 }}>{label}</Text>
-          <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: t.fill, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="close" size={22} color={t.ink} /></Pressable>
+          <Glass interactive style={{ borderRadius: 22 }}><Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="close" size={22} color={t.ink} /></Pressable></Glass>
         </View>
         <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 6, paddingBottom: ins.bottom + 24, gap: 16, width: '100%', maxWidth: 640, alignSelf: 'center' }}>{children}</ScrollView>
+        {foot}
       </View>
     </Modal>
   );
@@ -73,7 +79,7 @@ export const Chip = ({ label, on, onPress }: { label: string; on?: boolean; onPr
 export const Note = ({ text, t }: { text: string; t: Theme }) => <Text style={{ color: t.soft, fontSize: 14, lineHeight: 20, paddingHorizontal: 16, paddingVertical: 14 }}>{text}</Text>;
 
 const st = StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 18, paddingBottom: 8 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 2, paddingBottom: 8 },
   me: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   titleRow: { flexDirection: 'row', alignItems: 'center', marginTop: 24, marginBottom: 10, minHeight: 28 },
   btn: { minHeight: 46, borderRadius: 16, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
