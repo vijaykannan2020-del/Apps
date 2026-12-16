@@ -1,8 +1,0 @@
-name: Mac probe
-on: { push: { branches: [assistant-dev], paths: ['.github/workflows/mac-probe.yml'] } }
-jobs:
-  p:
-    strategy: { fail-fast: false, matrix: { os: [macos-27, macos-26, macos-latest] } }
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 8
-    steps: [ { run: "sw_vers; ls -d /Applications/Xcode*.app; for X in /Applications/Xcode_27*.app; do sudo xcode-select -s $X; xcrun simctl list devices available | grep -i duo; done; true" } ]
