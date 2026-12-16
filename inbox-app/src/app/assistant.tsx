@@ -4,7 +4,8 @@ import { View, Text, TextInput, Pressable, ScrollView, Switch, Alert, Linking, S
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { openDetail, useSides } from '@/lib/layout';
-import { api } from '@/lib/matrix';
+import { api, isGroup, netOf, NETS, roomName } from '@/lib/matrix';
+import { chatsToPick, choose, clearChosen, useChosen } from '@/assist/chats';
 import { useTheme, FONT_TITLE } from '@/lib/theme';
 import { call, errText, Fact, Person, refresh, Topic, useAssist } from '@/assist/store';
 import { ago, Btn, Chip, Page, TOPIC, IconName } from '@/assist/bits';
@@ -14,7 +15,7 @@ import type { Place } from '@/assist/placesCore';
 
 const SHARE = { full: 'Full details', busy: 'Busy only', off: 'Off' } as const;
 const NAMES = { home: 'Home', office: 'Office', school: 'School' } as Record<string, string>;
-type Form = 'gmail' | 'ics' | 'feed' | 'key' | 'place' | 'fact' | 'person' | null;
+type Form = 'gmail' | 'chats' | 'ics' | 'feed' | 'key' | 'place' | 'fact' | 'person' | null;
 const ROLES: [string, string][] = [['child', 'Child'], ['partner', 'Wife or husband'], ['family', 'Family'], ['friend', 'Friend']];
 
 const Row = ({ icon, label, sub, right, onPress, last, red }: { icon?: IconName; label: string; sub?: string; right?: ReactNode; onPress?: () => void; last?: boolean; red?: boolean }) => { const t = useTheme(); return (
@@ -43,7 +44,9 @@ export default function Assistant() {
   const bad = err ? <Text style={{ color: t.red, fontSize: 15, lineHeight: 21 }}>{err}</Text> : null;
   const facts = (data?.facts || []).filter(f => f.status !== 'forgotten' && f.text).sort((x, y) => Number(y.level === 'habit') - Number(x.level === 'habit'));
 
-  const gmail = s?.gmail;
+  const mails = s?.gmails || (s?.gmail ? [s.gmail] : []), chosen = useChosen(), count = Object.keys(chosen).length;
+  const [find, setFind] = useState(''), [first, setFirst] = useState<string[]>([]), rooms = form === 'chats' ? chatsToPick().filter(r => roomName(r).toLowerCase().includes(find.trim().toLowerCase())).sort((x, y) => Number(first.includes(y.id)) - Number(first.includes(x.id))).slice(0, 60) : [];
+  const flip = (id: string, v: boolean) => { choose(id, v).catch(e => Alert.alert('That did not work', errText(e))); };
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ paddingTop: 0, paddingBottom: 40, paddingLeft: 16 + side.left, paddingRight: 16 + side.right, width: '100%', maxWidth: 640 + side.right, alignSelf: 'center' }}>
@@ -56,9 +59,12 @@ export default function Assistant() {
             {s.sees.calendar && calOk && cals.map(c => <Row key={c.id} label={c.title} sub={`${c.account ? c.account + ' · ' : ''}${SHARE[c.share]}`} right={<View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: c.color }} />} onPress={() => Alert.alert(c.title, 'How much may it see?', [...(['full', 'busy', 'off'] as const).map(k => ({ text: SHARE[k], onPress: async () => { try { await setShare(c.id, k); } catch (e) { Alert.alert('That did not work', errText(e)); } look(); } })), { text: 'Cancel', style: 'cancel' as const }])} />)}
             {s.ics.map(c => <Row key={c.id} icon="link-outline" label={c.name} sub={c.error ? c.error : c.busy ? 'Calendar link · Busy only' : 'Calendar link · Full details'} onPress={() => Alert.alert(c.name, undefined, [{ text: 'Remove', style: 'destructive', onPress: () => run('x', () => call('/disconnect/ics', { id: c.id })) }, { text: 'Cancel', style: 'cancel' }])} />)}
             <Row icon="add" label="Add a calendar link" sub="An ICS address" onPress={() => { setBusyOnly(true); open('ics'); }} />
-            <Row icon="mail-outline" label="Gmail" sub={!gmail ? 'Not connected' : gmail.error ? `${gmail.user} · ${gmail.error}` : `${gmail.user}${gmail.at ? ' · read ' + ago(gmail.at) + ' ago' : ' · first read starting'}`} right={gmail ? sw('Gmail', s.sees.gmail, v => sees('gmail', v)) : undefined} onPress={gmail ? () => Alert.alert('Gmail', gmail.user, [{ text: 'Change password', onPress: () => open('gmail', gmail.user) }, { text: 'Disconnect', style: 'destructive', onPress: () => run('x', () => call('/disconnect/gmail', {})) }, { text: 'Cancel', style: 'cancel' }]) : () => open('gmail')} />
+            <Row icon="mail-outline" label="Gmail" sub={!mails.length ? 'Not connected' : mails.length === 1 ? '1 address' : `${mails.length} addresses`} right={mails.length ? sw('Gmail', s.sees.gmail, v => sees('gmail', v)) : undefined} onPress={mails.length ? undefined : () => open('gmail')} />
+            {mails.map(g => <Row key={g.user} label={g.user} sub={g.error || (g.at ? `Read ${ago(g.at)} ago` : 'First read starting')} onPress={() => Alert.alert('Gmail', g.user, [{ text: 'Change password', onPress: () => open('gmail', g.user) }, { text: 'Disconnect', style: 'destructive', onPress: () => Alert.alert('Disconnect this address?', 'Open things that came from it are removed from Inbox too. Your emails are not touched.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Disconnect', style: 'destructive', onPress: () => run('x', () => call('/disconnect/gmail', { user: g.user })) }]) }, { text: 'Cancel', style: 'cancel' }])} />)}
+            {mails.length > 0 && mails.length < 3 && <Row icon="add" label="Add another Gmail" onPress={() => open('gmail')} />}
             <Row icon="location-outline" label="Places" sub={loc && s.sees.places ? 'On. Positions stay on this phone; only “left home at 8:10” goes to your server' : 'Off'} right={sw('Places', loc && s.sees.places, async v => { if (v) { const r = await startPlaces(); if (r !== 'on') { toSettings(r === 'while' ? 'One more step' : 'Location is off', 'In iPhone Settings, Apps, Inbox, Location, choose “Always”. Then switch this on again.'); return; } await sees('places', true); look(); } else Alert.alert('Switch off places?', 'It also forgets the places and times it learned.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Switch off', style: 'destructive', onPress: async () => { await stopPlaces(true); await sees('places', false); look(); } }]); })} />
-            <Row icon="chatbubble-ellipses-outline" label="Chats, for reply ideas" last sub={s.sees.chats ? 'On. Only the chat where you tap Suggest is read' : 'Off. It never reads your chats'} right={sw('Chats, for reply ideas', s.sees.chats, v => sees('chats', v))} />
+            <Row icon="logo-whatsapp" label="Chats, to find tasks" sub={count ? `${count} ${count === 1 ? 'chat' : 'chats'} chosen. Promises and plans become tasks` : 'Off. Choose the chats it may read'} onPress={() => { setFind(''); setFirst(Object.keys(chosen)); open('chats'); }} />
+            <Row icon="chatbubble-ellipses-outline" label="Chats, for reply ideas" last sub={s.sees.chats ? 'On. Only the chat where you tap Suggest is read' : 'Off'} right={sw('Chats, for reply ideas', s.sees.chats, v => sees('chats', v))} />
           </View>
 
           <H note="With this it knows which child an email is about. It also learns from your emails and your answers.">Your family</H>
@@ -77,7 +83,7 @@ export default function Assistant() {
 
           <H>What it does by itself</H>
           <View style={card}>
-            <Row icon="checkmark-circle-outline" label="Makes tasks" sub="From your email, calendar and what you tell it. Each one says where it came from" />
+            <Row icon="checkmark-circle-outline" label="Makes tasks" sub="From your email, chosen chats, calendar and what you tell it. Each one says where it came from" />
             <Row icon="walk-outline" label="Tells you when it is time to leave" sub="10 minutes before you usually go, for habits only" right={sw('Tells you when it is time to leave', s.leaveAlerts, v => run('l', () => call('/settings', { leaveAlerts: v })))} />
             <View style={[st.row, { flexWrap: 'wrap', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.line }]}><Ionicons name="bulb-outline" size={21} color={t.soft} /><Text style={{ color: t.ink, fontSize: 16, fontWeight: '600', flexGrow: 1 }}>Ideas a day</Text><View style={{ flexDirection: 'row', gap: 6 }}>{[0, 1, 2, 3].map(n => <Chip key={n} label={String(n)} on={s.maxSuggestions === n} onPress={() => run('m', () => call('/settings', { maxSuggestions: n }))} />)}</View></View>
             <Row icon="hand-left-outline" label="Always asks you first" sub="It never sends, books or pays anything. You do the last tap" last />
@@ -95,12 +101,12 @@ export default function Assistant() {
             <Row icon="sparkles-outline" label={s.claude.ok ? 'Claude is connected' : 'Claude is not answering'} sub={s.claude.ok ? `${s.claude.from ? s.claude.from + '. ' : ''}Used ${s.used} times today` : s.claude.error} />
             <Row icon="key-outline" label={s.ownKey ? 'Your own API key is in use' : 'Use your own API key instead'} last onPress={() => s.ownKey ? Alert.alert('Remove your API key?', 'It then uses your Claude sign-in again.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Remove', style: 'destructive', onPress: () => run('x', () => call('/settings', { anthropicKey: '' })) }]) : open('key')} />
           </View>
-          <Text style={{ color: t.soft, fontSize: 14, lineHeight: 20, marginTop: 10 }}>Everything is stored on your own server. To think, it sends the emails, tasks and texts it is working on to Claude. Apple is asked for the street name of a place. Nothing goes anywhere else.</Text>
+          <Text style={{ color: t.soft, fontSize: 14, lineHeight: 20, marginTop: 10 }}>Everything is stored on your own server. To think, it sends the emails, chosen chats, tasks and texts it is working on to Claude. Apple is asked for the street name of a place. Nothing goes anywhere else.</Text>
 
           <H>Your data</H>
           <View style={card}>
             <Row icon="download-outline" label="Save a copy of everything" onPress={() => run('x', async () => { await Share.share({ message: JSON.stringify(await api('GET', '/assistant/api/export'), null, 1) }); })} />
-            <Row icon="trash-outline" label="Forget everything" red last onPress={() => Alert.alert('Forget everything?', 'All tasks, habits, places and connections of the assistant are deleted. Your chats stay. This cannot be undone.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Forget everything', style: 'destructive', onPress: () => run('x', async () => { await stopPlaces(true); await call('/forget-all', {}); look(); }) }])} />
+            <Row icon="trash-outline" label="Forget everything" red last onPress={() => Alert.alert('Forget everything?', 'All tasks, habits, places and connections of the assistant are deleted. Your chats stay. This cannot be undone.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Forget everything', style: 'destructive', onPress: () => run('x', async () => { await stopPlaces(true); await clearChosen(); await call('/forget-all', {}); look(); }) }])} />
           </View>
         </>}
       </ScrollView>
@@ -114,6 +120,12 @@ export default function Assistant() {
         {bad}
         <Btn main label="Connect" busy={busy === 'gmail'} onPress={() => run('gmail', () => call('/connect/gmail', { user: a.trim(), pass: b }))} />
         <Text style={{ color: t.soft, fontSize: 14, lineHeight: 20 }}>It reads new emails to find classes, tickets, bills and dates. It never sends, deletes or marks anything.</Text>
+      </Page>
+      <Page visible={form === 'chats'} onClose={() => setForm(null)} label="Chats, to find tasks">
+        <Text style={{ color: t.ink, fontSize: 16, lineHeight: 24 }}>Switch on the chats it may read, such as family and school. It looks for what you promised, what someone needs from you, and plans with a time.</Text>
+        <Text style={{ color: t.soft, fontSize: 14, lineHeight: 20 }}>New messages of these chats go to your own server and to Claude, are read once and then deleted there. A short quote stays with the task. Switching a chat off also removes its open tasks. Leave work chats off.</Text>
+        {field('Find a chat', find, setFind, { placeholder: 'Name' })}
+        <View style={card}>{rooms.map((r, i) => <Row key={r.id} icon={isGroup(r) ? 'people-outline' : 'person-outline'} label={roomName(r)} sub={netOf(r) ? NETS[netOf(r)!].label : 'Private chat'} last={i === rooms.length - 1} onPress={() => flip(r.id, !(r.id in chosen))} right={sw(roomName(r), r.id in chosen, v => flip(r.id, v))} />)}{!rooms.length && <Row label="No chat with that name" last />}</View>
       </Page>
       <Page visible={form === 'ics'} onClose={() => setForm(null)} label="Add a calendar link">
         {field('ICS address', a, setA, { keyboardType: 'url', placeholder: 'https://…' })}

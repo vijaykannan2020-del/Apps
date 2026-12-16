@@ -4,14 +4,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api, S } from '@/lib/matrix';
 
 export type Area = 'work' | 'kids' | 'home' | 'movie' | 'travel' | 'other';
-export type Task = { id: string; title: string; kind: 'todo' | 'reply' | 'bill' | 'idea' | 'event'; area: Area; due: number | null; allDay: boolean; notes: string; place: string; ask: string; choices: string[]; question: string; draft: string; why: string; link: string; source: { type: string; label: string }; status: 'open' | 'done' | 'no' | 'past'; doneAt?: number; created: number;
-  who?: string; about?: string; options?: Option[]; remindAt?: number | null; plan?: { at: number | null; what: string; done: boolean }[]; talk?: { me?: boolean; text: string }[]; from?: { name: string; subject: string; sent: number } | null };
+export type Task = { id: string; title: string; kind: 'todo' | 'reply' | 'bill' | 'idea' | 'event'; area: Area; due: number | null; allDay: boolean; notes: string; place: string; ask: string; choices: string[]; question: string; draft: string; why: string; link: string; source: { type: string; label: string; room?: string }; status: 'open' | 'done' | 'no' | 'past'; doneAt?: number; created: number;
+  who?: string; about?: string; options?: Option[]; remindAt?: number | null; plan?: { at: number | null; what: string; done: boolean }[]; talk?: { me?: boolean; text: string }[]; from?: { chat?: boolean; name: string; subject: string; sent: number } | null };
 export type Option = { label: string; do: 'done' | 'remind' | 'ask' | 'link'; at?: number; text?: string; link?: string };
 export type Person = { id?: string; name: string; role: string; notes: string[] };
 export type Ev = { id: string; start: number; end: number; allDay: boolean; title: string; place: string; cal: string; busy: boolean; src: string };
 export type Suggestion = { id: string; text: string; why: string; area: Area; link: string };
 export type Fact = { id: string; key?: string; text: string; level: 'habit' | 'guess'; status: string; evidence: string };
-export type Settings = { tz: string; sees: Record<'calendar' | 'gmail' | 'places' | 'chats', boolean>; maxSuggestions: number; dailyAuto: number; used: number; leaveAlerts: boolean; claude: { ok: boolean; from: string; error: string }; ownKey: boolean; gmail: { user: string; at: number; error: string } | null; ics: { id: string; name: string; busy: boolean; ok?: boolean; error?: string }[]; feeds: { topic: string; name: string; url: string }[]; sources: { topic: string; name: string; ok?: boolean; n?: number; error?: string }[] };
+export type Settings = { tz: string; sees: Record<'calendar' | 'gmail' | 'places' | 'chats', boolean>; maxSuggestions: number; dailyAuto: number; used: number; leaveAlerts: boolean; claude: { ok: boolean; from: string; error: string }; ownKey: boolean; gmail: { user: string; at: number; error: string } | null; gmails?: { user: string; at: number; error: string }[]; ics: { id: string; name: string; busy: boolean; ok?: boolean; error?: string }[]; feeds: { topic: string; name: string; url: string }[]; sources: { topic: string; name: string; ok?: boolean; n?: number; error?: string }[] };
 export type Data = { tasks: Task[]; events: Ev[]; suggestions: Suggestion[]; facts: Fact[]; people?: Person[]; settings: Settings; mix: Record<Topic, number>; now: number };
 export type Topic = 'immigration' | 'cricket' | 'movies' | 'politics';
 export type Story = { id: string; topic: Topic; source: string; title: string; sum: string; link: string; img: string; at: number; tags: string[]; more: number; opened: boolean; brief: { matters: number; means: string; date: string | null; act: string } | null };
@@ -43,7 +43,7 @@ export async function startAssist() {
   try { if ((await AsyncStorage.getItem('assist.who')) === S.userId) { const c = JSON.parse((await AsyncStorage.getItem(KEY)) || 'null'); if (!data && isState(c)) { data = c; phase = 'ok'; emit(); } } } catch {}
   await refresh();
 }
-export async function stopAssist() { if (timer) clearInterval(timer); timer = null; data = null; phase = 'load'; tab = 'today'; await AsyncStorage.multiRemove([KEY, 'assist.who', 'assist.talk']).catch(() => {}); emit(); }
+export async function stopAssist() { if (timer) clearInterval(timer); timer = null; data = null; phase = 'load'; tab = 'today'; await AsyncStorage.multiRemove([KEY, 'assist.who', 'assist.talk', 'assist.rooms']).catch(() => {}); emit(); }
 /** Change a task on screen at once, then on the server. */
 export async function setTask(id: string, patch: Partial<Task> & { later?: number; step?: number; on?: boolean }) {
   const before = data; if (data) { data = { ...data, tasks: data.tasks.map(t => (t.id === id ? { ...t, ...patch, doneAt: patch.status && patch.status !== 'open' ? Date.now() : t.doneAt } : t)) }; emit(); }
