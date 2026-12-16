@@ -51,6 +51,9 @@ let rootTop = -1;
 export function setRootTop(n: number) { if (n !== rootTop) { rootTop = n; ver++; emit(); } }
 export const getRootTop = () => rootTop;
 
+/** On one-column iPhones the split view draws Apple's own back button above the page: then the page must not draw a second one. */
+export const hasSystemBack = (top: number) => collapsed && !wideSingle && rootTop >= 0 && top > rootTop + 30;
+
 /** Show the detail column (on iPhone this slides it in; on the open Duo it's already beside the list). */
 export function showDetail() { try { split?.show('secondary'); } catch {} }
 /** Back to the list (one-column layouts only). */

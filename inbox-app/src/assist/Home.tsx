@@ -19,6 +19,7 @@ import { useAssistSync } from './sync';
 import { Today } from './Today';
 import { Feed } from './Feed';
 import { Life } from './Life';
+import { Guard } from './Guard';
 
 const TABS: { k: HomeTab; label: string; sf: string; on: string; ion: IconName }[] = [
   { k: 'today', label: 'Today', sf: 'sun.max', on: 'sun.max.fill', ion: 'sunny-outline' }, { k: 'chats', label: 'Chats', sf: 'bubble.left.and.bubble.right', on: 'bubble.left.and.bubble.right.fill', ion: 'chatbubbles-outline' },
@@ -26,7 +27,7 @@ const TABS: { k: HomeTab; label: string; sf: string; on: string; ion: IconName }
 const tell = () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); setAsking(true); };
 
 function Chats() { const { tab } = useLayout(); return <ChatList tab={tab} onTab={setListTab} home={<Me />} />; }
-const SCREEN: Record<HomeTab, () => ReactNode> = { today: () => <Today />, chats: () => <Chats />, feed: () => <Feed />, life: () => <Life /> };
+const SCREEN: Record<HomeTab, () => ReactNode> = { today: () => <Guard><Today /></Guard>, chats: () => <Guard><Chats /></Guard>, feed: () => <Guard><Feed /></Guard>, life: () => <Guard><Life /></Guard> };
 
 /** "Done: Swimming class. Undo" for a few seconds, so nothing ever just disappears. */
 function Undo() {

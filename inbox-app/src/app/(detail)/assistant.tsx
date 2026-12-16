@@ -3,7 +3,7 @@ import { ReactNode, useCallback, useEffect, useState } from 'react';
 import { View, Text, TextInput, Pressable, ScrollView, Switch, Alert, Linking, Share, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { backToList, openDetail, useLayout, useStatusGutter } from '@/lib/layout';
+import { backToList, hasSystemBack, openDetail, useLayout, useStatusGutter } from '@/lib/layout';
 import { api } from '@/lib/matrix';
 import { useTheme, FONT_TITLE } from '@/lib/theme';
 import { DuoBar } from '@/components/DuoBar';
@@ -52,7 +52,7 @@ export default function Assistant() {
       <DuoBar />
       <ScrollView automaticallyAdjustsScrollIndicatorInsets={false} contentContainerStyle={{ paddingTop: ins.top + 6, paddingBottom: ins.bottom + 40, paddingHorizontal: 16, width: '100%', maxWidth: 640, alignSelf: 'center' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', paddingRight: gut, minHeight: 48 }}>
-          {single && !gut && <Pressable onPress={backToList} hitSlop={12} accessibilityRole="button" accessibilityLabel="Back"><Ionicons name="chevron-back" size={30} color={t.ink} /></Pressable>}
+          {single && !gut && !hasSystemBack(ins.top) && <Pressable onPress={backToList} hitSlop={12} accessibilityRole="button" accessibilityLabel="Back"><Ionicons name="chevron-back" size={30} color={t.ink} /></Pressable>}
           <Text accessibilityRole="header" style={{ color: t.ink, fontFamily: FONT_TITLE, fontWeight: '700', fontSize: 32, letterSpacing: -0.5 }}>Your assistant</Text>
         </View>
         <View style={[card, { marginTop: 12 }]}><Row icon="chatbubbles-outline" label="Accounts and chat settings" sub="WhatsApp, Instagram, notifications, theme, backup" last onPress={() => openDetail('/accounts')} /></View>

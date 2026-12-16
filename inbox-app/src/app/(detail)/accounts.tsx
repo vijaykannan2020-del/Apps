@@ -17,7 +17,7 @@ import { DuoBar } from '@/components/DuoBar';
 import { TargetScreen } from '@/components/TargetScreen';
 import { useTheme, useStore, FONT_TITLE } from '@/lib/theme';
 import { useWindowDimensions } from 'react-native';
-import { useStatusGutter, useLayout, showList } from '@/lib/layout';
+import { useStatusGutter, useLayout, showList, hasSystemBack } from '@/lib/layout';
 
 const SIZES: [string, number][] = [['Small', 0.9], ['Default', 1], ['Large', 1.12], ['XL', 1.25]];
 export const APP_BUILD = 55;
@@ -53,7 +53,7 @@ export default function Accounts() {
   const [apnsOk, setApnsOk] = useState<boolean | null>(null);
   const [nOpen, setNOpen] = useState(false); const [nKeyId, setNKeyId] = useState(''); const [nTeam, setNTeam] = useState(''); const [nKey, setNKey] = useState('');
   const [nErr, setNErr] = useState(''); const [nBusy, setNBusy] = useState(false);
-  const loadFam = () => familyApi.list().then(setFam).catch(() => setFam(null));
+  const loadFam = () => familyApi.list().then(x => setFam({ admin: !!x?.admin, people: Array.isArray(x?.people) ? x.people : [] })).catch(() => setFam(null));
   useEffect(() => {
     loadFam();
     apnsApi.status().then(x => setApnsOk(x.configured)).catch(() => setApnsOk(null));
@@ -128,7 +128,7 @@ export default function Accounts() {
       <View style={{ width: '100%', maxWidth: 640 }}>
         <View style={{ paddingRight: gut }}>
           <View style={styles.titleRow}>
-            {single && !gut && <Pressable onPress={backToList} hitSlop={12} accessibilityLabel="Back to chats"><Ionicons name="chevron-back" size={30} color={t.ink} /></Pressable>}
+            {single && !gut && !hasSystemBack(ins.top) && <Pressable onPress={backToList} hitSlop={12} accessibilityLabel="Back to chats"><Ionicons name="chevron-back" size={30} color={t.ink} /></Pressable>}
             <Text style={[styles.title, { color: t.ink }]}>Accounts</Text>
           </View>
         </View>
