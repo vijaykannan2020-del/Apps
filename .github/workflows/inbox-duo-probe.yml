@@ -1,0 +1,14 @@
+name: Duo simulator probe
+on: { push: { branches: [assistant-dev], paths: ['.github/workflows/inbox-duo-probe.yml'] } }
+jobs:
+  probe:
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - run: |
+          X=$(ls -d /Applications/Xcode_*.app | grep -viE 'beta|_26' | sort -V | tail -1); sudo xcode-select -s "$X"
+          xcrun simctl help 2>&1; echo ---UI; xcrun simctl ui 2>&1 || true; xcrun simctl help ui 2>&1 || true; xcrun simctl help io 2>&1 || true
+          for c in posture fold pose device_posture hinge; do echo "--- $c"; xcrun simctl help $c 2>&1 | head -30; done
+          D=$(xcrun simctl list devicetypes -j | python3 -c "import json,sys; print([x for x in json.load(sys.stdin)['devicetypes'] if 'Duo' in x['name']][-1]['bundlePath'])"); echo "$D"; find "$D" -type f | head; plutil -p "$D/Contents/Resources/profile.plist" | head -150; plutil -p "$D/Contents/Resources/capabilities.plist" | head -200
+          S=$(xcrun -f simctl); strings "$S" | grep -iE 'fold|hinge|postur' | head -40
+          for f in /Library/Developer/PrivateFrameworks/CoreSimulator.framework/CoreSimulator "$X/Contents/Developer/Applications/Simulator.app/Contents/MacOS/Simulator"; do echo "== $f"; strings "$f" 2>/dev/null | grep -iE 'fold|hinge|postur' | grep -viE 'folder|unfolded:' | head -60; done
