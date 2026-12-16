@@ -2,12 +2,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, FlatList, ScrollView, RefreshControl, Linking, ActivityIndicator, Share, AppState } from 'react-native';
 import { Image } from 'expo-image';
-import * as Web from 'expo-web-browser';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeInUp, FadeOutUp, useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import { Press } from './motion';
-import { useSides, useWide } from '@/lib/layout';
+import { openStory, useSides, useWide } from '@/lib/layout';
 import { FloatMenu } from './FloatMenu';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, FONT_TITLE, Theme } from '@/lib/theme';
@@ -22,7 +21,7 @@ function Item({ s, t, i, tile, onOpen, onAct }: { tile?: boolean; s: Story; t: T
   const items = [{ title: 'More like this', icon: 'plus.circle', run: () => { setSaid('You will see more like this'); onAct('more'); } }, { title: 'Less like this', icon: 'minus.circle', run: () => { setSaid('You will see less like this'); onAct('less'); } }, { title: 'Share', icon: 'square.and.arrow.up', run: () => { Share.share({ url: s.link, message: s.title }).catch(() => {}); } }, { title: 'Search on X', icon: 'magnifyingglass', run: () => { Linking.openURL('https://x.com/search?q=' + encodeURIComponent(s.title.split(' ').slice(0, 7).join(' '))).catch(() => {}); } }];
   const more = (c: string) => <FloatMenu label="More or less like this, share" items={items}><View style={{ width: 44, height: 40, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="ellipsis-horizontal" size={20} color={c} /></View></FloatMenu>;
   const topic = <Text style={{ color: topicColor(s.topic, t.dark), fontSize: 14, fontWeight: '700' }}>{TOPIC[s.topic]}</Text>, img = (style: object) => <Image source={s.img} onError={() => setBroken(true)} recyclingKey={s.id} style={[{ backgroundColor: t.fill }, style]} contentFit="cover" transition={260} />;
-  const p = { onPress: onOpen, accessibilityRole: 'link' as const, accessibilityLabel: `${s.title}. ${s.source}` };
+  const p = { onPress: onOpen, accessibilityRole: 'button' as const, accessibilityLabel: `${s.title}. ${s.source}` };
   if (shape === 'lead') { const g = 'linear-gradient(to bottom, rgba(8,11,24,0) 35%, rgba(8,11,24,0.55) 62%, rgba(8,11,24,0.92) 100%)'; return (
     <Press {...p} style={{ marginHorizontal: 16, marginBottom: 16, borderRadius: 30, overflow: 'hidden', backgroundColor: t.fill }}>
       {img({ width: '100%', aspectRatio: 0.92 })}
@@ -47,6 +46,9 @@ function Item({ s, t, i, tile, onOpen, onAct }: { tile?: boolean; s: Story; t: T
         <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text numberOfLines={1} style={{ flex: 1, color: t.soft, fontSize: 13 }}>{said || meta(s)}</Text>{more(t.soft)}</View></View>
     </Press>);
 }
+export const signal = (id: string, act: string) => { call('/feed/signal', { id, act }).catch(() => {}); };
+/** The story with this id from the feed on screen, and the one after it. */
+export function storyAt(id: string) { const a = kept?.items || [], i = a.findIndex(x => x.id === id); return { s: i < 0 ? undefined : a[i], next: i < 0 ? undefined : a[i + 1] }; }
 let kept: { topic: Topic | 'all'; items: Story[]; end: boolean; at: number; next: number } | null = null; // so changing tabs keeps your place
 export function Feed() {
   const t = useTheme(); const [topic, setTopic] = useState<Topic | 'all'>(kept?.topic || 'all'), [items, setItems] = useState<Story[]>(kept?.items || []), [end, setEnd] = useState(kept?.end || false), [busy, setBusy] = useState(false), [pull, setPull] = useState(false), [err, setErr] = useState(''), [fresh, setFresh] = useState(0), [upd, setUpd] = useState(0); const ins = useSafeAreaInsets(), side = useSides(), wide = useWide(), { tab } = useAssist(); const at = useRef(kept?.next || 0);
@@ -70,11 +72,7 @@ export function Feed() {
   const restart = () => { top.current?.scrollToOffset({ offset: 0, animated: true }); load(topic, []); };
   const pick = (k: Topic | 'all') => { setTopic(k); setItems([]); setEnd(false); top.current?.scrollToOffset({ offset: 0, animated: false }); load(k, []); };
   const y = useSharedValue(0), onScroll = useAnimatedScrollHandler(e => { y.value = e.contentOffset.y; });
-  const signal = (id: string, act: string) => { call('/feed/signal', { id, act }).catch(() => {}); };
-  const open = async (s: Story) => {
-    signal(s.id, 'open'); setItems(a => a.map(x => (x.id === s.id ? { ...x, opened: true } : x))); const began = Date.now();
-    try { await Web.openBrowserAsync(s.link, { controlsColor: t.accent, dismissButtonStyle: 'close' }); if (Date.now() - began > 20e3) signal(s.id, 'read'); } catch { Linking.openURL(s.link).catch(() => {}); }
-  };
+  const open = (s: Story) => { signal(s.id, 'open'); setItems(a => a.map(x => (x.id === s.id ? { ...x, opened: true } : x))); openStory(s.id); };
   return (
     <View style={{ flex: 1 }}>
       <Animated.FlatList key={wide ? 'two' : 'one'} numColumns={wide ? 2 : 1} columnWrapperStyle={wide ? { gap: 14, paddingHorizontal: 16, marginBottom: 14 } : undefined} ref={top as any} data={items} keyExtractor={s => s.id} onScroll={onScroll} scrollEventThrottle={16} renderItem={({ item, index }) => <Item tile={wide} i={index} s={item} t={t} onOpen={() => open(item)} onAct={a => signal(item.id, a)} />}

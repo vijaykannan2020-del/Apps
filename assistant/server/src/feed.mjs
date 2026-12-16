@@ -104,8 +104,8 @@ const words = s => new Set(s.toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).filter(
 const same = (a, b) => { let n = 0; for (const w of a) if (b.has(w)) n++; return n / Math.max(1, Math.min(a.size, b.size)); };
 
 export class Feed {
-  constructor(store) { this.store = store; this.file = path.join(store.dir, 'feed.json'); const d = readJSON(this.file, { items: [], briefs: {} }); this.items = d.items; this.briefs = d.briefs; this.health = {}; this.pages = {}; }
-  save() { writeJSON(this.file, { items: this.items, briefs: this.briefs }); }
+  constructor(store) { this.store = store; this.file = path.join(store.dir, 'feed.json'); const d = readJSON(this.file, { items: [], briefs: {} }); this.items = d.items; this.briefs = d.briefs; this.digests = d.digests || {}; this.health = {}; this.pages = {}; }
+  save() { writeJSON(this.file, { items: this.items, briefs: this.briefs, digests: this.digests }); }
   async refresh(fetcher = fetch) {
     if (this.busy) return this.busy;
     this.busy = (async () => {
@@ -124,7 +124,7 @@ export class Feed {
         if (twin) { twin.more = Math.max(twin.more || 0, 0) + 1; if (!twin.img && i.img) twin.img = i.img; continue; }
         i.more = 0; keep.push(Object.assign(i, { _w: w }));
       }
-      this.last = Date.now(); this.items = keep.slice(0, 1500).map(({ _w, ...i }) => i); const ids = new Set(this.items.map(i => i.id)); for (const k of Object.keys(this.briefs)) if (!ids.has(k)) delete this.briefs[k];
+      this.last = Date.now(); this.items = keep.slice(0, 1500).map(({ _w, ...i }) => i); const ids = new Set(this.items.map(i => i.id)); for (const k of Object.keys(this.briefs)) if (!ids.has(k)) delete this.briefs[k]; for (const k of Object.keys(this.digests)) if (!ids.has(k)) delete this.digests[k];
       this.save();
     })().finally(() => { this.busy = null; });
     return this.busy;
