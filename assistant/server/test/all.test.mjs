@@ -35,7 +35,7 @@ test('feed: reads items, pictures and odd letters; keeps politics about politics
 });
 test('feed: mixes topics, learns from opens, hides, pages without repeats', async () => {
   const s = new Store(dir()), f = new Feed(s); const rss = t => `<rss><channel>${Array.from({ length: 30 }, (_, i) => `<item><title>${t} story unique${t}${i * 7919} word${i * 104729}</title><link>https://${t}.com/${i}</link><pubDate>${new Date(Date.now() - i * 18e5).toUTCString()}</pubDate></item>`).join('')}</channel></rss>`;
-  await f.refresh(async u => ({ ok: !u.includes('vikatan'), status: 500, text: async () => rss(/uscis|federal|murthy|nri|business/.test(u) ? 'imm' : /cricinfo|54829575/.test(u) ? 'cri' : /cinema|1081/.test(u) ? 'mov' : 'pol') }));
+  await f.refresh(async u => ({ ok: !u.includes('vikatan'), status: 500, text: async () => rss(/uscis|federal|murthy|nri/.test(u) ? 'visa' : /cricinfo|54829575/.test(u) ? 'cri' : /cinema|1081/.test(u) ? 'mov' : 'pol') }));
   assert.equal(f.items.length, 120); const a = f.list({ n: 20 }), b = f.list({ skip: 20, n: 20 }); assert.equal(new Set([...a.items, ...b.items].map(i => i.id)).size, 40); assert.equal(new Set(a.items.map(i => i.topic)).size, 4); for (let i = 2; i < 20; i++) assert.ok(!(a.items[i].topic === a.items[i - 1].topic && a.items[i].topic === a.items[i - 2].topic));
   const m = f.mix().cricket, c = f.list({ topic: 'cricket' }).items; f.signal(c[0].id, 'more'); f.signal(c[0].id, 'read'); assert.ok(f.mix().cricket > m); f.signal(c[1].id, 'less'); assert.ok(!f.list({ topic: 'cricket', n: 99 }).items.some(i => i.id === c[1].id)); assert.equal(Object.values(f.health).filter(h => !h.ok).length, 1);
 });

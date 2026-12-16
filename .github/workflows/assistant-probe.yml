@@ -1,13 +1,33 @@
-# Checks from a normal network which public news feeds the assistant can read (titles, dates, pictures). Dev branch only.
-name: Assistant feed probe
+# Dev branch only: tests the assistant server, builds its container, and starts it the way the server does.
+name: Assistant check
 on:
   push:
     branches: [assistant-dev]
-    paths: ["assistant/**", ".github/workflows/assistant-probe.yml"]
+    paths: ['assistant/**', 'my-inbox/**', '.github/workflows/assistant-probe.yml']
 jobs:
-  probe:
-    runs-on: ubuntu-latest
-    timeout-minutes: 6
+  check:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - run: cd assistant/server && npm ci --silent && cd ../.. && node assistant/probe.mjs
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: cd assistant/server && npm ci --silent && npm test 2>&1 | tail -12
+      - name: Real feeds
+        run: node assistant/probe.mjs
+      - name: Container starts like on the server
+        run: |
+          docker network create my-inbox_default
+          cd assistant/server && mkdir -p data claude && sudo chown 1000:1000 data claude
+          docker compose up -d --build 2>&1 | tail -3
+          sleep 8; docker compose ps; docker compose logs | tail
+          docker run --rm --network my-inbox_default curlimages/curl -s -w ' %{http_code}\n' http://assistant-api:8793/health
+          docker run --rm --network my-inbox_default curlimages/curl -s -w ' %{http_code}\n' http://assistant-api:8793/assistant/api/state
+          docker compose exec -T api claude --version
+          echo hi | docker compose exec -T -e CLAUDE_CODE_OAUTH_TOKEN=bad api claude -p --output-format json --tools "" --strict-mcp-config --setting-sources "" --no-session-persistence --disable-slash-commands --system-prompt x --model haiku | cut -c1-400 || true
+      - name: Caddy accepts the new address
+        run: docker run --rm -e DOMAIN=x.example -e CASEDESK_SITE=http://c.localhost -v "$PWD/my-inbox/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile 2>&1 | tail -2
+      - name: Push service starts and its inside door works
+        run: |
+          cd my-inbox/pushgw && docker build -q -t pg . && docker run -d --name pg -e DOMAIN=x pg && sleep 3 && docker logs pg
+          docker exec pg node -e "fetch('http://127.0.0.1:8081/alert',{method:'POST',body:'{\"user\":\"a\",\"title\":\"t\"}'}).then(async r=>console.log(r.status,await r.text()))"

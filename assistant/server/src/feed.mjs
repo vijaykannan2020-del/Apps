@@ -10,7 +10,6 @@ export const SOURCES = [
   ['immigration', 'Federal Register', 'https://www.federalregister.gov/api/v1/documents.rss?conditions%5Bagencies%5D%5B%5D=u-s-citizenship-and-immigration-services'],
   ['immigration', 'Murthy Law', 'https://www.murthy.com/feed/'],
   ['immigration', 'Economic Times', 'https://economictimes.indiatimes.com/nri/rssfeeds/7771250.cms'],
-  ['immigration', 'Business Standard', 'https://www.business-standard.com/rss/immigration-22301.rss'],
   ['cricket', 'Cricinfo', 'https://www.espncricinfo.com/rss/content/story/feeds/6.xml'],
   ['cricket', 'Times of India', 'https://timesofindia.indiatimes.com/rssfeeds/54829575.cms'],
   ['movies', 'Cinema Express', 'https://www.cinemaexpress.com/feed'],
@@ -35,15 +34,17 @@ function picture(i) {
 }
 export function topicOf(topic, link, title) {
   const s = (link + ' ' + title).toLowerCase();
-  if (topic !== 'politics') return topic === 'immigration' && /mediclaim|insurance|property|mutual fund|credit card/.test(s) ? null : topic;
+  if (topic === 'immigration') return /uscis\.gov|federalregister\.gov|murthy\.com/.test(link) || /visa|immigra|h-?1b|l-1\b|green card|uscis|permanent resident|citizenship|deport|work permit|\bopt\b/.test(s) ? topic : null;
+  if (topic !== 'politics') return topic;
   if (/\/(cinema|entertainment|movies?)\b/.test(s)) return 'movies';
-  if (/\b(ipl|cricket|odi|t20)\b|\/(sports?|cricket)\b|ஐபிஎல்|கிரிக்கெட்/.test(s)) return 'cricket';
-  if (/\/(astrology|devotional|health|lifestyle|beauty|world|business|technology|food|spiritual|horoscope|photo|video|live-?wire)\b|ராசிபலன்|ராசி பலன்/.test(s)) return null;
+  if (/\b(ipl|cricket|odi|t20)\b|\/cricket\b|ஐபிஎல்|ஐ\.பி\.எல்|கிரிக்கெட்/.test(s)) return 'cricket';
+  if (/\/(sports?|astrology|devotional|health|lifestyle|beauty|world|business|technology|food|spiritual|horoscope|photo|video|live-?wire)\b|ராசிபலன்|ராசி பலன்/.test(s)) return null;
   return 'politics';
 }
-const TAG = [['H-1B', /h-?1b/i], ['L-1', /\bl-?1\b/i], ['Visa bulletin', /visa bulletin|priority date|eb-?[123]\b/i], ['Green card', /green card|i-140|i-485|perm\b/i], ['Fees and wages', /\bfees?\b|prevailing wage|salary/i], ['Students', /\bopt\b|f-?1\b|student/i],
-  ['IPL', /\bipl\b|auction|ஐபிஎல்/i], ['Team India', /\bindia\b|kohli|rohit|bumrah|gill/i], ['Women’s cricket', /women|wpl/i], ['Box office', /box office|crore|வசூல்/i], ['Reviews', /review|விமர்சனம்/i], ['Trailers', /trailer|teaser|டிரைலர்/i], ['OTT', /\bott\b|netflix|prime video|ஓடிடி/i],
-  ['Courts', /court|bail|நீதிமன்ற/i], ['Government', /minister|government|assembly|முதல்வர்|அமைச்சர்|அரசு/i], ['Elections', /election|poll\b|தேர்தல்/i], ['Chennai', /chennai|சென்னை/i]];
+const TAG = { immigration: [['H-1B', /h-?1b/i], ['L-1', /\bl-?1\b/i], ['Visa bulletin', /visa bulletin|priority date|\beb-?[123]\b/i], ['Green card', /green card|i-140|i-485|perm\b/i], ['Fees and wages', /\bfees?\b|prevailing wage|salary/i], ['Students', /\bopt\b|f-?1\b|student/i]],
+  cricket: [['IPL', /\bipl\b|auction|ஐபிஎல்|ஐ\.பி\.எல்/i], ['Women’s cricket', /women|wpl/i], ['Team India', /\bindia\b|\bind\b|kohli|rohit|bumrah|gill/i]],
+  movies: [['Box office', /box office|crore|வசூல்/i], ['Reviews', /review|விமர்சனம்/i], ['Trailers', /trailer|teaser|டிரைலர்/i], ['OTT', /\bott\b|netflix|prime video|ஓடிடி/i]],
+  politics: [['Courts', /court|\bhc\b|bail|நீதிமன்ற/i], ['Elections', /election|by-?poll|தேர்தல்/i], ['Government', /minister|government|assembly|\bcm\b|முதல்வர்|அமைச்சர்|அரசு|சட்டசபை/i], ['Chennai', /chennai|சென்னை/i]] };
 export function parseFeed(xml, topic, source) {
   const d = parser.parse(xml), items = arr(d.rss?.channel?.item ?? d['rdf:RDF']?.item ?? d.feed?.entry), out = [];
   for (const i of items) {
@@ -52,7 +53,7 @@ export function parseFeed(xml, topic, source) {
     const t = topicOf(topic, link, title); if (!t) continue;
     const at = Date.parse(txt(i.pubDate) || txt(i.published) || txt(i.updated) || txt(i['dc:date'])); if (Number.isNaN(at)) continue;
     let sum = clip(plain(txt(i.description) || txt(i.summary)), 320); if (sum.toLowerCase() === title.toLowerCase()) sum = '';
-    out.push({ id: hash(link), topic: t, source, title, sum, link: link.replace(/^http:/, 'https:'), img: picture(i), at: Math.min(at, Date.now()), tags: TAG.filter(([, re]) => re.test(title)).map(([n]) => n).slice(0, 3) });
+    out.push({ id: hash(link), topic: t, source, title, sum, link: link.replace(/^http:/, 'https:'), img: picture(i), at: Math.min(at, Date.now()), tags: TAG[t].filter(([, re]) => re.test(title)).map(([n]) => n).slice(0, 3) });
   }
   return out;
 }

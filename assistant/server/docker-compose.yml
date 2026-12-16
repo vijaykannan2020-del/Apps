@@ -1,0 +1,27 @@
+# Inbox assistant. Its own container and its own data: if it stops, chats go on working.
+# Reached through My Inbox's Caddy at https://<inbox domain>/assistant/api. Private data lives in ./data (never in GitHub).
+name: assistant
+services:
+  api:
+    build:
+      context: .
+      args:
+        AGENTS_REFRESH: ${AGENTS_REFRESH:-0}
+    restart: unless-stopped
+    environment:
+      SYNAPSE_URL: http://synapse:8008
+      PUSH_URL: http://pushgw:8081/alert
+    volumes:
+      - ./data:/app/data
+      - ./claude:/run/claude:ro
+    networks:
+      inbox:
+        aliases: [assistant-api]
+    mem_limit: 1500m
+    logging:
+      options: { max-size: 5m, max-file: "2" }
+
+networks:
+  inbox:
+    external: true
+    name: ${INBOX_NET:-my-inbox_default}

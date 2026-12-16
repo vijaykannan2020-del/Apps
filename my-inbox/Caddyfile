@@ -19,6 +19,10 @@
 	handle_path /quorum/* {
 		reverse_proxy quorum-api:8792
 	}
+	# Inbox assistant (assistant/server): Today, Feed, Life and "Tell me anything"
+	handle /assistant/* {
+		reverse_proxy assistant-api:8793
+	}
 	handle /_synapse/client/* {
 		reverse_proxy synapse:8008
 	}

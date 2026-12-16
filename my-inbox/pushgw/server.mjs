@@ -501,3 +501,18 @@ http.createServer(async (req, res) => {
     send(res, 500, { error: 'server error' });
   }
 }).listen(PORT, () => console.log('push gateway on', PORT));
+
+// ---- Alerts from the assistant (assistant/server). A second port that only containers on this server can reach: Caddy never
+// points to it, so nobody outside can send you alerts. Goes to the iPhones signed in as that user.
+http.createServer(async (req, res) => {
+  try {
+    if (req.method !== 'POST' || req.url !== '/alert') return send(res, 404, {});
+    const b = await readJson(req, 8192), title = String(b.title || '').slice(0, 120), text = String(b.body || '').slice(0, 200); let sent = 0;
+    if (apns && title) for (const [tok, d] of Object.entries(watch.devices)) {
+      if (d.user !== b.user) continue;
+      const r = await apnsSend(tok, { aps: { alert: { title, body: text }, sound: 'default', 'thread-id': 'assistant' }, body: { screen: 'today' } }, { sandbox: !!d.sandbox });
+      if (r.status === 200) sent++; else if (r.status === 410 || r.reason === 'BadDeviceToken' || r.reason === 'Unregistered') { delete watch.devices[tok]; saveWatch(); }
+    }
+    send(res, 200, { sent });
+  } catch { try { send(res, 400, {}); } catch {} }
+}).on('error', e => console.error('assistant alerts', e.message)).listen(8081);
