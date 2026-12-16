@@ -13,7 +13,7 @@ import { story } from './story.mjs';
 import { dropChat, readChats, takeChats } from './chats.mjs';
 import { clip, httpErr, hash, local, parseWhen, validTz, clock } from './util.mjs';
 
-export const VERSION = 8;
+export const VERSION = 9;
 const SYNAPSE = process.env.SYNAPSE_URL || 'http://synapse:8008', PUSH = process.env.PUSH_URL || 'http://pushgw:8081/alert';
 
 const tokens = new Map();
@@ -92,8 +92,8 @@ export function makeApp(store, feed, auth = owner) {
   };
   let user = null; const jobs = {
     async mail() {
-      if (!db().settings.sees.gmail || jobs.m) return; jobs.m = true;
-      try { for (const g of accounts(store)) { const m = store.box(g.user), first = !m.uid; try { const add = await readMail(store, await fetchMail(store, g, m), m); m.error = ''; m.lastRun = Date.now(); const soon = add.filter(t => t.due); if (add.length) await alert(first ? `I found ${add.length} things in your email` : add[0].title, first ? 'Open Today to check them.' : add[0].ask || `${soon[0] ? when(soon[0]) + ' · ' : ''}${add[0].about || 'From your email'}`); } catch (e) { m.error = clip(e.authenticationFailed ? 'Gmail needs a new app password.' : e.message, 120); } store.save(); } } finally { jobs.m = false; }
+      if (!db().settings.sees.gmail || jobs.m) return; jobs.m = true; let again = false;
+      try { for (const g of accounts(store)) { const m = store.box(g.user), first = !m.uid; try { const add = await readMail(store, await fetchMail(store, g, m), m); m.error = ''; m.lastRun = Date.now(); if (m.more) { again = true; delete m.more; } const soon = add.filter(t => t.due); if (add.length) await alert(first ? `I found ${add.length} things in your email` : add[0].title, first ? 'Open Today to check them.' : add[0].ask || `${soon[0] ? when(soon[0]) + ' · ' : ''}${add[0].about || 'From your email'}`); } catch (e) { m.error = clip(e.authenticationFailed ? 'Gmail needs a new app password.' : e.message, 120); } store.save(); } } finally { jobs.m = false; } if (again) setTimeout(() => jobs.mail().catch(() => {}), 4e3).unref?.(); // more is waiting: go on, a part at a time
     },
     async chats() { if (jobs.c) return; jobs.c = true; try { for (let i = 0; i < 6 && db().chatq.length; i++) await readChats(store); } finally { jobs.c = false; } },
     async due() { const now = Date.now(); store.tidy(now); for (const t of db().tasks) if (t.status === 'open' && t.remindAt && t.remindAt <= now) { const at = t.remindAt; t.remindAt = null; store.save(); if (now - at < 3 * 36e5) await alert(t.title, [t.about || t.notes, t.place].filter(Boolean).join(' · ') || 'You asked me to remind you', true); } for (const t of db().tasks) if (t.status === 'open' && t.need !== 'know' && !t.waiting && t.due && !t.alerted) { const at = t.allDay ? parseWhen(local(t.due, store.tz).date + 'T08:00', store.tz) : t.due; if (at <= now) { t.alerted = now; store.save(); if (now - at < 3 * 36e5) await alert(t.title, [t.allDay ? 'Today' : when(t), t.place].filter(Boolean).join(' · '), true); } } },

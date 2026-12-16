@@ -5,7 +5,7 @@ import { readJSON, writeJSON, rid, clip, parseWhen, hash, local } from './util.m
 export const AREAS = ['work', 'kids', 'home', 'movie', 'travel', 'other'];
 export const NEEDS = ['do', 'attend', 'know'];
 export const KINDS = ['todo', 'reply', 'bill', 'idea', 'event'];
-const FRESH = () => ({ v: 7, tasks: [], people: [], letters: [], events: [], samples: {}, facts: [], suggestions: [], usage: { day: '', auto: 0, asked: 0 }, mail: { uid: 0, seen: [], lastRun: 0, error: '' }, mails: {}, chatq: [], orders: [], money: [], ics: {}, feed: { topics: {}, tags: {}, hidden: [], opened: [] }, style: [],
+const FRESH = () => ({ v: 9, tasks: [], people: [], letters: [], events: [], samples: {}, facts: [], suggestions: [], usage: { day: '', auto: 0, asked: 0 }, mail: { uid: 0, seen: [], lastRun: 0, error: '' }, mails: {}, chatq: [], orders: [], money: [], ics: {}, feed: { topics: {}, tags: {}, hidden: [], opened: [] }, style: [],
   settings: { tz: 'America/Chicago', dailyAuto: 80, quickModel: 'haiku', writeModel: 'sonnet', maxSuggestions: 3, leaveAlerts: true, sees: { calendar: true, gmail: true, places: true, chats: false, money: true }, ics: [], feeds: [] } });
 
 export class Store {
@@ -30,7 +30,10 @@ export class Store {
     if (d && (d.v || 1) < 7) { // version 7 reads whole conversations and tells apart what to do, attend and know: read the last three weeks again
       const touched = t => t.remindAt || t.talk?.length || t.waiting || (t.plan || []).some(p => p.done); this.db.mail.skip = [...new Set([...(this.db.mail.skip || []), ...this.db.tasks.filter(t => t.source?.type === 'gmail' && t.status !== 'open' && t.status !== 'past').map(t => t.source.label)])].slice(-600);
       this.db.tasks = this.db.tasks.filter(t => t.source?.type !== 'gmail' || t.status !== 'open' || touched(t)); for (const m of Object.values(this.db.mails)) { m.uid = 0; m.lastRun = 0; } for (const t of this.db.tasks) t.need ||= t.kind === 'event' ? 'attend' : 'do'; this.db.usage.auto = 0; this.db.settings.dailyAuto = Math.max(160, this.db.settings.dailyAuto);
-    } this.db.v = 7; for (const c of this.db.chatq) delete c.busy; this.flush();
+    }
+    if (d && (d.v || 1) < 9) { // version 9 reads every email of the last 30 days, not only the first sixty, and tells paid from upcoming: read again
+      for (const m of Object.values(this.db.mails)) { m.uid = 0; m.lastRun = 0; } this.db.money = []; this.db.orders = []; this.db.usage.auto = 0; this.db.settings.dailyAuto = Math.max(300, this.db.settings.dailyAuto);
+    } this.db.v = 9; for (const c of this.db.chatq) delete c.busy; this.flush();
   }
   /** How far one address has been read. */
   box(user) { return (this.db.mails[user] ||= { user, uid: 0, lastRun: 0, error: '' }); }
@@ -66,23 +69,26 @@ export class Store {
   tidy(now = Date.now()) { let n = 0; for (const t of this.db.tasks) if (t.status === 'open' && this.overAt(t) < now) { t.status = 'past'; t.doneAt = now; n++; } if (n) this.save(); return n; }
   /** Something bought that is on its way. The same order is one line that moves on. */
   order(o) {
-    const store = clip(o.store, 40), what = clip(o.what, 80); if (!store || !what) return null; const st = ['ordered', 'shipped', 'out', 'delivered', 'delayed', 'return', 'refunded'].includes(o.status) ? o.status : 'ordered', num = clip(o.number, 40);
+    const store = clip(o.store, 40), what = clip(o.what, 80); if (!store || !what) return null; const st = ['ordered', 'shipped', 'out', 'pickup', 'delivered', 'delayed', 'cancelled', 'return', 'refunded'].includes(o.status) ? o.status : 'ordered', num = clip(o.number, 40);
     let x = this.db.orders.find(y => y.store.toLowerCase() === store.toLowerCase() && ((num && y.number === num) || (!num && !y.number && y.what.toLowerCase() === what.toLowerCase()))); if (!x) { x = { id: rid(), store, what, number: num, at: o.at || Date.now() }; this.db.orders.unshift(x); }
     if (!x.seen || (o.at || 0) >= x.seen) { x.status = st; x.seen = o.at || Date.now(); const eta = parseWhen(o.eta, this.tz); if (eta) x.eta = eta; if (/^https:\/\//.test(o.link || '')) x.link = o.link; if (what.length > x.what.length && !/^(your )?order$/i.test(what)) x.what = what; }
-    this.db.orders = this.db.orders.filter(y => Date.now() - y.seen < (/delivered|refunded/.test(y.status) ? 5 : 45) * 864e5).slice(0, 60); this.save(); return x;
+    this.db.orders = this.db.orders.filter(y => Date.now() - y.seen < (/delivered|refunded|cancelled/.test(y.status) ? 4 : 45) * 864e5).slice(0, 60); this.save(); return x;
   }
   /** An amount from a receipt or bill in your email. Only the shop, the amount and the kind are kept, never an account or card number. */
   spend(o) {
-    const who = clip(o.who, 40), amount = Math.round(Math.abs(+o.amount) * 100) / 100; if (!who || !(amount > 0) || amount > 1e6) return null; const type = ['bill', 'purchase', 'refund', 'subscription'].includes(o.type) ? o.type : 'purchase', at = o.at || Date.now();
-    const key = hash([who.toLowerCase(), amount, type, Math.floor(at / (3 * 864e5))].join('|')); if (this.db.money.some(y => y.key === key)) return null;
-    const x = { id: rid(), key, who, amount, cur: /^[A-Z]{3}$/.test(o.currency || '') ? o.currency : 'USD', type, area: ['groceries', 'food', 'shopping', 'travel', 'home', 'kids', 'health', 'fun', 'other'].includes(o.area) ? o.area : 'other', due: type === 'bill' ? parseWhen(o.due, this.tz) : null, autopay: !!o.autopay, at };
+    const who = clip(o.who, 40), amount = Math.round(Math.abs(+o.amount) * 100) / 100; if (!who || !(amount > 0) || amount > 1e6) return null; const type = ['bill', 'purchase', 'refund', 'subscription', 'card'].includes(o.type) ? o.type : 'purchase', at = o.at || Date.now(), due = parseWhen(o.due, this.tz), paid = type === 'card' ? false : o.paid === true || (o.paid !== false && type !== 'bill' && !(due > at));
+    const same = this.db.money.find(y => y.who.toLowerCase() === who.toLowerCase() && y.amount === amount && Math.abs(y.at - at) < 12 * 864e5); if (same) { if (paid && !same.paid && same.type !== 'card') { same.paid = true; same.at = at; this.save(); } return null; } // order, shipping note and receipt of one purchase: one line; a bill that was then paid becomes spending
+    const key = hash([who.toLowerCase(), amount, type, at].join('|'));
+    const x = { id: rid(), key, who, amount, cur: /^[A-Z]{3}$/.test(o.currency || '') ? o.currency : 'USD', type, area: ['groceries', 'food', 'shopping', 'travel', 'home', 'bills', 'tech', 'kids', 'health', 'fun', 'other'].includes(o.area) ? o.area : 'other', paid, due: paid ? null : due, autopay: !!o.autopay, at };
     this.db.money.unshift(x); this.db.money = this.db.money.filter(y => Date.now() - y.at < 100 * 864e5).slice(0, 500); this.save(); return x;
   }
   /** Bills ahead and what the emails show was spent, this month and last. */
   moneyView(now = Date.now()) {
-    const ym = n => local(n, this.tz).date.slice(0, 7), cur = ym(now), d = new Date(now); d.setDate(0); const prev = ym(+d), by = {}, sum = { [cur]: 0, [prev]: 0 };
-    for (const x of this.db.money) { if (x.cur !== 'USD' || x.type === 'bill' && !x.autopay && x.due > now) continue; const m = ym(x.at), v = x.type === 'refund' ? -x.amount : x.amount; if (m in sum) sum[m] += v; if (m === cur) by[x.area] = (by[x.area] || 0) + v; }
-    const round = v => Math.round(v * 100) / 100; return { month: round(sum[cur]), last: round(sum[prev]), by: Object.entries(by).map(([area, v]) => ({ area, amount: round(v) })).filter(x => x.amount > 0).sort((a, b) => b.amount - a.amount), due: this.db.money.filter(x => x.type === 'bill' && x.due && x.due > now - 2 * 864e5 && x.due < now + 45 * 864e5).sort((a, b) => a.due - b.due).slice(0, 8), recent: this.db.money.slice().sort((a, b) => b.at - a.at).slice(0, 60) };
+    const ym = n => local(n, this.tz).date.slice(0, 7), cur = ym(now), d = new Date(now); d.setDate(0); const prev = ym(+d), by = {}, sum = { [cur]: 0, [prev]: 0 }, round = v => Math.round(v * 100) / 100;
+    const spent = this.db.money.filter(x => x.paid && x.type !== 'card' && x.cur === 'USD'); // only what was really charged; what is still to come is listed apart
+    for (const x of spent) { const m = ym(x.at), v = x.type === 'refund' ? -x.amount : x.amount; if (m in sum) sum[m] += v; if (m === cur) { const b = (by[x.area] ||= { area: x.area, amount: 0, who: {} }); b.amount += v; b.who[x.who] = (b.who[x.who] || 0) + v; } }
+    const ahead = this.db.money.filter(x => !x.paid && (x.due ? x.due > now - 2 * 864e5 && x.due < now + 60 * 864e5 : now - x.at < 20 * 864e5)).sort((a, b) => (a.due || 9e15) - (b.due || 9e15)).slice(0, 12);
+    return { month: round(sum[cur]), last: round(sum[prev]), by: Object.values(by).filter(b => b.amount > 0).sort((a, b) => b.amount - a.amount).map(b => ({ area: b.area, amount: round(b.amount), names: Object.entries(b.who).sort((x, y) => y[1] - x[1]).slice(0, 4).map(x => x[0]) })), due: ahead, coming: round(ahead.filter(x => x.type !== 'card' && x.cur === 'USD').reduce((a, x) => a + x.amount, 0)), recent: spent.slice().sort((a, b) => b.at - a.at).slice(0, 60), since: now - 30 * 864e5 };
   }
   /** Someone in the family or close to you. What is learned about them helps to understand the next email. */
   person(name, role, notes = []) {

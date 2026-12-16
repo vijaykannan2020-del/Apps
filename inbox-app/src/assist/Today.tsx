@@ -86,7 +86,7 @@ export function Today() {
   const all = async () => { setPull(true); await refresh(); await Promise.allSettled([syncCalendar(true), syncPlaces()]); await look(); setPull(false); };
   const now = Date.now(), day = dayStart(), end = addDays(day, 1), tasks = data?.tasks || [], openT = tasks.filter(x => x.status === 'open');
   const B = buckets(tasks), need = [...B.late, ...B.today], replies = need.filter(x => x.kind === 'reply' || !!x.draft), doing = need.filter(x => !replies.includes(x)), done = tasks.filter(x => x.status !== 'open' && x.need !== 'know').sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
-  const people = waitingRooms('all'), line = slots(day, events, openT.filter(x => x.need !== 'know'), t.dark), n = need.length + B.steps.length + people.length;
+  const people = waitingRooms('all'), line = slots(day, events, openT, t.dark), n = need.length + B.steps.length + people.length;
   const tiles: [ListKey, number, string, string][] = [['today', B.today.length + B.steps.length, t.dark ? '#3A2318' : '#FDEBE4', t.accent], ['late', B.late.length, t.dark ? '#3A1A26' : '#FBE4EC', t.red], ['waiting', B.waiting.length, t.dark ? '#33290F' : '#FBF0D3', t.dark ? '#F2C562' : '#8A5A00'], ['all', B.all.length, t.fill, t.ink]];
   const h = new Date().getHours(), hello = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
   const nextUp = line.find(x => !x.past && x.at > now && !x.task?.allDay), until = (ms: number) => { const m = Math.round(ms / 6e4); return m < 60 ? `in ${m} min` : `in ${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`; };
@@ -167,9 +167,9 @@ export function Today() {
           <Pressable key={s.title} onPress={s.go} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderBottomWidth: i === setup.length - 1 ? 0 : 0.5, borderBottomColor: t.line }}>
             <Ionicons name={s.icon} size={22} color={t.accent} /><View style={{ flex: 1 }}><Text style={{ color: t.ink, fontSize: 16, fontWeight: '600' }}>{s.title}</Text><Text style={{ color: t.soft, fontSize: 14, marginTop: 1 }}>{s.sub}</Text></View><Ionicons name="chevron-forward" size={18} color={t.soft} />
           </Pressable>))}</Card></>}
-        {!!data && <Title right={<Pressable onPress={() => openHistory()} accessibilityRole="button" hitSlop={12}><Text style={{ color: t.accent, fontSize: 15, fontWeight: '600' }}>History</Text></Pressable>}>Done today</Title>}
-        {!!data && !done.length && <Card><Note t={t} text="Things you finish show here until midnight. After that they are in History." /></Card>}
-        {!!done.length && <><Card>{done.slice(0, 8).map((x, i) => <Flow key={x.id}><TaskRow x={x} last={i === Math.min(done.length, 8) - 1} onOpen={() => openTask(x.id)} /></Flow>)}</Card></>}
+        {!!data && <Pressable onPress={() => openHistory()} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: t.surface, borderRadius: 22, paddingHorizontal: 16, minHeight: 56, marginTop: 28 }}>
+          <Ionicons name="checkmark-done-outline" size={21} color={t.soft} /><Text style={{ flex: 1, color: t.ink, fontSize: 16, fontWeight: '600' }}>{done.length ? `${done.length} finished today` : 'History'}</Text><Text style={{ color: t.soft, fontSize: 14 }}>See all</Text><Ionicons name="chevron-forward" size={18} color={t.soft} />
+        </Pressable>}
   </>;
   return <Two pull={pull} onPull={all} a={needs} b={<>{day2}{ideas}{rest}</>} />;
 }
