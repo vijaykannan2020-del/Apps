@@ -1,6 +1,8 @@
 // Home: everything that needs you, your day as a line of time, and one or two ideas.
-import { useCallback, useEffect, useState } from 'react';
-import { View, Text, Pressable, ScrollView, RefreshControl, Alert, Linking } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { View, Text, Pressable, RefreshControl, Alert, Linking } from 'react-native';
+import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
+import { Flow, Now, Press, Sky, Tick } from './motion';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useStore, useTheme, FONT_TITLE } from '@/lib/theme';
@@ -19,14 +21,21 @@ import { namePlace, placeGuess, placesOn, startPlaces, syncPlaces } from './plac
 
 export function TaskRow({ x, last, onOpen }: { x: Task; last?: boolean; onOpen: () => void }) {
   const t = useTheme(), done = x.status !== 'open', sub = x.ask ? x.ask : x.status === 'past' ? 'Its time passed' : x.status === 'no' ? 'Not useful' : (x.kind === 'reply' ? 'Reply ready to check' : [whenText(x), x.place].filter(Boolean).join(' · ') || x.about || AREA[x.area].label);
+  // The tick plays to the end before the row leaves, so you see what happened.
+  const [going, setGoing] = useState(false), late = useRef<ReturnType<typeof setTimeout> | undefined>(undefined); useEffect(() => () => clearTimeout(late.current), []);
+  const bad = (e: unknown) => { setGoing(false); Alert.alert('That did not work', errText(e)); };
+  const tick = () => {
+    if (going) return; if (done) { Haptics.selectionAsync().catch(() => {}); setTask(x.id, { status: 'open' }).catch(bad); return; }
+    setGoing(true); Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}); late.current = setTimeout(() => finish(x).then(() => setGoing(false)).catch(bad), 520);
+  };
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', borderBottomWidth: last ? 0 : 0.5, borderBottomColor: t.line }}>
-      <Pressable onPress={() => { Haptics.selectionAsync().catch(() => {}); (done ? setTask(x.id, { status: 'open' }) : finish(x)).catch(e => Alert.alert('That did not work', errText(e))); }} accessibilityRole="checkbox" accessibilityState={{ checked: done }} accessibilityLabel={`Done: ${x.title}`} style={{ width: 52, minHeight: 62, alignItems: 'center', justifyContent: 'center' }}>
-        <Ionicons name={x.status === 'past' ? 'time-outline' : x.status === 'no' ? 'remove-circle-outline' : done ? 'checkmark-circle' : 'ellipse-outline'} size={25} color={x.status === 'done' ? t.accent : t.soft} />
-      </Pressable>
+      <Press deep={0.85} onPress={tick} accessibilityRole="checkbox" accessibilityState={{ checked: done }} accessibilityLabel={`Done: ${x.title}`} style={{ width: 54, minHeight: 64, alignItems: 'center', justifyContent: 'center' }}>
+        <Tick on={done || going} icon={x.status === 'past' ? 'time' : x.status === 'no' ? 'remove' : 'checkmark'} />
+      </Press>
       <Pressable onPress={onOpen} accessibilityRole="button" style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11, paddingRight: 14 }}>
         <View style={{ flex: 1 }}>
-          <Text numberOfLines={2} style={{ color: done ? t.soft : t.ink, fontSize: 16, lineHeight: 21, fontWeight: '600', textDecorationLine: x.status === 'done' ? 'line-through' : 'none' }}>{x.title}</Text>
+          <Text numberOfLines={2} style={{ color: done || going ? t.soft : t.ink, fontSize: 17, lineHeight: 22, fontWeight: '600', textDecorationLine: x.status === 'done' || going ? 'line-through' : 'none' }}>{x.title}</Text>
           {x.status !== 'done' && <Text numberOfLines={1} style={{ color: x.ask ? t.accent : isLate(x) ? t.red : t.soft, fontSize: 14, marginTop: 1 }}>{isLate(x) && !x.ask ? 'Late · ' : ''}{sub}</Text>}
         </View>
         <Ionicons name={x.kind === 'reply' ? 'create-outline' : AREA[x.area].icon} size={19} color={areaColor(x.area, t.dark)} />
@@ -67,6 +76,10 @@ export function Today() {
   const need = openT.filter(x => (x.kind !== 'event' || x.ask) && (!x.due || x.due < end)).sort((a, b) => Number(isLate(b)) - Number(isLate(a)) || (a.due || now + 4e7) - (b.due || now + 4e7)), done = tasks.filter(x => x.status !== 'open').sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
   const people = waitingRooms('all'), line = slots(day, data?.events || [], openT, t.dark), n = need.length + people.length;
   const h = new Date().getHours(), hello = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+  const nextUp = line.find(x => !x.past && x.at > now && !x.task?.allDay), many = (k: number, one: string, more: string) => (k === 1 ? one : `${['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'][k] || k} ${more}`);
+  const sum = [!data && phase !== 'ok' ? '' : n ? many(n, 'One thing needs you.', 'things need you.') : 'Nothing needs you right now.', nextUp ? `Next is ${nextUp.title.toLowerCase().includes('work meeting') ? 'a work meeting' : nextUp.title} at ${clockText(nextUp.at)}.` : data ? 'The rest of the day is free.' : ''].filter(Boolean).join(' ');
+  const y = useSharedValue(0), onScroll = useAnimatedScrollHandler(e => { y.value = e.contentOffset.y; });
+  const nowAt = line.some(x => x.past) ? (line.findIndex(x => x.at > now) + line.length + 1) % (line.length + 1) : -1; // between what is over and what is next
   const answer = async (id: string, yes: boolean) => { setBusy(id + yes); try { await call('/suggest', { id, yes }); } catch (e) { Alert.alert('That did not work', errText(e)); } setBusy(''); };
   const setup: { icon: IconName; title: string; sub: string; go: () => any }[] = [];
   if (data && !cal && data.settings.sees.calendar) setup.push({ icon: 'calendar-outline', title: 'Show it your calendar', sub: 'Work meetings are shared only as “busy”', go: async () => { if (!(await askCalendar())) Alert.alert('Calendar is off', 'You can allow it in iPhone Settings, Apps, Inbox.', [{ text: 'Not now' }, { text: 'Open Settings', onPress: () => Linking.openSettings() }]); look(); } });
@@ -75,14 +88,16 @@ export function Today() {
   if (data && !loc && data.settings.sees.places) setup.push({ icon: 'location-outline', title: 'Let it learn your places', sub: 'Choose “Always”. Positions stay on this phone', go: async () => { const r = await startPlaces(); if (r !== 'on') Alert.alert(r === 'while' ? 'One more step' : 'Location is off', 'In iPhone Settings, Apps, Inbox, Location, choose “Always”. Then it can notice when you leave.', [{ text: 'Not now' }, { text: 'Open Settings', onPress: () => Linking.openSettings() }]); look(); } });
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView refreshControl={<RefreshControl refreshing={pull} onRefresh={all} tintColor={t.soft} />} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: ins.bottom + 28 }} showsVerticalScrollIndicator={false}>
-        <Head title="Today" sub={`${hello} · ${new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}`} />
+      <Animated.ScrollView onScroll={onScroll} scrollEventThrottle={16} refreshControl={<RefreshControl refreshing={pull} onRefresh={all} tintColor={t.soft} />} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: ins.bottom + 28 }} showsVerticalScrollIndicator={false}>
+        <View style={{ marginHorizontal: -16 }}><Sky /></View>
+        <Head title={hello} sub={new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })} />
+        {!!sum && <Text accessibilityLiveRegion="polite" style={{ color: t.ink, fontFamily: FONT_TITLE, fontWeight: '700', fontSize: 23, lineHeight: 31, marginLeft: 4, marginTop: 10, marginRight: 24 }}>{sum}</Text>}
         {phase === 'wait' && <Card style={{ marginTop: 10 }}><Note t={t} text="The assistant on your server is getting ready. This can take about 15 minutes after an update. Your chats work as always. Pull down to try again." /></Card>}
         {!!data && !data.settings.claude.ok && <Card style={{ marginTop: 10 }}><Note t={t} text={`Claude is not answering: ${data.settings.claude.error}. Open Settings at the top right to fix it.`} /></Card>}
 
         <Title right={n ? <Text style={{ color: t.soft, fontSize: 15 }}>{n}</Text> : undefined}>Needs you</Title>
         <Card>
-          {need.slice(0, 12).map((x, i) => <TaskRow key={x.id} x={x} last={!people.length && i === Math.min(need.length, 12) - 1} onOpen={() => setOpen(x.id)} />)}
+          {need.slice(0, 12).map((x, i) => <Flow key={x.id} i={i}><TaskRow x={x} last={!people.length && i === Math.min(need.length, 12) - 1} onOpen={() => setOpen(x.id)} /></Flow>)}
           {people.slice(0, 3).map((r, i) => (
             <Pressable key={r.id} onPress={() => openChat(r.id)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, paddingVertical: 10, borderBottomWidth: i === Math.min(people.length, 3) - 1 && people.length <= 3 ? 0 : 0.5, borderBottomColor: t.line }}>
               <Avatar room={r} size={38} />
@@ -96,17 +111,17 @@ export function Today() {
 
         {!!data && <>
           <Title>Your day</Title>
-          <Card>{line.length ? line.map((s, i) => <SlotRow key={s.key} s={s} last={i === line.length - 1} onOpen={s.task ? () => setOpen(s.task!.id) : s.ev ? () => setEv(s.ev!) : undefined} />) : <Note t={t} text={cal ? 'Nothing planned today.' : 'Your day shows here when it can see your calendar.'} />}</Card>
+          <Card>{line.length ? line.map((s, i) => <View key={s.key}>{i === nowAt && <Now label={clockText(now)} />}<SlotRow s={s} last={i === line.length - 1} onOpen={s.task ? () => setOpen(s.task!.id) : s.ev ? () => setEv(s.ev!) : undefined} />{nowAt === line.length && i === line.length - 1 && <Now label={clockText(now)} />}</View>) : <Note t={t} text={cal ? 'Nothing planned today.' : 'Your day shows here when it can see your calendar.'} />}</Card>
         </>}
 
         {(guess || !!data?.suggestions.length) && <Title>Ideas for you</Title>}
         {guess && <Card style={{ padding: 16, gap: 12, marginBottom: 10 }}>
-          <View style={{ gap: 3 }}><Text style={{ color: t.ink, fontSize: 18, lineHeight: 24, fontFamily: FONT_TITLE }}>Is this your {guess.as}?</Text><Text style={{ color: t.soft, fontSize: 15, lineHeight: 21 }}>{guess.place.near || 'A place you stop at often'}. You were there {guess.place.n} times.</Text></View>
+          <View style={{ gap: 3 }}><Text style={{ color: t.ink, fontSize: 18, lineHeight: 24, fontFamily: FONT_TITLE, fontWeight: '700' }}>Is this your {guess.as}?</Text><Text style={{ color: t.soft, fontSize: 15, lineHeight: 21 }}>{guess.place.near || 'A place you stop at often'}. You were there {guess.place.n} times.</Text></View>
           <View style={{ flexDirection: 'row', gap: 10 }}><Btn style={{ flex: 1 }} label="No" onPress={async () => { await namePlace(guess.place.id, null); look(); }} /><Btn style={{ flex: 1 }} main label="Yes" onPress={async () => { await namePlace(guess.place.id, guess.as).catch(() => {}); look(); refresh(); }} /></View>
         </Card>}
         {data?.suggestions.map(s => (
           <Card key={s.id} style={{ padding: 16, gap: 12, marginBottom: 10 }}>
-            <View style={{ gap: 4 }}><Text style={{ color: t.ink, fontSize: 18, lineHeight: 24, fontFamily: FONT_TITLE }}>{s.text}</Text><Text style={{ color: t.soft, fontSize: 15, lineHeight: 21 }}>Why: {s.why}</Text></View>
+            <View style={{ gap: 4 }}><Text style={{ color: t.ink, fontSize: 18, lineHeight: 24, fontFamily: FONT_TITLE, fontWeight: '700' }}>{s.text}</Text><Text style={{ color: t.soft, fontSize: 15, lineHeight: 21 }}>Why: {s.why}</Text></View>
             <View style={{ flexDirection: 'row', gap: 10 }}><Btn style={{ flex: 1 }} label="Not useful" busy={busy === s.id + false} onPress={() => answer(s.id, false)} />{!!s.link && <Btn style={{ flex: 1 }} label="Read" onPress={() => Linking.openURL(s.link)} />}<Btn style={{ flex: 1 }} main label="Add it" busy={busy === s.id + true} onPress={() => answer(s.id, true)} /></View>
           </Card>
         ))}
@@ -117,9 +132,9 @@ export function Today() {
           </Pressable>))}</Card></>}
         {!!data && <Title right={<Pressable onPress={() => setHist(true)} accessibilityRole="button" hitSlop={12}><Text style={{ color: t.accent, fontSize: 15, fontWeight: '600' }}>History</Text></Pressable>}>Done today</Title>}
         {!!data && !done.length && <Card><Note t={t} text="Things you finish show here until midnight. After that they are in History." /></Card>}
-        {!!done.length && <><Card>{done.slice(0, 8).map((x, i) => <TaskRow key={x.id} x={x} last={i === Math.min(done.length, 8) - 1} onOpen={() => setOpen(x.id)} />)}</Card></>}
-      </ScrollView>
-      <TopFade />
+        {!!done.length && <><Card>{done.slice(0, 8).map((x, i) => <Flow key={x.id}><TaskRow x={x} last={i === Math.min(done.length, 8) - 1} onOpen={() => setOpen(x.id)} /></Flow>)}</Card></>}
+      </Animated.ScrollView>
+      <TopFade y={y} />
       <TaskSheet id={open} onClose={() => setOpen(null)} />
       <EventSheet ev={ev} onClose={() => setEv(null)} />
       <History visible={hist} onClose={() => setHist(false)} />

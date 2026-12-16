@@ -15,7 +15,7 @@ export function EventSheet({ ev, onClose }: { ev: Ev | null; onClose: () => void
   return (
     <Page visible onClose={onClose} label={ev.cal || 'Calendar'}>
       <View style={{ gap: 6 }}>
-        <Text accessibilityRole="header" style={{ color: t.ink, fontFamily: FONT_TITLE, fontSize: 26, lineHeight: 32 }}>{ev.title}</Text>
+        <Text accessibilityRole="header" style={{ color: t.ink, fontFamily: FONT_TITLE, fontWeight: '700', fontSize: 26, lineHeight: 32 }}>{ev.title}</Text>
         <Text style={{ color: t.accent, fontSize: 16, fontWeight: '600' }}>{when}</Text>{!!ev.place && <Text style={{ color: t.ink, fontSize: 16, lineHeight: 23 }}>{ev.place}</Text>}
       </View>
       {!!say && <Text selectable style={{ color: t.ink, backgroundColor: t.surface, borderRadius: 18, overflow: 'hidden', padding: 14, fontSize: 16, lineHeight: 24 }}>{say}</Text>}

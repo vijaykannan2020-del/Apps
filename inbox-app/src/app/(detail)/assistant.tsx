@@ -26,7 +26,7 @@ const Row = ({ icon, label, sub, right, onPress, last, red }: { icon?: IconName;
       {right ?? (onPress && !red ? <Ionicons name="chevron-forward" size={18} color={t.soft} /> : null)}
     </Pressable>
   ); };
-const H = ({ children, note }: { children: string; note?: string }) => { const t = useTheme(); return <View style={{ marginTop: 30, marginBottom: 10 }}><Text accessibilityRole="header" style={{ color: t.ink, fontFamily: FONT_TITLE, fontSize: 21 }}>{children}</Text>{!!note && <Text style={{ color: t.soft, fontSize: 14, lineHeight: 20, marginTop: 2 }}>{note}</Text>}</View>; };
+const H = ({ children, note }: { children: string; note?: string }) => { const t = useTheme(); return <View style={{ marginTop: 30, marginBottom: 10 }}><Text accessibilityRole="header" style={{ color: t.ink, fontFamily: FONT_TITLE, fontWeight: '700', fontSize: 21 }}>{children}</Text>{!!note && <Text style={{ color: t.soft, fontSize: 14, lineHeight: 20, marginTop: 2 }}>{note}</Text>}</View>; };
 
 export default function Assistant() {
   const t = useTheme(), ins = useSafeAreaInsets(), gut = useStatusGutter(); const { collapsed, single, target } = useLayout(); const { data, phase } = useAssist(); const s = data?.settings;
@@ -41,7 +41,7 @@ export default function Assistant() {
   const toSettings = (title: string, text: string) => Alert.alert(title, text, [{ text: 'Not now' }, { text: 'Open Settings', onPress: () => Linking.openSettings() }]);
 
   const card = { backgroundColor: t.surface, borderRadius: 20, overflow: 'hidden' as const };
-  const sw = (label: string, v: boolean, f: (v: boolean) => void) => <Switch accessibilityLabel={label} value={v} onValueChange={f} trackColor={{ true: t.dark ? '#7FA62F' : t.accent, false: t.fill }} />;
+  const sw = (label: string, v: boolean, f: (v: boolean) => void) => <Switch accessibilityLabel={label} value={v} onValueChange={f} trackColor={{ true: t.dark ? '#D9694A' : t.accent, false: t.fill }} />;
   const field = (label: string, v: string, set: (v: string) => void, more: object = {}) => <View style={{ gap: 6 }}><Text style={{ color: t.soft, fontSize: 14 }}>{label}</Text><TextInput accessibilityLabel={label} value={v} onChangeText={set} autoCapitalize="none" autoCorrect={false} placeholderTextColor={t.soft} style={{ color: t.ink, backgroundColor: t.surface, fontSize: 17, borderRadius: 16, paddingHorizontal: 14, height: 52 }} {...more} /></View>;
   const bad = err ? <Text style={{ color: t.red, fontSize: 15, lineHeight: 21 }}>{err}</Text> : null;
   const facts = (data?.facts || []).filter(f => f.status !== 'forgotten' && f.text).sort((x, y) => Number(y.level === 'habit') - Number(x.level === 'habit'));
@@ -53,7 +53,7 @@ export default function Assistant() {
       <ScrollView automaticallyAdjustsScrollIndicatorInsets={false} contentContainerStyle={{ paddingTop: ins.top + 6, paddingBottom: ins.bottom + 40, paddingHorizontal: 16, width: '100%', maxWidth: 640, alignSelf: 'center' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', paddingRight: gut, minHeight: 48 }}>
           {single && !gut && <Pressable onPress={backToList} hitSlop={12} accessibilityRole="button" accessibilityLabel="Back"><Ionicons name="chevron-back" size={30} color={t.ink} /></Pressable>}
-          <Text accessibilityRole="header" style={{ color: t.ink, fontFamily: FONT_TITLE, fontSize: 32, letterSpacing: -0.5 }}>Your assistant</Text>
+          <Text accessibilityRole="header" style={{ color: t.ink, fontFamily: FONT_TITLE, fontWeight: '700', fontSize: 32, letterSpacing: -0.5 }}>Your assistant</Text>
         </View>
         <View style={[card, { marginTop: 12 }]}><Row icon="chatbubbles-outline" label="Accounts and chat settings" sub="WhatsApp, Instagram, notifications, theme, backup" last onPress={() => openDetail('/accounts')} /></View>
 

@@ -20,7 +20,7 @@ import { useWindowDimensions } from 'react-native';
 import { useStatusGutter, useLayout, showList } from '@/lib/layout';
 
 const SIZES: [string, number][] = [['Small', 0.9], ['Default', 1], ['Large', 1.12], ['XL', 1.25]];
-export const APP_BUILD = 54;
+export const APP_BUILD = 55;
 const THEMES: ['auto' | 'light' | 'dark', string][] = [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']];
 
 export default function Accounts() {
@@ -145,7 +145,7 @@ export default function Accounts() {
             </View>
           </Pressable>
           <Pressable onPress={editName} style={{ flex: 1 }}>
-            <Text style={{ color: t.ink, fontSize: 22, fontFamily: FONT_TITLE }} numberOfLines={1}>{me.displayname || S.userId?.split(':')[0].slice(1)}</Text>
+            <Text style={{ color: t.ink, fontSize: 22, fontFamily: FONT_TITLE, fontWeight: '700' }} numberOfLines={1}>{me.displayname || S.userId?.split(':')[0].slice(1)}</Text>
             <Text style={{ color: t.soft, fontSize: 14, marginTop: 2 }}>Tap to change your name or photo</Text>
           </Pressable>
         </View>
@@ -296,7 +296,7 @@ export default function Accounts() {
 
 const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, gap: 6, marginBottom: 8 },
-  title: { fontSize: 34, fontFamily: FONT_TITLE, letterSpacing: -0.6 },
+  title: { fontSize: 34, fontFamily: FONT_TITLE, fontWeight: '700', letterSpacing: -0.6 },
   h: { fontSize: 13, fontWeight: '600', marginTop: 22, marginBottom: 6, marginHorizontal: 32 },
   card: { marginHorizontal: 16, borderRadius: 14, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', paddingLeft: 14 },

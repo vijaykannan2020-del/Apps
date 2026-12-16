@@ -1,35 +1,49 @@
 // News with photos, no end to the scroll. What you open, read to the end, or mark "less" changes the mix.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, Pressable, FlatList, ScrollView, RefreshControl, Linking, ActivityIndicator, Share, AppState } from 'react-native';
+import { View, Text, Pressable, FlatList, ScrollView, RefreshControl, Linking, ActivityIndicator, Share, AppState, Alert } from 'react-native';
 import { Image } from 'expo-image';
 import * as Web from 'expo-web-browser';
-import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
+import Animated, { FadeInUp, FadeOutUp, useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
+import * as Haptics from 'expo-haptics';
+import { Press, Sky } from './motion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, FONT_TITLE, Theme } from '@/lib/theme';
 import { call, errText, Story, Topic, useAssist } from './store';
 import { ago, Btn, Card, Chip, Head, Note, TOPIC, topicColor, TopFade } from './bits';
 
 const ON_X: Record<Topic | 'all', string> = { all: '(H1B OR USCIS OR "Team India" OR Kollywood)', immigration: '(H1B OR USCIS OR "L-1 visa")', cricket: '("Team India" OR IPL OR BCCI)', movies: '(Kollywood OR "Tamil cinema")', politics: '("Tamil Nadu" politics)' };
-function Item({ s, t, onOpen, onAct }: { s: Story; t: Theme; onOpen: () => void; onAct: (a: 'more' | 'less') => void }) {
-  const [broken, setBroken] = useState(false), [said, setSaid] = useState('');
-  return (
-    <Card style={{ marginHorizontal: 16, marginBottom: 14 }}>
-      <Pressable onPress={onOpen} accessibilityRole="link" accessibilityLabel={`${s.title}. ${s.source}`}>
-        {!!s.img && !broken && <Image source={s.img} onError={() => setBroken(true)} recyclingKey={s.id} style={{ width: '100%', aspectRatio: 16 / 9, backgroundColor: t.fill }} contentFit="cover" transition={150} />}
-        <View style={{ padding: 16, paddingBottom: 6, gap: 6 }}>
-          <Text style={{ color: topicColor(s.topic, t.dark), fontSize: 14, fontWeight: '600' }}>{TOPIC[s.topic]}</Text>
-          <Text style={{ color: s.opened ? t.soft : t.ink, fontFamily: FONT_TITLE, fontSize: 19, lineHeight: 25 }}>{s.title}</Text>
-          {!!s.brief?.means ? <Text style={{ color: t.ink, fontSize: 15, lineHeight: 22 }}><Text style={{ fontWeight: '700' }}>For you: </Text>{s.brief.means}{s.brief.act ? ' ' + s.brief.act : ''}</Text> : !!s.sum && <Text numberOfLines={3} style={{ color: t.soft, fontSize: 15, lineHeight: 21 }}>{s.sum}</Text>}
-        </View>
-      </Pressable>
-      <View style={{ flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 6, paddingBottom: 6 }}>
-        <Text numberOfLines={1} style={{ flex: 1, color: t.soft, fontSize: 13 }}>{said || `${s.source} · ${ago(s.at)}${s.more ? ` · ${s.more} more on this` : ''}`}</Text>
-        {([['more', 'add', 'More like this'], ['less', 'remove', 'Less like this']] as const).map(([a, i, l]) => <Pressable key={a} onPress={() => { Haptics.selectionAsync().catch(() => {}); setSaid(a === 'more' ? 'You will see more like this' : 'You will see less like this'); onAct(a); }} accessibilityRole="button" accessibilityLabel={l} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Ionicons name={i} size={22} color={t.soft} /></Pressable>)}
-        <Pressable onPress={() => Share.share({ url: s.link, message: s.title }).catch(() => {})} accessibilityRole="button" accessibilityLabel="Share" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="share-outline" size={19} color={t.soft} /></Pressable>
+const meta = (s: Story) => `${s.source} · ${ago(s.at)}${s.more ? ` · ${s.more} more` : ''}`;
+/** Three shapes, so the page has a rhythm: a big lead, a photo card, and a short row. */
+function Item({ s, t, i, onOpen, onAct }: { s: Story; t: Theme; i: number; onOpen: () => void; onAct: (a: 'more' | 'less') => void }) {
+  const [broken, setBroken] = useState(false), [said, setSaid] = useState(''); const photo = !!s.img && !broken, shape = !photo || s.brief?.means ? (photo ? 'card' : 'row') : i % 5 === 0 ? 'lead' : i % 5 === 2 ? 'card' : 'row';
+  const act = () => Alert.alert(s.title, undefined, [{ text: 'More like this', onPress: () => { setSaid('You will see more like this'); onAct('more'); } }, { text: 'Less like this', onPress: () => { setSaid('You will see less like this'); onAct('less'); } }, { text: 'Share', onPress: () => Share.share({ url: s.link, message: s.title }).catch(() => {}) }, { text: 'Cancel', style: 'cancel' }]);
+  const more = (c: string) => <Pressable onPress={act} accessibilityRole="button" accessibilityLabel="More or less like this, share" hitSlop={8} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="ellipsis-horizontal" size={20} color={c} /></Pressable>;
+  const topic = <Text style={{ color: topicColor(s.topic, t.dark), fontSize: 14, fontWeight: '700' }}>{TOPIC[s.topic]}</Text>, img = (style: object) => <Image source={s.img} onError={() => setBroken(true)} recyclingKey={s.id} style={[{ backgroundColor: t.fill }, style]} contentFit="cover" transition={260} />;
+  const p = { onPress: onOpen, onLongPress: act, accessibilityRole: 'link' as const, accessibilityLabel: `${s.title}. ${s.source}` };
+  if (shape === 'lead') { const g = 'linear-gradient(to bottom, rgba(8,11,24,0) 35%, rgba(8,11,24,0.55) 62%, rgba(8,11,24,0.92) 100%)'; return (
+    <Press {...p} style={{ marginHorizontal: 16, marginBottom: 16, borderRadius: 30, overflow: 'hidden', backgroundColor: t.fill }}>
+      {img({ width: '100%', aspectRatio: 0.92 })}
+      <View style={[{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, justifyContent: 'flex-end', padding: 20, paddingRight: 12 }, { experimental_backgroundImage: g, backgroundImage: g } as any]}>
+        <Text style={{ color: '#FFFFFF', fontFamily: FONT_TITLE, fontWeight: '700', fontSize: 25, lineHeight: 31, marginRight: 10 }} numberOfLines={4}>{s.title}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text numberOfLines={1} style={{ flex: 1, color: 'rgba(255,255,255,0.82)', fontSize: 14 }}>{said || `${TOPIC[s.topic]} · ${meta(s)}`}</Text>{more('#FFFFFF')}</View>
       </View>
-    </Card>
-  );
+    </Press>); }
+  if (shape === 'row') return (
+    <Press {...p} style={{ marginHorizontal: 16, marginBottom: 12, borderRadius: 24, backgroundColor: t.surface, flexDirection: 'row', padding: 14, gap: 14 }}>
+      <View style={{ flex: 1, gap: 3 }}>{topic}<Text numberOfLines={photo ? 4 : 5} style={{ color: s.opened ? t.soft : t.ink, fontSize: 17, lineHeight: 23, fontWeight: '600' }}>{s.title}</Text>
+        {!!s.brief?.means && <Text style={{ color: t.ink, fontSize: 15, lineHeight: 22, marginTop: 2 }}><Text style={{ fontWeight: '700' }}>For you: </Text>{s.brief.means}{s.brief.act ? ' ' + s.brief.act : ''}</Text>}
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: -8 }}><Text numberOfLines={1} style={{ flex: 1, color: t.soft, fontSize: 13 }}>{said || meta(s)}</Text>{more(t.soft)}</View></View>
+      {photo && img({ width: 96, height: 96, borderRadius: 18 })}
+    </Press>);
+  return (
+    <Press {...p} style={{ marginHorizontal: 16, marginBottom: 14, borderRadius: 26, overflow: 'hidden', backgroundColor: t.surface }}>
+      {img({ width: '100%', aspectRatio: 16 / 9 })}
+      <View style={{ padding: 16, paddingBottom: 6, paddingRight: 8, gap: 5 }}>{topic}
+        <Text style={{ color: s.opened ? t.soft : t.ink, fontFamily: FONT_TITLE, fontWeight: '700', fontSize: 20, lineHeight: 26 }}>{s.title}</Text>
+        {s.brief?.means ? <Text style={{ color: t.ink, fontSize: 15, lineHeight: 22 }}><Text style={{ fontWeight: '700' }}>For you: </Text>{s.brief.means}{s.brief.act ? ' ' + s.brief.act : ''}</Text> : !!s.sum && <Text numberOfLines={2} style={{ color: t.soft, fontSize: 15, lineHeight: 21 }}>{s.sum}</Text>}
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text numberOfLines={1} style={{ flex: 1, color: t.soft, fontSize: 13 }}>{said || meta(s)}</Text>{more(t.soft)}</View></View>
+    </Press>);
 }
 let kept: { topic: Topic | 'all'; items: Story[]; end: boolean; at: number; next: number } | null = null; // so changing tabs keeps your place
 export function Feed() {
@@ -53,6 +67,7 @@ export function Feed() {
   }, [on, topic, load]);
   const restart = () => { top.current?.scrollToOffset({ offset: 0, animated: true }); load(topic, []); };
   const pick = (k: Topic | 'all') => { setTopic(k); setItems([]); setEnd(false); top.current?.scrollToOffset({ offset: 0, animated: false }); load(k, []); };
+  const y = useSharedValue(0), onScroll = useAnimatedScrollHandler(e => { y.value = e.contentOffset.y; });
   const signal = (id: string, act: string) => { call('/feed/signal', { id, act }).catch(() => {}); };
   const open = async (s: Story) => {
     signal(s.id, 'open'); setItems(a => a.map(x => (x.id === s.id ? { ...x, opened: true } : x))); const began = Date.now();
@@ -60,8 +75,8 @@ export function Feed() {
   };
   return (
     <View style={{ flex: 1 }}>
-      <FlatList ref={top} data={items} keyExtractor={s => s.id} renderItem={({ item }) => <Item s={item} t={t} onOpen={() => open(item)} onAct={a => signal(item.id, a)} />}
-        ListHeaderComponent={<View style={{ marginBottom: 8 }}>
+      <Animated.FlatList ref={top as any} data={items} keyExtractor={s => s.id} onScroll={onScroll} scrollEventThrottle={16} renderItem={({ item, index }) => <Item i={index} s={item} t={t} onOpen={() => open(item)} onAct={a => signal(item.id, a)} />}
+        ListHeaderComponent={<View style={{ marginBottom: 8 }}><Sky height={220} />
       <View style={{ paddingHorizontal: 16 }}><Head title="Feed" sub={upd ? (Date.now() - upd < 9e4 ? "Updated just now" : `Updated ${ago(upd)} ago`) : undefined} /></View>
       <View><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 8, gap: 8 }}>
         <Chip label="For you" on={topic === 'all'} onPress={() => pick('all')} />
@@ -73,8 +88,8 @@ export function Feed() {
         refreshControl={<RefreshControl refreshing={pull} tintColor={t.soft} onRefresh={async () => { setPull(true); await call('/feed/refresh', {}).catch(() => {}); load(topic, []); }} />}
         ListFooterComponent={err ? <View style={{ padding: 20, gap: 12, alignItems: 'center' }}><Text style={{ color: t.soft, fontSize: 15, textAlign: 'center' }}>{err}</Text><Btn label="Try again" onPress={() => load(topic, items)} /></View> : busy && !pull ? <ActivityIndicator style={{ margin: 24 }} color={t.soft} /> : end && items.length ? <Text style={{ color: t.soft, textAlign: 'center', padding: 20, fontSize: 14 }}>That is all for now</Text> : undefined}
         ListEmptyComponent={!busy && !err ? <Card style={{ margin: 16 }}><Note t={t} text="No stories yet. Pull down to look again." /></Card> : undefined} />
-      <TopFade />
-      {fresh > 0 && !busy && <Pressable onPress={restart} accessibilityRole="button" style={{ position: 'absolute', top: ins.top + 8, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 18, borderRadius: 22, backgroundColor: t.accent }}><Ionicons name="arrow-up" size={17} color={t.accentInk} /><Text style={{ color: t.accentInk, fontSize: 15, fontWeight: '700' }}>{fresh > 99 ? '99+' : fresh} new {fresh === 1 ? 'story' : 'stories'}</Text></Pressable>}
+      <TopFade y={y} />
+      {fresh > 0 && !busy && <Animated.View entering={FadeInUp.springify().damping(16)} exiting={FadeOutUp.duration(160)} style={{ position: 'absolute', top: ins.top + 8, alignSelf: 'center' }}><Press onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); restart(); }} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 18, borderRadius: 22, backgroundColor: t.accent }}><Ionicons name="arrow-up" size={17} color={t.accentInk} /><Text style={{ color: t.accentInk, fontSize: 15, fontWeight: '700' }}>{fresh > 99 ? '99+' : fresh} new {fresh === 1 ? 'story' : 'stories'}</Text></Press></Animated.View>}
     </View>
   );
 }
