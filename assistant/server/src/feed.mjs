@@ -15,7 +15,6 @@ immigration|Wolfsdorf|https://www.wolfsdorf.com/feed/
 immigration|Reddy Neumann Brown|https://rnlawgroup.com/feed/
 immigration|Cyrus Mehta|https://blog.cyrusmehta.com/feed
 immigration|Global Immigration Blog|https://www.globalimmigrationblog.com/feed/
-immigration|Visa Lawyer Blog|https://www.visalawyerblog.com/feed/
 immigration|RedBus2US|https://redbus2us.com/feed/
 immigration|American Immigration Council|https://www.americanimmigrationcouncil.org/feed/
 immigration|Economic Times|https://economictimes.indiatimes.com/nri/rssfeeds/7771250.cms
@@ -73,7 +72,8 @@ function picture(i) {
   const u = String(best).replace(/&amp;/g, '&').replace(/^http:/, 'https:'); return /^https:\/\/[^\s"'<>]+$/.test(u) ? u : '';
 }
 export function topicOf(topic, link, title) {
-  const s = (link + ' ' + title).toLowerCase();
+  const s = (link + ' ' + title).toLowerCase(); if (/^(photos?|pics|gallery|video|watch)\s*[:|]|today('s)? headlines|headlines today|தலைப்புச் செய்தி|live streaming: when and where|wordle|horoscope/i.test(title)) return null;
+  if (topic === 'immigration' && /^(switzerland|france|canada|australia|malaysia|germany|singapore|china|japan|brazil|ireland|netherlands|spain|italy|portugal|new zealand|uae|united arab emirates|saudi arabia|qatar|hong kong|south korea|korea|thailand|vietnam|indonesia|philippines|mexico|united kingdom|uk|european union|eu|belgium|sweden|norway|denmark|finland|poland|austria|south africa|israel|turkey|t[uü]rkiye)\b[^:]{0,20}:/i.test(title)) return null; // his work is US immigration
   if (topic === 'immigration') return /uscis\.gov|federalregister\.gov|murthy\.com/.test(link) || /visa|immigra|h-?1b|l-1\b|green card|uscis|permanent resident|citizenship|deport|work permit|\bopt\b/.test(s) ? topic : null;
   if (topic !== 'politics') return topic;
   if (/\/(cinema|entertainment|movies?)\b/.test(s)) return 'movies';
