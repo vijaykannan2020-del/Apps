@@ -8,12 +8,12 @@ import { credential } from './claude.mjs';
 import { addSample, learn } from './habits.mjs';
 import { ask, redraft, learnStyle, suggestReply, reflect, offer, talk, answerWho, understand } from './brain.mjs';
 import { accounts, fetchMail, readMail, testGmail } from './mail.mjs';
-import { getIcs, refreshIcs } from './ics.mjs';
+import { getIcs, refreshIcs, single } from './ics.mjs';
 import { story } from './story.mjs';
 import { dropChat, readChats, takeChats } from './chats.mjs';
 import { clip, httpErr, hash, local, parseWhen, validTz, clock } from './util.mjs';
 
-export const VERSION = 10;
+export const VERSION = 11;
 const SYNAPSE = process.env.SYNAPSE_URL || 'http://synapse:8008', PUSH = process.env.PUSH_URL || 'http://pushgw:8081/alert';
 
 const tokens = new Map();
@@ -66,7 +66,7 @@ export function makeApp(store, feed, auth = owner) {
     'POST /suggest': async b => { const s = db().suggestions.find(x => x.id === b.id); if (!s) throw httpErr(404, 'That is already gone.'); s.answer = b.yes ? 'yes' : 'no'; if (b.yes) { const t = store.addTask({ area: s.area, why: s.why, ...(s.task?.title ? s.task : { title: s.text }) }, { type: 'pattern', label: 'You said yes to an idea' }); if (t && !t.thought) await understand(store, [t]).catch(() => {}); } store.save(); return state(); },
     'POST /fact': b => { const f = db().facts.find(x => x.id === b.id); if (!f) throw httpErr(404, 'That is already gone.'); if (b.forget) { f.status = 'forgotten'; f.text = ''; f.evidence = ''; if (f.key) delete db().samples[f.key]; if (f.key === 'style') db().style = []; } else if (clip(b.text, 120)) { f.text = clip(b.text, 120); f.status = 'fixed'; f.level = 'habit'; f.evidence = 'You corrected this'; } store.save(); return state(); },
     // Apple Calendar, read on the phone. Work calendars arrive as "Busy": the phone never sends their titles.
-    'POST /calendar': b => { if (!Array.isArray(b.events)) throw httpErr(400, 'Bad request.'); db().events = db().events.filter(e => e.src !== 'phone').concat(b.events.slice(0, 800).filter(e => e && Number.isFinite(e.start) && Number.isFinite(e.end) && e.end >= e.start).map(e => ({ id: hash('p' + e.id + e.start), start: e.start, end: e.end, allDay: !!e.allDay, title: e.busy ? 'Busy' : clip(e.title, 120) || 'Event', place: e.busy ? '' : clip(e.place, 120), cal: clip(e.cal, 60), busy: !!e.busy, src: 'phone' }))).sort((x, y) => x.start - y.start); store.save(); return state(); },
+    'POST /calendar': b => { if (!Array.isArray(b.events)) throw httpErr(400, 'Bad request.'); db().events = db().events.filter(e => e.src !== 'phone').concat(b.events.slice(0, 800).filter(e => e && Number.isFinite(e.start) && Number.isFinite(e.end) && e.end >= e.start).map(e => ({ id: hash('p' + e.id + e.start), start: e.start, end: e.end, allDay: !!e.allDay, title: e.busy ? 'Busy' : clip(e.title, 120) || 'Event', place: e.busy ? '' : clip(e.place, 120), cal: clip(e.cal, 60), busy: !!e.busy, src: 'phone' }))); db().events = single(db().events).sort((x, y) => x.start - y.start); store.save(); return state(); },
     // Places are worked out on the phone. Only lines such as "left home at 8:10" arrive here, never a position.
     'POST /signals': b => { for (const s of (Array.isArray(b.samples) ? b.samples : []).slice(0, 200)) if (/^(leave|arrive):(home|office|school|place\.[\w-]{1,30}):(wk|we|Mon|Tue|Wed|Thu|Fri|Sat|Sun)$/.test(s.key)) addSample(db(), s.key, s.d, s.m); learn(db(), today()); store.save(); return { ok: true }; },
     'GET /feed': (b, q) => feed.list({ topic: feed.topics()[q.get('topic')] ? q.get('topic') : undefined, skip: Math.max(0, +q.get('skip') || 0), n: 20 }),

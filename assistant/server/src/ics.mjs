@@ -35,5 +35,12 @@ export function expand(text, { id, name, busy }, from, to) {
 export async function refreshIcs(store) {
   const keep = store.db.settings.ics; let changed = false; const links = store.secrets().ics || {};
   for (const c of keep) { try { const ev = expand(await getIcs(links[c.id]), c, Date.now() - 864e5, Date.now() + 21 * 864e5); store.db.events = store.db.events.filter(e => e.src !== 'ics:' + c.id).concat(ev); c.ok = true; c.at = Date.now(); delete c.error; changed = true; } catch (e) { c.ok = false; c.error = clip(e.message, 100); } }
-  if (changed) store.db.events.sort((a, b) => a.start - b.start); store.save();
+  if (changed) store.db.events = single(store.db.events).sort((a, b) => a.start - b.start); store.save();
+}
+
+/** The same calendar added twice, on the phone and as a link, would show every entry twice: the one from the link stays. Two entries are the same when they start and end together and the phone's has the same title or only says Busy. */
+export function single(events) {
+  const norm = t => String(t || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ''), link = events.filter(e => String(e.src).startsWith('ics:'));
+  const twin = e => link.some(l => (e.allDay && l.allDay ? Math.abs(l.start - e.start) < 864e5 : l.start === e.start && l.end === e.end) && (e.title === 'Busy' ? !e.allDay : false || norm(l.title) === norm(e.title) || (l.title === 'Busy' && !e.allDay)));
+  return link.length ? events.filter(e => e.src !== 'phone' || !twin(e)) : events;
 }

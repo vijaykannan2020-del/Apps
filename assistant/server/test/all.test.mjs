@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import http from 'node:http';
-import { Store } from '../src/store.mjs'; import { Feed, SOURCES, parseFeed, plain, topicOf } from '../src/feed.mjs'; import { makeApp, owner } from '../src/server.mjs';
+import { Store } from '../src/store.mjs'; import { Feed, SOURCES, parseFeed, plain, topicOf } from '../src/feed.mjs'; import { makeApp, owner } from '../src/server.mjs'; import { single } from '../src/ics.mjs';
 import { parseWhen, local, clock } from '../src/util.mjs'; import { addSample, learn, habitOf } from '../src/habits.mjs'; import { expand, getIcs } from '../src/ics.mjs'; import { worth, readMail } from '../src/mail.mjs'; import { clashes, offer } from '../src/brain.mjs'; import { parseObject } from '../src/claude.mjs';
 const dir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'as-')); const tz = 'America/Chicago';
 const up = async (auth = async () => '@me:x') => { const s = new Store(dir()), f = new Feed(s), a = makeApp(s, f, auth); await new Promise(r => a.server.listen(0, r)); const b = `http://127.0.0.1:${a.server.address().port}/assistant/api`;
@@ -172,4 +172,10 @@ test('feed: AI and Tech, topics of your own, on and off', async () => {
       s = await post('/topics/remove', { id: t.id }); assert.ok(!s.settings.topics.some(k => k.own)); assert.equal(x.f.items.length, 0);
     } finally { globalThis.fetch = real; }
   } finally { x.end(); }
+});
+
+test('calendar: the same calendar on the phone and as a link shows each entry once', () => {
+  const e = (src, title, start, more = {}) => ({ id: src + title + start, src, title, start, end: start + 36e5, ...more });
+  const l = single([e('phone', 'Team sync', 1000), e('ics:a', 'Team Sync ', 1000), e('phone', 'Busy', 5000), e('ics:a', 'Review', 5000), e('phone', 'Dentist', 9000), e('ics:a', 'Other thing', 9000), e('phone', 'Holiday', 0, { allDay: true }), e('ics:a', 'Holiday', 6 * 36e5, { allDay: true }), e('phone', 'Swim', 20000)]);
+  assert.deepEqual(l.filter(x => x.src === 'phone').map(x => x.title), ['Dentist', 'Swim']); assert.equal(l.length, 6); assert.equal(single([e('phone', 'A', 1)]).length, 1);
 });
