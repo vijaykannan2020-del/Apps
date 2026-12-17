@@ -81,6 +81,29 @@ export function SlotRow({ s, last, onOpen, acts }: { s: Slot; last?: boolean; on
   );
 }
 
+/** One thing to close, as a card of the action feed: when, what, why now, and the buttons that close it. */
+export type Deed = { key: string; when: number; late?: boolean; task?: Task; step?: Step; slot?: Slot; order?: { what: string; store: string; status: string; link?: string } };
+export function DeedCard({ d, acts }: { d: Deed; acts: Act[] }) {
+  const t = useTheme(), x = d.task, [gone, setGone] = useState(false);
+  const open = () => (d.step ? openTask(d.step.task.id) : x ? openTask(x.id) : d.slot?.task ? openTask(d.slot.task.id) : d.slot?.ev ? openEvent(d.slot.ev.id) : d.order?.link ? Linking.openURL(d.order.link).catch(() => {}) : undefined);
+  const bad = (e: unknown) => { setGone(false); Alert.alert('That did not work', errText(e)); }, ok = () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+  const close: Act[] = d.step ? [{ key: 'done', label: 'Done', icon: 'checkmark', main: !acts.some(a => a.main), go: () => { ok(); setGone(true); setTask(d.step!.task.id, { step: d.step!.i, on: true, plan: d.step!.task.plan!.map((q, k) => (k === d.step!.i ? { ...q, done: true } : q)) }).catch(bad); } }]
+    : x ? [{ key: 'done', label: 'Done', icon: 'checkmark', main: !acts.some(a => a.main), go: () => { ok(); setGone(true); finish(x).catch(bad); } }, ...(acts.some(a => a.key === 'move') ? [] : [{ key: 'later', label: 'Tomorrow', icon: 'arrow-forward-outline' as IconName, go: () => { setGone(true); const n = addDays(dayStart(), 1), dd = new Date(n); call('/task/set', { id: x.id, due: `${dd.getFullYear()}-${String(dd.getMonth() + 1).padStart(2, '0')}-${String(dd.getDate()).padStart(2, '0')}` }).then(() => refresh()).catch(bad); } }])] : [];
+  const icon: IconName = d.order ? 'cube-outline' : d.slot ? d.slot.icon : x?.kind === 'reply' ? 'create-outline' : AREA[(x || d.step!.task).area].icon, color = d.order ? t.soft : d.slot ? d.slot.color : areaColor((x || d.step!.task).area, t.dark);
+  const time = d.late ? 'Late' : d.order ? 'Arriving' : d.slot ? (d.slot.ev?.allDay ? 'All day' : clockText(d.slot.at)) : x?.ask ? 'Needs your answer' : x?.kind === 'reply' ? 'Reply' : (x || d.step!.task).due && !(x || d.step!.task).allDay && dayStart((x || d.step!.task).due!) === dayStart(d.when) ? clockText((x || d.step!.task).due!) : 'Any time';
+  const title = d.order ? d.order.what : d.step ? d.step.what : x ? x.title : d.slot!.title;
+  const why = d.order ? `${d.order.store} · ${d.order.status}` : d.step ? `To prepare for: ${d.step.task.title}${d.step.task.due ? ', ' + dayName(d.step.task.due) : ''}` : x ? (x.ask || [x.actWhy, x.due && dayStart(x.due) !== dayStart(d.when) ? `for ${dayName(x.due)}` : '', x.place].filter(Boolean).join(' · ') || x.about || '') : d.slot!.sub;
+  const from = x?.source?.type === 'gmail' ? 'From email' : x?.source?.type === 'chat' ? 'From a chat' : d.slot?.ev ? d.slot.ev.cal || 'Calendar' : '';
+  if (gone) return null;
+  return (
+    <Press deep={0.985} onPress={open} accessibilityRole="button" accessibilityLabel={title} style={{ backgroundColor: t.surface, borderRadius: 26, padding: 16, gap: 10, marginBottom: 12 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Ionicons name={icon} size={17} color={d.late ? t.red : color} /><Text style={{ flex: 1, color: d.late || x?.ask ? t.red : color, fontSize: 14, fontWeight: '700' }}>{time}</Text>{!!from && <Text numberOfLines={1} style={{ color: t.soft, fontSize: 13, maxWidth: '50%' }}>{from}</Text>}</View>
+      <View style={{ gap: 3 }}><Text numberOfLines={3} style={{ color: t.ink, fontSize: 19, lineHeight: 25, fontWeight: '700' }}>{title}</Text>{!!why && <Text numberOfLines={2} style={{ color: t.soft, fontSize: 15, lineHeight: 21 }}>{why}</Text>}</View>
+      <Acts acts={[...acts, ...close]} />
+    </Press>
+  );
+}
+
 export function Today() {
   const { data, phase } = useAssist(); useStore(); const t = useTheme(), events = useNamed(data?.events), quick = useActs(), actsOf = (s: Slot) => (s.past ? [] : s.ev ? quick.event(s.ev) : s.task ? quick.task(s.task) : []);
   const [pull, setPull] = useState(false), [cal, setCal] = useState(true), [loc, setLoc] = useState(true), [guess, setGuess] = useState<Awaited<ReturnType<typeof placeGuess>>>(null), [busy, setBusy] = useState(''), [, tick] = useState(0);
@@ -90,48 +113,48 @@ export function Today() {
   const now = Date.now(), day = dayStart(), end = addDays(day, 1), tasks = data?.tasks || [], openT = tasks.filter(x => x.status === 'open');
   const B = buckets(tasks), done = tasks.filter(x => x.status !== 'open' && x.need !== 'know' && (x.doneAt || 0) > day);
   const people = waitingRooms('all'), line = slots(day, events, [], t.dark);
-  // One question: does anything need you now? Every thing has the time it happens and the time you have to turn to it (act);
-  // the screen goes by the second. Things move up by themselves: Upcoming, then Later today, then Now.
-  type It = { key: string; at: number; when: number; task?: Task; step?: Step; slot?: Slot };
-  const SOON = 60 * 6e4, stepOf = new Map(B.steps.map(x => [x.task.id, x])), its: It[] = [];
-  for (const x of openT) { if (x.need === 'know' || x.waiting) continue; const st = stepOf.get(x.id), at = st ? st.at : x.act ?? x.due ?? x.created; its.push({ key: x.id, at: isLate(x) || !!x.ask ? 0 : at, when: x.due || at, task: st ? undefined : x, step: st }); }
-  for (const sl of line) if (!sl.past) its.push({ key: 's' + sl.key, at: sl.ev?.allDay ? end - 1 : sl.at - 10 * 6e4, when: sl.at, slot: sl });
-  for (const x of B.know) if (x.due && x.due >= day && x.due < end) its.push({ key: 'k' + x.id, at: end - 1, when: x.due, slot: { key: x.id, at: x.due, title: x.title, sub: 'Good to know today', icon: 'information-circle-outline', color: t.soft, task: x, past: false } });
-  const order = (a: It[]) => a.sort((p, q) => p.when - q.when), nowL = order(its.filter(x => x.at <= now + SOON)), laterL = order(its.filter(x => x.at > now + SOON && x.at < end)), soonL = its.filter(x => x.at >= end).sort((p, q) => p.at - q.at);
-  const n = nowL.length + (people.length ? 1 : 0), nextUp = laterL[0] || soonL[0];
+  // The action feed: one page to scroll, a week long. Each day holds only what you have to act on that day, or close that day so
+  // that the next day works: the time to act decides the day, not the due date. Late things lead today.
+  const stepOf = new Map(B.steps.map(x => [x.task.id, x])), week = Array.from({ length: 7 }, (_, k) => { const d = addDays(day, k), e = addDays(d, 1), l: Deed[] = [];
+    for (const x of openT) { if (x.need === 'know' || x.waiting) continue; const st = stepOf.get(x.id), late = isLate(x), at = st ? st.at : x.act ?? x.due ?? x.created, on = k === 0 ? late || at < e : !late && at >= d && at < e; if (on) l.push({ key: x.id, when: late ? 0 : Math.max(at, d), late, task: st ? undefined : x, step: st }); }
+    for (const sl of slots(d, events, [], t.dark)) if (!sl.past) l.push({ key: 's' + sl.key + k, when: sl.ev?.allDay ? d : sl.at, slot: sl });
+    for (const x of B.know) if (x.due && x.due >= d && x.due < e) l.push({ key: 'k' + x.id, when: x.due, slot: { key: x.id, at: x.due, title: x.title, sub: x.about || 'Good to know', icon: 'information-circle-outline', color: t.soft, task: x, past: false } });
+    for (const o of data?.orders || []) if (o.eta && o.eta >= d && o.eta < e && !/delivered|cancelled|refunded/.test(o.status)) l.push({ key: 'o' + o.id, when: d + 1, order: { what: o.what, store: o.store, status: o.status === 'out' ? 'Out for delivery' : o.status === 'pickup' ? 'Ready for pickup' : o.status === 'delayed' ? 'Delayed' : 'On its way', link: o.link } });
+    return { d, list: l.sort((p, q) => p.when - q.when) }; });
+  const today = week[0].list, n = today.filter(x => x.task || x.step).length + (people.length ? 1 : 0), nextUp = today.find(x => x.when > now) || week.slice(1).find(x => x.list.length)?.list[0];
   const h = new Date().getHours(), hello = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
   const until = (ms: number) => { const m = Math.max(1, Math.round(ms / 6e4)); return m < 60 ? `in ${m} min` : m < 24 * 60 ? `in ${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : dayName(now + ms).toLowerCase(); };
-  const rows = (a: It[], more?: ReactNode) => <Card>{a.map((x, i) => { const last = i === a.length - 1 && !more; return <Flow key={x.key} i={i}>{x.step ? <StepRow s={x.step} last={last} /> : x.task ? <TaskRow x={x.task} last={last} onOpen={() => openTask(x.task!.id)} /> : <SlotRow s={x.slot!} acts={actsOf(x.slot!)} last onOpen={x.slot!.task ? () => openTask(x.slot!.task!.id) : x.slot!.ev ? () => openEvent(x.slot!.ev!.id) : undefined} />}{!x.step && !x.task && !last && <View style={{ height: 0.5, backgroundColor: t.line }} />}</Flow>; })}{more}</Card>;
-  const moreB: [string, IconName, () => void][] = [['Week and family', 'people-outline', () => openList('life')], ['Money', 'card-outline', () => router.push('/money')], ['Orders', 'cube-outline', () => openList('orders')], [`Waiting${B.waiting.length ? ' · ' + B.waiting.length : ''}`, 'hourglass-outline', () => openList('waiting')], [`Good to know${B.know.length ? ' · ' + B.know.length : ''}`, 'information-circle-outline', () => openList('know')], [`Done${done.length ? ' · ' + done.length : ''}`, 'checkmark-done-outline', () => openHistory()]];
+  const deeds = (a: Deed[]) => a.map((x, i) => <Flow key={x.key} i={Math.min(i, 8)}><DeedCard d={x} acts={x.slot ? actsOf(x.slot).filter(q => !x.slot!.task || x.slot!.task.need !== 'know') : x.task ? quick.task(x.task).filter(q => q.key !== 'move') : []} /></Flow>);
+  const dayHead = (d: number, c: number) => <View style={{ flexDirection: 'row', alignItems: 'baseline', marginTop: 26, marginBottom: 10, marginLeft: 4 }}><Text accessibilityRole="header" style={{ flex: 1, color: t.ink, fontFamily: FONT_TITLE, fontWeight: '700', fontSize: 21 }}>{dayName(d)}</Text><Text style={{ color: t.soft, fontSize: 14 }}>{new Date(d).toLocaleDateString([], { month: 'short', day: 'numeric' })}{c ? ` · ${c}` : ''}</Text></View>;
+  const moreB: [string, IconName, () => void][] = [['Everything open', 'list-outline', () => openList('all')], ['Family', 'people-outline', () => openList('life')], ['Money', 'card-outline', () => router.push('/money')], ['Orders', 'cube-outline', () => openList('orders')], [`Waiting${B.waiting.length ? ' · ' + B.waiting.length : ''}`, 'hourglass-outline', () => openList('waiting')], [`Good to know${B.know.length ? ' · ' + B.know.length : ''}`, 'information-circle-outline', () => openList('know')], [`Done${done.length ? ' · ' + done.length : ''}`, 'checkmark-done-outline', () => openHistory()]];
   const answer = async (id: string, yes: boolean) => { setBusy(id + yes); try { await call('/suggest', { id, yes }); } catch (e) { Alert.alert('That did not work', errText(e)); } setBusy(''); };
   const setup: { icon: IconName; title: string; sub: string; go: () => any }[] = [];
   if (data && !cal && appleOn() && data.settings.sees.calendar) setup.push({ icon: 'calendar-outline', title: 'Show it your calendar', sub: 'Work meetings are shared only as “busy”', go: async () => { if (!(await askCalendar())) Alert.alert('Calendar is off', 'You can allow it in iPhone Settings, Apps, Inbox.', [{ text: 'Not now' }, { text: 'Open Settings', onPress: () => Linking.openSettings() }]); look(); } });
   if (data && data.people && !data.people.length) setup.push({ icon: 'people-outline', title: 'Who is in your family?', sub: 'Then it knows which child an email is about', go: () => openDetail('/assistant') });
   if (data && !data.settings.gmail && data.settings.sees.gmail) setup.push({ icon: 'mail-outline', title: 'Connect Gmail', sub: 'For classes, school notes, tickets and bills', go: () => openDetail('/assistant') });
   if (data && !loc && data.settings.sees.places) setup.push({ icon: 'location-outline', title: 'Let it learn your places', sub: 'Choose “Always”. Positions stay on this phone', go: async () => { const r = await startPlaces(); if (r !== 'on') Alert.alert(r === 'while' ? 'One more step' : 'Location is off', 'In iPhone Settings, Apps, Inbox, Location, choose “Always”. Then it can notice when you leave.', [{ text: 'Not now' }, { text: 'Open Settings', onPress: () => Linking.openSettings() }]); look(); } });
-  // One list. Unfolded: now and today on the left, what comes later on the right.
+  // Phone: one page to scroll. Unfolded: today on the left, the rest of the week on the right.
   const needs = <>
         <Head title={hello} sub={new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })} />
         {!!(data || phase === 'ok') && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 10, marginLeft: 2 }}>
           <Roll n={n} size={92} />
           <View style={{ flex: 1 }}>
-            <Text style={{ color: t.ink, fontFamily: FONT_TITLE, fontWeight: '700', fontSize: 21, lineHeight: 26 }}>{n === 1 ? 'thing needs you now' : n ? 'things need you now' : 'Nothing needs you now'}</Text>
-            <Text numberOfLines={2} style={{ color: t.soft, fontSize: 15, lineHeight: 21, marginTop: 2 }}>{nextUp ? `Next: ${nextUp.step?.what || nextUp.task?.title || nextUp.slot!.title}, ${until(nextUp.at - now)}` : 'Nothing else is coming up'}</Text>
+            <Text style={{ color: t.ink, fontFamily: FONT_TITLE, fontWeight: '700', fontSize: 21, lineHeight: 26 }}>{n === 1 ? 'thing to close today' : n ? 'things to close today' : 'Nothing to close today'}</Text>
+            <Text numberOfLines={2} style={{ color: t.soft, fontSize: 15, lineHeight: 21, marginTop: 2 }}>{nextUp ? `Next: ${nextUp.step?.what || nextUp.task?.title || nextUp.order?.what || nextUp.slot!.title}, ${until(nextUp.when - now)}` : 'The week ahead is clear'}</Text>
           </View>
+          <Pressable onPress={() => openAsk()} accessibilityRole="button" accessibilityLabel="Add something" hitSlop={10} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: t.surface, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="add" size={24} color={t.accent} /></Pressable>
         </View>}
         {phase === 'wait' && <Card style={{ marginTop: 10 }}><Note t={t} text="The assistant on your server is getting ready. This can take about 15 minutes after an update. Your chats work as always. Pull down to try again." /></Card>}
         {!!data && !data.settings.claude.ok && <Card style={{ marginTop: 10 }}><Note t={t} text={`Claude is not answering: ${data.settings.claude.error}. Open Settings at the top right to fix it.`} /></Card>}
-
-        {!!data && <Title right={<Pressable onPress={() => openAsk()} accessibilityRole="button" accessibilityLabel="Add something" hitSlop={12} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Ionicons name="add" size={20} color={t.accent} /><Text style={{ color: t.accent, fontSize: 15, fontWeight: '600' }}>Add</Text></Pressable>}>Now</Title>}
-        {!!data && (n ? rows(nowL, people.length ? <Pressable onPress={() => setHomeTab('chats')} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, minHeight: 56, borderTopWidth: nowL.length ? 0.5 : 0, borderTopColor: t.line }}>
-          <Ionicons name="chatbubbles-outline" size={21} color={t.accent} /><Text style={{ flex: 1, color: t.ink, fontSize: 16, fontWeight: '600' }}>{people.length === 1 ? '1 chat is waiting for your reply' : `${people.length} chats are waiting for your reply`}</Text><Ionicons name="chevron-forward" size={18} color={t.soft} />
-        </Pressable> : undefined) : <Card><Note t={t} text="You are free right now. I will alert you when it is time for the next thing." /></Card>)}
-
-        {laterL.length > 0 && <><Title>Later today</Title>{rows(laterL)}</>}
+        {!!data && dayHead(day, 0)}
+        {!!data && people.length > 0 && <Press deep={0.985} onPress={() => setHomeTab('chats')} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: t.surface, borderRadius: 26, paddingHorizontal: 16, minHeight: 60, marginBottom: 12 }}>
+          <Ionicons name="chatbubbles-outline" size={21} color={t.accent} /><Text style={{ flex: 1, color: t.ink, fontSize: 17, fontWeight: '700' }}>{people.length === 1 ? '1 chat is waiting for your reply' : `${people.length} chats are waiting for your reply`}</Text><Ionicons name="chevron-forward" size={18} color={t.soft} />
+        </Press>}
+        {!!data && (today.length ? deeds(today) : !people.length && <Card><Note t={t} text="Nothing for today. Scroll on for the days ahead; I will alert you when something needs you." /></Card>)}
   </>, day2 = <>
-        {soonL.length > 0 && <><Title right={soonL.length > 8 ? <Pressable onPress={() => openList('all')} accessibilityRole="button" hitSlop={12}><Text style={{ color: t.accent, fontSize: 15, fontWeight: '600' }}>All {soonL.length}</Text></Pressable> : undefined}>Upcoming</Title>
-          {rows(soonL.slice(0, 8))}<Text style={{ color: t.soft, fontSize: 13, marginTop: 6, marginLeft: 4 }}>Nothing to do yet. Each one moves up by itself, with an alert, when it is time.</Text></>}
-        {!!data && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 28 }}>{moreB.map(([label, icon, go]) => (
+        {week.slice(1).filter(x => x.list.length).map(x => <View key={x.d}>{dayHead(x.d, x.list.length)}{deeds(x.list)}</View>)}
+        {!!data && <Text style={{ color: t.soft, fontSize: 14, lineHeight: 20, textAlign: 'center', marginTop: 18 }}>That is your week. Each thing sits on the day you have to act on it.</Text>}
+        {!!data && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 20 }}>{moreB.map(([label, icon, go]) => (
           <Press key={label} deep={0.95} onPress={() => { Haptics.selectionAsync().catch(() => {}); go(); }} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: t.surface }}><Ionicons name={icon} size={18} color={t.soft} /><Text style={{ color: t.ink, fontSize: 15, fontWeight: '600' }}>{label}</Text></Press>))}</View>}
   </>, ideas = <>
         {(guess || !!data?.suggestions.length) && <Title>An idea</Title>}
