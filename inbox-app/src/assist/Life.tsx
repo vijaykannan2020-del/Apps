@@ -32,7 +32,7 @@ function Child({ p, i, tasks, open, onToggle, row, label }: { label?: string; p:
     </Flow>
   );
 }
-export function Life() {
+export function Life({ page }: { page?: boolean } = {}) {
   const { data } = useAssist(); const t = useTheme(), events = useNamed(data?.events), quick = useActs(); const [who, setWho] = useState<string | null>(null), [pull, setPull] = useState(false);
   const all = (data?.tasks || []).filter(x => x.need !== 'know'), tasks = all.filter(x => x.status === 'open'), dated = (data?.tasks || []).filter(x => x.status === 'open'), start = dayStart();
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i + 1)).map(d => ({ d, s: slots(d, events, dated, t.dark) })).filter(x => x.s.length);
@@ -40,7 +40,7 @@ export function Life() {
   const names = (x: Task, p: Person) => new RegExp(`(^|[^\\p{L}])${first(p)}([^\\p{L}]|$)`, 'iu').test(`${x.who || ''} ${x.title}`), both = (x: Task) => kids.filter(p => names(x, p)).length > 1, shared = sort(all.filter(x => live(x) && both(x))), of = (p: Person) => sort(all.filter(x => live(x) && names(x, p) && !both(x))), loose = sort(all.filter(x => live(x) && x.area === 'kids' && !kids.some(p => names(x, p))));
   const row = (a: Task[]) => a.map((x, i) => <Flow key={x.id} i={i}><TaskRow x={x} last={i === a.length - 1} onOpen={() => openTask(x.id)} /></Flow>);
   const kidsPart = <>
-        <Head title="Life" />
+        {!page && <Head title="Life" />}
         {(kids.length > 0 || loose.length > 0) && <Title>Children</Title>}
         {kids.map((p, i) => <Child key={p.name} p={p} i={i} tasks={of(p)} open={who === p.name} onToggle={() => setWho(who === p.name ? null : p.name)} row={row} />)}
         {shared.length > 0 && <Child label={kids.map(first).join(' and ')} p={{ name: 'Both', role: 'child', notes: [] }} i={kids.length} tasks={shared} open={who === '*'} onToggle={() => setWho(who === '*' ? null : '*')} row={row} />}

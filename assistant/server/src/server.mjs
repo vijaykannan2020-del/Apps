@@ -13,7 +13,7 @@ import { story } from './story.mjs';
 import { dropChat, readChats, takeChats } from './chats.mjs';
 import { clip, httpErr, hash, local, parseWhen, validTz, clock } from './util.mjs';
 
-export const VERSION = 12;
+export const VERSION = 13;
 const SYNAPSE = process.env.SYNAPSE_URL || 'http://synapse:8008', PUSH = process.env.PUSH_URL || 'http://pushgw:8081/alert';
 
 const tokens = new Map();
@@ -35,7 +35,7 @@ export function makeApp(store, feed, auth = owner) {
     gmail: mails()[0] || null, gmails: mails(), ics: s.ics, feeds: s.feeds, topics: feed.topicList(), sources: [...SOURCES.map(([t, n, u]) => ({ topic: t, name: n, ...(feed.health[u] || {}) }))] }; };
   const state = () => ({ version: VERSION, today: today(), now: Date.now(), tasks: (store.tidy(), db().tasks).filter(t => t.status === 'open' || (t.status !== 'past' && t.doneAt && local(t.doneAt, store.tz).date === today())).map(slim), people: db().people, events: db().settings.sees.calendar ? db().events.filter(e => e.end > Date.now() - 12 * 36e5 && e.start < Date.now() + 15 * 864e5) : [],
     suggestions: db().suggestions.filter(s => !s.answer && s.at > Date.now() - 36 * 36e5).slice(0, 3), facts: db().facts.filter(f => f.status !== 'forgotten'), settings: settings(), mix: feed.mix(), orders: db().settings.sees.gmail && db().settings.sees.money !== false ? db().orders : [], money: db().settings.sees.money !== false && db().settings.sees.gmail ? store.moneyView() : null });
-  const slim = ({ mail, key, ...t }) => ({ options: [], talk: [], who: '', about: '', ...t, choices: t.whoAsk ? kids() : t.choices, plan: [], ...(t.plan ? { plan: t.plan } : {}), from: mail ? { chat: !!mail.chat, name: mail.from.replace(/<[^>]*>|"/g, '').trim(), subject: mail.subject, sent: mail.at } : null }); // the email text itself stays on the server
+  const slim = ({ mail, key, ...t }) => ({ options: [], talk: [], who: '', about: '', ...t, act: store.actAt(t), choices: t.whoAsk ? kids() : t.choices, plan: [], ...(t.plan ? { plan: t.plan } : {}), from: mail ? { chat: !!mail.chat, name: mail.from.replace(/<[^>]*>|"/g, '').trim(), subject: mail.subject, sent: mail.at } : null }); // the email text itself stays on the server
   const kids = () => { const k = db().people.filter(p => p.role === 'child').map(p => p.name); return k.length > 1 ? [...k, 'Both'] : k; };
   const find = id => { const t = db().tasks.find(x => x.id === id); if (!t) throw httpErr(404, 'That is already gone.'); return t; };
   const R = {
@@ -45,8 +45,8 @@ export function makeApp(store, feed, auth = owner) {
     'POST /task/set': b => {
       const t = find(b.id);
       if (b.title != null) t.title = clip(b.title, 110) || t.title; if (b.notes != null) t.notes = clip(b.notes, 500); if (AREAS.includes(b.area)) t.area = b.area;
-      if (b.due !== undefined) { t.due = b.due === null ? null : typeof b.due === 'number' ? b.due : parseWhen(b.due, store.tz); t.allDay = typeof b.due === 'string' && !/[T ]\d\d:\d\d/.test(b.due); delete t.alerted; t.ask = ''; t.choices = []; }
-      if (b.later) { t.due = Date.now() + Math.min(14 * 864e5, Math.max(3e5, +b.later)); t.allDay = false; delete t.alerted; }
+      if (b.due !== undefined) { t.due = b.due === null ? null : typeof b.due === 'number' ? b.due : parseWhen(b.due, store.tz); t.allDay = typeof b.due === 'string' && !/[T ]\d\d:\d\d/.test(b.due); delete t.alerted; delete t.act; delete t.actSaid; t.created = Math.min(t.created, Date.now() - 11 * 6e4); t.ask = ''; t.choices = []; }
+      if (b.later) { t.due = Date.now() + Math.min(14 * 864e5, Math.max(3e5, +b.later)); t.allDay = false; delete t.alerted; t.act = t.due; delete t.actSaid; }
       if (typeof b.waiting === 'boolean') t.waiting = b.waiting; if (['do', 'attend', 'know'].includes(b.need)) t.need = b.need; if (Number.isInteger(b.step) && t.plan?.[b.step]) t.plan[b.step].done = !!b.on; if (b.remindAt !== undefined) t.remindAt = +b.remindAt > Date.now() ? +b.remindAt : null; if (b.status === 'open' && store.overAt(t) < Date.now()) t.until = Date.now() + 2 * 864e5; // opened again on purpose: keep it a while
       if (['open', 'done', 'no'].includes(b.status)) { t.status = b.status; t.waiting = false; delete t.auto; t.doneAt = b.status === 'open' ? 0 : Date.now(); }
       if (typeof b.draft === 'string') { const before = t.draft; t.draft = clip(b.draft, 4000); learnStyle(store, before, t.draft).catch(() => {}); }
@@ -102,7 +102,10 @@ export function makeApp(store, feed, auth = owner) {
       try { for (const g of accounts(store)) { const m = store.box(g.user), first = !m.uid; try { const add = await readMail(store, await fetchMail(store, g, m), m); m.error = ''; m.lastRun = Date.now(); if (m.more) { again = true; delete m.more; } const soon = add.filter(t => t.due); if (add.length) await alert(first ? `I found ${add.length} things in your email` : add[0].title, first ? 'Open Today to check them.' : add[0].ask || `${soon[0] ? when(soon[0]) + ' · ' : ''}${add[0].about || 'From your email'}`); } catch (e) { m.error = clip(e.authenticationFailed ? 'Gmail needs a new app password.' : e.message, 120); } store.save(); } } finally { jobs.m = false; } if (again) setTimeout(() => jobs.mail().catch(() => {}), 4e3).unref?.(); // more is waiting: go on, a part at a time
     },
     async chats() { if (jobs.c) return; jobs.c = true; try { for (let i = 0; i < 6 && db().chatq.length; i++) await readChats(store); } finally { jobs.c = false; } },
-    async due() { const now = Date.now(); store.tidy(now); for (const t of db().tasks) if (t.status === 'open' && t.remindAt && t.remindAt <= now) { const at = t.remindAt; t.remindAt = null; store.save(); if (now - at < 3 * 36e5) await alert(t.title, [t.about || t.notes, t.place].filter(Boolean).join(' · ') || 'You asked me to remind you', true); } for (const t of db().tasks) if (t.status === 'open' && t.need !== 'know' && !t.waiting && t.due && !t.alerted) { const at = t.allDay ? parseWhen(local(t.due, store.tz).date + 'T08:00', store.tz) : t.due; if (at <= now) { t.alerted = now; store.save(); if (now - at < 3 * 36e5) await alert(t.title, [t.allDay ? 'Today' : when(t), t.place].filter(Boolean).join(' · '), true); } } },
+    async due() { const now = Date.now(); store.tidy(now);
+      // the moment to turn to something has come: say so once. Not for what was already urgent when it arrived, and not on top of its own reminder, step or start
+      for (const t of db().tasks) if (t.status === 'open' && t.need !== 'know' && !t.waiting && !t.actSaid) { const at = store.actAt(t); if (at > now || at - t.created < 10 * 6e4) continue; const h = local(now, store.tz).min; if ((h < 7 * 60 || h > 21 * 60 + 30) && !(t.due && t.due - now < 2 * 36e5)) continue; t.actSaid = now; store.save();
+        const near = x => x && Math.abs(x - at) < 10 * 6e4; if (now - at > 12 * 36e5 || near(t.due) || near(t.remindAt) || (t.plan || []).some(p => near(p.at))) continue; await alert(t.title, [t.actWhy || 'Time to deal with this', t.due ? 'for ' + when(t) : ''].filter(Boolean).join(' · '), true); } for (const t of db().tasks) if (t.status === 'open' && t.remindAt && t.remindAt <= now) { const at = t.remindAt; t.remindAt = null; store.save(); if (now - at < 3 * 36e5) await alert(t.title, [t.about || t.notes, t.place].filter(Boolean).join(' · ') || 'You asked me to remind you', true); } for (const t of db().tasks) if (t.status === 'open' && t.need !== 'know' && !t.waiting && t.due && !t.alerted) { const at = t.allDay ? parseWhen(local(t.due, store.tz).date + 'T08:00', store.tz) : t.due; if (at <= now) { t.alerted = now; store.save(); if (now - at < 3 * 36e5) await alert(t.title, [t.allDay ? 'Today' : when(t), t.place].filter(Boolean).join(' · '), true); } } },
     async steps() { const now = Date.now(); for (const t of db().tasks) if (t.status === 'open' && !t.waiting) for (const p of t.plan || []) if (p.at && !p.done && !p.said && p.at <= now) { p.said = true; store.save(); if (now - p.at < 3 * 36e5) await alert(p.what, `For: ${t.title}`, true); } },
     // A word about what is open: in the morning what the day holds, in the evening only what is still open or late.
     async brief(evening) {
