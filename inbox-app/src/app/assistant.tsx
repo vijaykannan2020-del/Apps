@@ -8,14 +8,14 @@ import { api, isGroup, netOf, NETS, roomName } from '@/lib/matrix';
 import { chatsToPick, choose, clearChosen, useChosen } from '@/assist/chats';
 import { useTheme, FONT_TITLE } from '@/lib/theme';
 import { call, errText, Fact, Person, refresh, Topic, useAssist } from '@/assist/store';
-import { ago, Btn, Chip, Page, TOPIC, IconName } from '@/assist/bits';
+import { ago, Btn, Chip, Page, TOPIC, topicsOn, IconName } from '@/assist/bits';
 import { askCalendar, Cal, calendarAllowed, listCals, setShare } from '@/assist/calendar';
 import { listPlaces, namePlace, placesOn, startPlaces, stopPlaces } from '@/assist/places';
 import type { Place } from '@/assist/placesCore';
 
 const SHARE = { full: 'Full details', busy: 'Busy only', off: 'Off' } as const;
 const NAMES = { home: 'Home', office: 'Office', school: 'School' } as Record<string, string>;
-type Form = 'gmail' | 'chats' | 'ics' | 'feed' | 'key' | 'place' | 'fact' | 'person' | null;
+type Form = 'gmail' | 'chats' | 'ics' | 'feed' | 'topic' | 'key' | 'place' | 'fact' | 'person' | null;
 const ROLES: [string, string][] = [['child', 'Child'], ['partner', 'Wife or husband'], ['family', 'Family'], ['friend', 'Friend']];
 
 const Row = ({ icon, label, sub, right, onPress, last, red }: { icon?: IconName; label: string; sub?: string; right?: ReactNode; onPress?: () => void; last?: boolean; red?: boolean }) => { const t = useTheme(); return (
@@ -28,7 +28,7 @@ const Row = ({ icon, label, sub, right, onPress, last, red }: { icon?: IconName;
 const H = ({ children, note }: { children: string; note?: string }) => { const t = useTheme(); return <View style={{ marginTop: 30, marginBottom: 10 }}><Text accessibilityRole="header" style={{ color: t.ink, fontFamily: FONT_TITLE, fontWeight: '700', fontSize: 21 }}>{children}</Text>{!!note && <Text style={{ color: t.soft, fontSize: 14, lineHeight: 20, marginTop: 2 }}>{note}</Text>}</View>; };
 
 export default function Assistant() {
-  const t = useTheme(), side = useSides(); const { data, phase } = useAssist(); const s = data?.settings;
+  const t = useTheme(), side = useSides(); const { data, phase } = useAssist(); const s = data?.settings; const on = topicsOn(s?.topics);
   const [form, setForm] = useState<Form>(null), [a, setA] = useState(''), [b, setB] = useState(''), [role, setRole] = useState('child'), [busyOnly, setBusyOnly] = useState(true), [topic, setTopic] = useState<Topic>('immigration'), [busy, setBusy] = useState(''), [err, setErr] = useState(''), [pick, setPick] = useState<any>(null);
   const [cals, setCals] = useState<Cal[]>([]), [calOk, setCalOk] = useState(false), [loc, setLoc] = useState(false), [places, setPlaces] = useState<Place[]>([]);
   const look = useCallback(async () => { setCalOk(await calendarAllowed()); setCals(await listCals().catch(() => [])); setLoc(!!(await placesOn())); setPlaces(await listPlaces()); }, []);
@@ -91,9 +91,15 @@ export default function Assistant() {
             <Row icon="hand-left-outline" label="Always asks you first" sub="It never sends, books or pays anything. You do the last tap" last />
           </View>
 
+          <H>Topics in your feed</H>
+          <View style={card}>
+            {(s.topics || []).map(k => <Row key={k.id} label={k.name} sub={k.own ? 'Your own topic, from a news search. Tap to remove' : undefined} onPress={k.own ? () => Alert.alert(k.name, 'Remove this topic from your feed?', [{ text: 'Remove', style: 'destructive', onPress: () => run('x', () => call('/topics/remove', { id: k.id })) }, { text: 'Cancel', style: 'cancel' }]) : undefined} right={sw(k.name, k.on, v => run('x', () => call('/topics/set', { id: k.id, on: v })))} />)}
+            <Row icon="add" label="Add a topic" sub="Anything: Formula 1, stock market, a team, a person" last onPress={() => open('topic')} />
+          </View>
+
           <H>News sources</H>
           <View style={card}>
-            {(Object.keys(TOPIC) as Topic[]).map(k => { const l = s.sources.filter(x => x.topic === k); return <Row key={k} label={TOPIC[k]} sub={l.map(x => x.name + (x.ok === false || x.error ? ' (not loading)' : '')).join(', ') || 'No source yet'} />; })}
+            {on.map(k => { const l = s.sources.filter(x => x.topic === k); return <Row key={k} label={TOPIC[k]} sub={l.map(x => x.name + (x.ok === false || x.error ? ' (not loading)' : '')).join(', ') || 'No source yet'} />; })}
             {s.feeds.map(f => <Row key={f.url} icon="newspaper-outline" label={f.name} sub={`You added this to ${TOPIC[f.topic as Topic]}`} onPress={() => Alert.alert(f.name, undefined, [{ text: 'Remove', style: 'destructive', onPress: () => run('x', () => call('/feeds', { feeds: s.feeds.filter(x => x.url !== f.url) })) }, { text: 'Cancel', style: 'cancel' }])} />)}
             <Row icon="add" label="Add a source" sub="An RSS address" last onPress={() => open('feed')} />
           </View>
@@ -135,9 +141,14 @@ export default function Assistant() {
         <View style={{ flexDirection: 'row', alignItems: 'center' }}><View style={{ flex: 1 }}><Text style={{ color: t.ink, fontSize: 16, fontWeight: '600' }}>Busy only</Text><Text style={{ color: t.soft, fontSize: 14 }}>No titles or places. Right for work</Text></View>{sw('Busy only', busyOnly, setBusyOnly)}</View>
         {bad}<Btn main label="Add" busy={busy === 'ics'} onPress={() => run('ics', () => call('/connect/ics', { link: a.trim(), name: b.trim(), busy: busyOnly }))} />
       </Page>
+      <Page visible={form === 'topic'} onClose={() => setForm(null)} label="Add a topic">
+        {field('Topic', a, setA, { autoCapitalize: 'words', autoCorrect: true, placeholder: 'Formula 1', autoFocus: true })}
+        <Text style={{ color: t.soft, fontSize: 14, lineHeight: 20 }}>News on this comes into your feed in a minute or two, with its own chip. Use a few plain words. You can switch it off or remove it here at any time.</Text>
+        {bad}<Btn main label="Add" busy={busy === 'topic'} onPress={() => run('topic', () => call('/topics/add', { name: a.trim() }))} />
+      </Page>
       <Page visible={form === 'feed'} onClose={() => setForm(null)} label="Add a news source">
         {field('RSS address', a, setA, { keyboardType: 'url', placeholder: 'https://…' })}{field('Name', b, setB, { autoCapitalize: 'words' })}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{(Object.keys(TOPIC) as Topic[]).map(k => <Chip key={k} label={TOPIC[k]} on={topic === k} onPress={() => setTopic(k)} />)}</View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{on.map(k => <Chip key={k} label={TOPIC[k]} on={topic === k} onPress={() => setTopic(k)} />)}</View>
         {bad}<Btn main label="Add" busy={busy === 'feed'} onPress={() => run('feed', async () => { await call('/feeds', { feeds: [...(s?.feeds || []), { topic, name: b.trim(), url: a.trim() }] }); call('/feed/refresh', {}).catch(() => {}); })} />
       </Page>
       <Page visible={form === 'key'} onClose={() => setForm(null)} label="Your own API key">

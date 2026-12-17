@@ -14,8 +14,11 @@ import Animated, { SharedValue, useAnimatedScrollHandler, useSharedValue } from 
 export type IconName = React.ComponentProps<typeof Ionicons>['name'];
 export const AREA: Record<Area, { icon: IconName; label: string }> = { work: { icon: 'briefcase-outline', label: 'Work' }, kids: { icon: 'school-outline', label: 'Kids' }, home: { icon: 'home-outline', label: 'Home' }, movie: { icon: 'film-outline', label: 'Movies' }, travel: { icon: 'airplane-outline', label: 'Travel' }, other: { icon: 'ellipse-outline', label: 'To do' } };
 export const areaColor = (a: Area, dark: boolean) => (dark ? { work: '#7DB8FF', kids: '#FFB3D1', home: '#8FE0C0', movie: '#FFB48A', travel: '#B9B4FF', other: '#A6A8AF' } : { work: '#0A5CC2', kids: '#A8326E', home: '#0B7553', movie: '#B04A12', travel: '#5147C9', other: '#62656C' })[a];
-export const TOPIC: Record<Topic, string> = { immigration: 'Immigration', cricket: 'Cricket', movies: 'Movies', politics: 'Tamil Nadu' };
-export const topicColor = (k: Topic, dark: boolean) => (dark ? { immigration: '#86A8FF', cricket: '#4FCB9D', movies: '#FF9E69', politics: '#FF8FC0' } : { immigration: '#2456D6', cricket: '#0B7553', movies: '#BF3F0B', politics: '#A3246B' })[k];
+export const TOPIC: Record<Topic, string> = { immigration: 'Immigration', cricket: 'Cricket', movies: 'Movies', politics: 'Tamil Nadu', ai: 'AI', tech: 'Tech' };
+/** The topics that are on, in order; the names of your own topics come from the server. */
+export function topicsOn(list?: { id: string; name: string; on: boolean }[]): Topic[] { if (!list?.length) return ['immigration', 'cricket', 'movies', 'politics']; for (const x of list) TOPIC[x.id] = x.name; return list.filter(x => x.on).map(x => x.id); }
+const OWN = [['#0E7490', '#5CC8E0'], ['#7C3AED', '#B79CFF'], ['#B45309', '#F0B35A'], ['#15803D', '#6FD08C'], ['#BE123C', '#FF8A9F'], ['#4B5563', '#B4BCC8']];
+export const topicColor = (k: Topic, dark: boolean) => (dark ? { immigration: '#86A8FF', cricket: '#4FCB9D', movies: '#FF9E69', politics: '#FF8FC0', ai: '#B79CFF', tech: '#5CC8E0' } : { immigration: '#2456D6', cricket: '#0B7553', movies: '#BF3F0B', politics: '#A3246B', ai: '#6D3FD6', tech: '#0E7490' } as Record<string, string>)[k] || OWN[[...k].reduce((a, c) => a + c.charCodeAt(0), 0) % OWN.length][dark ? 1 : 0];
 
 const time = (n: number) => new Date(n).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 export const clockText = time;

@@ -11,12 +11,13 @@ export type Person = { id?: string; name: string; role: string; notes: string[] 
 export type Ev = { id: string; start: number; end: number; allDay: boolean; title: string; place: string; cal: string; busy: boolean; src: string };
 export type Suggestion = { id: string; text: string; why: string; area: Area; link: string };
 export type Fact = { id: string; key?: string; text: string; level: 'habit' | 'guess'; status: string; evidence: string };
-export type Settings = { tz: string; sees: Record<'calendar' | 'gmail' | 'places' | 'chats' | 'money', boolean>; maxSuggestions: number; dailyAuto: number; used: number; leaveAlerts: boolean; brief?: boolean; claude: { ok: boolean; from: string; error: string }; ownKey: boolean; gmail: { user: string; at: number; error: string } | null; gmails?: { user: string; at: number; error: string }[]; ics: { id: string; name: string; busy: boolean; ok?: boolean; error?: string }[]; feeds: { topic: string; name: string; url: string }[]; sources: { topic: string; name: string; ok?: boolean; n?: number; error?: string }[] };
+export type Settings = { tz: string; sees: Record<'calendar' | 'gmail' | 'places' | 'chats' | 'money', boolean>; maxSuggestions: number; dailyAuto: number; used: number; leaveAlerts: boolean; brief?: boolean; claude: { ok: boolean; from: string; error: string }; ownKey: boolean; gmail: { user: string; at: number; error: string } | null; gmails?: { user: string; at: number; error: string }[]; ics: { id: string; name: string; busy: boolean; ok?: boolean; error?: string }[]; feeds: { topic: string; name: string; url: string }[]; topics?: TopicInfo[]; sources: { topic: string; name: string; ok?: boolean; n?: number; error?: string }[] };
 export type Data = { tasks: Task[]; events: Ev[]; suggestions: Suggestion[]; facts: Fact[]; people?: Person[]; settings: Settings; mix: Record<Topic, number>; now: number; orders?: Order[]; money?: Money | null };
 export type Order = { id: string; store: string; what: string; status: string; eta?: number; link?: string; seen: number };
 export type Spend = { id: string; who: string; amount: number; cur: string; type: string; area: string; due: number | null; autopay: boolean; paid?: boolean; at: number };
 export type Money = { month: number; last: number; coming?: number; by: { area: string; amount: number; names?: string[] }[]; due: Spend[]; recent: Spend[] };
-export type Topic = 'immigration' | 'cricket' | 'movies' | 'politics';
+export type Topic = string;
+export type TopicInfo = { id: string; name: string; on: boolean; own: boolean };
 export type Story = { id: string; topic: Topic; source: string; title: string; sum: string; link: string; img: string; at: number; tags: string[]; more: number; opened: boolean; brief: { matters: number; means: string; date: string | null; act: string } | null };
 export type HomeTab = 'today' | 'chats' | 'feed' | 'life';
 
