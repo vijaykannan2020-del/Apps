@@ -38,3 +38,4 @@
 - v65 (server 9): mail is read in parts until all of the last 30 days is done (was: first 60 only). Money tells paid from upcoming (paid flag, type card never counts), categories show their shops. Life: things for both children are in one shared card. Done today is one line to History.
 - v66 (server 10): feed topics AI and Tech; topics of your own (settings.topics, read from a news search feed), each topic can be switched off (settings.off).
 - v67: every place gets its address from Apple on the phone (fillPlaces), and a place visited 3+ times takes the name of what is there (autoName). No server change.
+- v68 (server 11): a calendar that is on the phone and added as a link shows once (server); busy entries from the link get their names from the phone; Join button for Teams/Zoom/Meet links found on the phone (join.ts).
