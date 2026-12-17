@@ -16,9 +16,16 @@ export async function getIcs(link, hops = 0) {
   if (r.status >= 300 && r.status < 400 && hops < 4) return getIcs(new URL(r.headers.get('location'), u).href, hops + 1);
   const t = r.ok ? await r.text() : ''; if (!t.includes('BEGIN:VCALENDAR')) throw httpErr(400, 'That link does not open a calendar.'); if (t.length > 8e6) throw httpErr(400, 'That calendar is too large.'); return t;
 }
+const MEET = /https:\/\/(?:teams\.microsoft\.com\/(?:l\/meetup-join|meet)\/|teams\.live\.com\/meet\/|[\w-]+\.zoom\.us\/[jw]\/|zoom\.us\/[jw]\/|meet\.google\.com\/[a-z]|[\w-]+\.webex\.com\/)[^\s<>"')\]\\]*/i;
+/** The link to join an online meeting, from anything the entry says (Outlook and Google each keep it in a field of their own). */
+export function joinLink(e) {
+  let s = Object.entries(e || {}).filter(([k]) => /teams|conference|url|location|description/i.test(k)).map(([, v]) => (typeof v === 'object' && v ? v.val : v)).filter(v => typeof v === 'string').join('\n'); if (!s) return '';
+  s = s.replace(/https:\/\/[\w.-]*safelinks\.protection\.outlook\.com\/[^\s<>"')\]]*?[?&]url=([^&\s<>"')\]]+)[^\s<>"')\]]*/gi, (m, u) => { try { return decodeURIComponent(u); } catch { return m; } });
+  return clip((s.match(MEET)?.[0] || '').replace(/[.,;]+$/, ''), 600);
+}
 export function expand(text, { id, name, busy }, from, to) {
   const out = [], data = ical.sync.parseICS(text), text1 = v => typeof v === 'object' && v ? v.val : v;
-  const push = (e, start, end) => { if (+end <= from || +start >= to || e.status === 'CANCELLED' || /^\s*cancell?ed\b/i.test(text1(e.summary) || '') || /^(FREE|TRANSPARENT)$/i.test(e.transparency === 'TRANSPARENT' && busy ? 'FREE' : '')) return; out.push({ id: hash(id + e.uid + +start), start: +start, end: +end, allDay: e.datetype === 'date', title: busy ? 'Busy' : clip(text1(e.summary), 120) || 'Event', place: busy ? '' : clip(text1(e.location), 120), cal: name, busy: !!busy, src: 'ics:' + id }); };
+  const push = (e, start, end) => { if (+end <= from || +start >= to || e.status === 'CANCELLED' || /^\s*cancell?ed\b/i.test(text1(e.summary) || '') || /^(FREE|TRANSPARENT)$/i.test(e.transparency === 'TRANSPARENT' && busy ? 'FREE' : '')) return; out.push({ id: hash(id + e.uid + +start), start: +start, end: +end, allDay: e.datetype === 'date', title: busy ? 'Busy' : clip(text1(e.summary), 120) || 'Event', place: busy ? '' : clip(text1(e.location), 120), cal: name, busy: !!busy, join: busy ? '' : joinLink(e), src: 'ics:' + id }); };
   for (const e of Object.values(data)) {
     if (e?.type !== 'VEVENT' || !e.start) continue; const len = Math.max(0, (e.end || e.start) - e.start);
     if (!e.rrule) { push(e, e.start, new Date(+e.start + (len || 18e5))); continue; }

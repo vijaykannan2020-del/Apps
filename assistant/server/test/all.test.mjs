@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import http from 'node:http';
-import { Store } from '../src/store.mjs'; import { Feed, SOURCES, parseFeed, plain, topicOf } from '../src/feed.mjs'; import { makeApp, owner } from '../src/server.mjs'; import { single } from '../src/ics.mjs';
+import { Store } from '../src/store.mjs'; import { Feed, SOURCES, parseFeed, plain, topicOf } from '../src/feed.mjs'; import { makeApp, owner } from '../src/server.mjs'; import { single, joinLink } from '../src/ics.mjs';
 import { parseWhen, local, clock } from '../src/util.mjs'; import { addSample, learn, habitOf } from '../src/habits.mjs'; import { expand, getIcs } from '../src/ics.mjs'; import { worth, readMail } from '../src/mail.mjs'; import { clashes, offer } from '../src/brain.mjs'; import { parseObject } from '../src/claude.mjs';
 const dir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'as-')); const tz = 'America/Chicago';
 const up = async (auth = async () => '@me:x') => { const s = new Store(dir()), f = new Feed(s), a = makeApp(s, f, auth); await new Promise(r => a.server.listen(0, r)); const b = `http://127.0.0.1:${a.server.address().port}/assistant/api`;
@@ -178,4 +178,10 @@ test('calendar: the same calendar on the phone and as a link shows each entry on
   const e = (src, title, start, more = {}) => ({ id: src + title + start, src, title, start, end: start + 36e5, ...more });
   const l = single([e('phone', 'Team sync', 1000), e('ics:a', 'Team Sync ', 1000), e('phone', 'Busy', 5000), e('ics:a', 'Review', 5000), e('phone', 'Dentist', 9000), e('ics:a', 'Other thing', 9000), e('phone', 'Holiday', 0, { allDay: true }), e('ics:a', 'Holiday', 6 * 36e5, { allDay: true }), e('phone', 'Swim', 20000)]);
   assert.deepEqual(l.filter(x => x.src === 'phone').map(x => x.title), ['Dentist', 'Swim']); assert.equal(l.length, 6); assert.equal(single([e('phone', 'A', 1)]).length, 1);
+});
+
+test('calendar link: finds the link to join, only when details are shared', () => {
+  const ics = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:a1\r\nDTSTART:20261216T150000Z\r\nDTEND:20261216T153000Z\r\nSUMMARY:Review\r\nLOCATION:Microsoft Teams Meeting\r\nX-MICROSOFT-SKYPETEAMSMEETINGURL:https://teams.microsoft.com/l/meetup-join/19%3ameeting_x%40thread.v2/0?context=1\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:a2\r\nDTSTART:20261216T170000Z\r\nDTEND:20261216T173000Z\r\nSUMMARY:Call\r\nDESCRIPTION:Join here https://meet.google.com/abc-defg-hij now\r\nEND:VEVENT\r\nEND:VCALENDAR';
+  const from = Date.parse('2026-12-16T00:00:00Z'), to = from + 864e5, full = expand(ics, { id: 'w', name: 'Work', busy: false }, from, to);
+  assert.equal(full[0].join, 'https://teams.microsoft.com/l/meetup-join/19%3ameeting_x%40thread.v2/0?context=1'); assert.equal(full[1].join, 'https://meet.google.com/abc-defg-hij'); assert.ok(expand(ics, { id: 'w', name: 'Work', busy: true }, from, to).every(e => !e.join && e.title === 'Busy')); assert.equal(joinLink({ description: 'see https://example.com' }), '');
 });
