@@ -15,9 +15,11 @@ import { AREA, areaColor, Btn, Card, clockText, dayStart, addDays, Head, IconNam
 import { MoneyBlock, OrdersBlock } from './Blocks';
 import { buckets, LIST, ListKey, Step } from './lists';
 import { appleOn, askCalendar, calendarAllowed, syncCalendar, useNamed } from './calendar';
+import { Act, Acts, useActs } from './Quick';
 import { namePlace, placeGuess, placesOn, startPlaces, syncPlaces } from './places';
 
 export function TaskRow({ x, last, onOpen }: { x: Task; last?: boolean; onOpen: () => void }) {
+  const acts = useActs().task(x);
   const t = useTheme(), done = x.status !== 'open', sub = x.status === 'done' && x.auto ? x.auto : x.waiting && x.status === 'open' ? ['Waiting for an answer', whenText(x)].filter(Boolean).join(' · ') : x.ask ? x.ask : x.status === 'past' ? 'Its time passed' : x.status === 'no' ? 'Not useful' : (x.kind === 'reply' ? 'Reply ready to check' : [x.who && !x.title.includes(x.who) ? x.who : '', whenText(x), x.place].filter(Boolean).join(' · ') || x.about || AREA[x.area].label);
   // The tick plays to the end before the row leaves, so you see what happened.
   const [going, setGoing] = useState(false), late = useRef<ReturnType<typeof setTimeout> | undefined>(undefined); useEffect(() => () => clearTimeout(late.current), []);
@@ -27,7 +29,7 @@ export function TaskRow({ x, last, onOpen }: { x: Task; last?: boolean; onOpen: 
     setGoing(true); Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}); late.current = setTimeout(() => finish(x).then(() => setGoing(false)).catch(bad), 520);
   };
   return (
-    <Swipe on={!done && !going} onDone={tick}><View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: t.surface, borderBottomWidth: last ? 0 : 0.5, borderBottomColor: t.line }}>
+    <Swipe on={!done && !going} onDone={tick}><View style={{ backgroundColor: t.surface, borderBottomWidth: last ? 0 : 0.5, borderBottomColor: t.line }}><View style={{ flexDirection: 'row', alignItems: 'center' }}>
       <Press deep={0.85} onPress={tick} accessibilityRole="checkbox" accessibilityState={{ checked: done }} accessibilityLabel={`Done: ${x.title}`} style={{ width: 54, minHeight: 64, alignItems: 'center', justifyContent: 'center' }}>
         <Tick on={done || going} icon={x.status === 'past' ? 'time' : x.status === 'no' ? 'remove' : 'checkmark'} />
       </Press>
@@ -38,7 +40,7 @@ export function TaskRow({ x, last, onOpen }: { x: Task; last?: boolean; onOpen: 
         </View>
         <Ionicons name={x.kind === 'reply' ? 'create-outline' : AREA[x.area].icon} size={19} color={areaColor(x.area, t.dark)} />
       </Pressable>
-    </View></Swipe>
+    </View>{acts.length > 0 && !going && <Acts acts={acts} style={{ paddingLeft: 54, paddingRight: 14, paddingBottom: 12 }} />}</View></Swipe>
   );
 }
 /** One step of something later, shown on the day it should be done. */
@@ -68,18 +70,18 @@ export function slots(day: number, events: Ev[], tasks: Task[], dark: boolean): 
   for (const x of tasks) if (x.status === 'open' && x.due && x.due >= day && x.due < to && !out.some(o => o.ev && o.title === x.title && Math.abs(o.at - x.due!) < 6e4)) out.push({ key: x.id, at: x.allDay ? day : x.due, title: x.title, sub: [x.allDay ? 'Today' : clockText(x.due), x.place].filter(Boolean).join(' · ').replace(/^Today/, 'Any time'), icon: AREA[x.area].icon, color: areaColor(x.area, dark), task: x, past: !x.allDay && x.due < now });
   return out.sort((a, b) => a.at - b.at);
 }
-export function SlotRow({ s, last, onOpen }: { s: Slot; last?: boolean; onOpen?: () => void }) {
+export function SlotRow({ s, last, onOpen, acts }: { s: Slot; last?: boolean; onOpen?: () => void; acts?: Act[] }) {
   const t = useTheme();
   return (
     <Pressable disabled={!onOpen} onPress={onOpen} accessibilityRole={onOpen ? 'button' : undefined} style={{ flexDirection: 'row', gap: 14, paddingHorizontal: 16, minHeight: 58, opacity: s.past ? 0.5 : 1 }}>
       <View style={{ alignItems: 'center', width: 22 }}><View style={{ height: 17 }} /><Ionicons name={s.icon} size={20} color={s.color} />{!last && <View style={{ flex: 1, width: 2, borderRadius: 1, backgroundColor: t.line, marginTop: 5 }} />}</View>
-      <View style={{ flex: 1, paddingVertical: 11 }}><Text numberOfLines={2} style={{ color: t.ink, fontSize: 16, lineHeight: 21, fontWeight: '600' }}>{s.title}</Text><Text numberOfLines={1} style={{ color: t.soft, fontSize: 14, marginTop: 1 }}>{s.sub}</Text></View>
+      <View style={{ flex: 1, paddingVertical: 11 }}><Text numberOfLines={2} style={{ color: t.ink, fontSize: 16, lineHeight: 21, fontWeight: '600' }}>{s.title}</Text><Text numberOfLines={1} style={{ color: t.soft, fontSize: 14, marginTop: 1 }}>{s.sub}</Text>{!!acts?.length && <Acts acts={acts} style={{ marginTop: 9, marginBottom: 2 }} />}</View>
     </Pressable>
   );
 }
 
 export function Today() {
-  const { data, phase } = useAssist(); useStore(); const t = useTheme(), events = useNamed(data?.events);
+  const { data, phase } = useAssist(); useStore(); const t = useTheme(), events = useNamed(data?.events), quick = useActs(), actsOf = (s: Slot) => (s.past ? [] : s.ev ? quick.event(s.ev) : s.task ? quick.task(s.task) : []);
   const [pull, setPull] = useState(false), [cal, setCal] = useState(true), [loc, setLoc] = useState(true), [guess, setGuess] = useState<Awaited<ReturnType<typeof placeGuess>>>(null), [busy, setBusy] = useState(''), [, tick] = useState(0);
   const look = useCallback(async () => { setCal(await calendarAllowed()); setLoc(!!(await placesOn())); setGuess(await placeGuess()); }, []);
   useEffect(() => { look(); const h = setInterval(() => tick(x => x + 1), 6e4); return () => clearInterval(h); }, []);
@@ -104,9 +106,17 @@ export function Today() {
           <Roll n={n} size={92} />
           <View style={{ flex: 1 }}>
             <Text style={{ color: t.ink, fontFamily: FONT_TITLE, fontWeight: '700', fontSize: 21, lineHeight: 26 }}>{n === 1 ? 'thing needs you' : n ? 'things need you' : 'all clear'}</Text>
-            <Text numberOfLines={2} style={{ color: t.soft, fontSize: 15, lineHeight: 21, marginTop: 2 }}>{nextUp ? `${nextUp.title}, ${until(nextUp.at - now)}` : 'The rest of the day is free'}</Text>
+            <Text numberOfLines={2} style={{ color: t.soft, fontSize: 15, lineHeight: 21, marginTop: 2 }}>{nextUp ? (nextUp.at - now < 3 * 36e5 ? 'Your next thing is below' : `${nextUp.title}, ${until(nextUp.at - now)}`) : 'The rest of the day is free'}</Text>
           </View>
         </View>}
+        {!!nextUp && nextUp.at - now < 3 * 36e5 && (() => { const a: Act[] = [...actsOf(nextUp), ...(nextUp.task ? [{ key: 'done', label: 'Done', icon: 'checkmark' as IconName, go: () => { finish(nextUp.task!).catch(() => {}); } }] : [])]; return (
+          <Card style={{ marginTop: 16, padding: 16, gap: 12 }}>
+            <Pressable accessibilityRole="button" onPress={() => (nextUp.task ? openTask(nextUp.task.id) : nextUp.ev ? openEvent(nextUp.ev.id) : undefined)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: t.fill, alignItems: 'center', justifyContent: 'center' }}><Ionicons name={nextUp.icon} size={21} color={nextUp.color} /></View>
+              <View style={{ flex: 1 }}><Text style={{ color: t.accent, fontSize: 14, fontWeight: '700' }}>Next · {until(nextUp.at - now)}</Text><Text numberOfLines={2} style={{ color: t.ink, fontSize: 19, lineHeight: 24, fontWeight: '700' }}>{nextUp.title}</Text><Text numberOfLines={1} style={{ color: t.soft, fontSize: 14 }}>{nextUp.sub}</Text></View>
+            </Pressable>
+            <Acts big acts={a} />
+          </Card>); })()}
         {phase === 'wait' && <Card style={{ marginTop: 10 }}><Note t={t} text="The assistant on your server is getting ready. This can take about 15 minutes after an update. Your chats work as always. Pull down to try again." /></Card>}
         {!!data && !data.settings.claude.ok && <Card style={{ marginTop: 10 }}><Note t={t} text={`Claude is not answering: ${data.settings.claude.error}. Open Settings at the top right to fix it.`} /></Card>}
 
@@ -139,7 +149,7 @@ export function Today() {
   </>, day2 = <>
         {!!data && <>
           <Title>Your day</Title>
-          <Card>{line.length ? line.map((s, i) => <View key={s.key}>{i === nowAt && <Now label={clockText(now)} />}<SlotRow s={s} last={i === line.length - 1} onOpen={s.task ? () => openTask(s.task!.id) : s.ev ? () => openEvent(s.ev!.id) : undefined} />{nowAt === line.length && i === line.length - 1 && <Now label={clockText(now)} />}</View>) : <Note t={t} text={cal ? 'Nothing planned today.' : 'Your day shows here when it can see your calendar.'} />}</Card>
+          <Card>{line.length ? line.map((s, i) => <View key={s.key}>{i === nowAt && <Now label={clockText(now)} />}<SlotRow s={s} acts={actsOf(s)} last={i === line.length - 1} onOpen={s.task ? () => openTask(s.task!.id) : s.ev ? () => openEvent(s.ev!.id) : undefined} />{nowAt === line.length && i === line.length - 1 && <Now label={clockText(now)} />}</View>) : <Note t={t} text={cal ? 'Nothing planned today.' : 'Your day shows here when it can see your calendar.'} />}</Card>
         </>}
 
         <MoneyBlock />
