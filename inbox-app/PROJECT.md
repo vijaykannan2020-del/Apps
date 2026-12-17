@@ -40,3 +40,4 @@
 - v67: every place gets its address from Apple on the phone (fillPlaces), and a place visited 3+ times takes the name of what is there (autoName). No server change.
 - v68 (server 11): a calendar that is on the phone and added as a link shows once (server); busy entries from the link get their names from the phone; Join button for Teams/Zoom/Meet links found on the phone (join.ts).
 - v69 (server 12): 'iPhone calendars' switch (assist.apple) so the calendar can run on links only; a link can change between Busy only and Full details (/ics/set); the server finds the Join link in link entries with full details.
+- v70: quick actions on rows (Quick.tsx): Join, Alert 5 min before, Directions, Reply, Open, Tomorrow; a 'Next' card at the top of Today with the same actions, large.

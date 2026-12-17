@@ -10,6 +10,7 @@ import { openAsk, openEvent, openHistory, openTask, useWide } from '@/lib/layout
 import { Area, Person, refresh, Task, useAssist } from './store';
 import { addDays, Btn, Card, dayName, dayStart, Head, Note, Title, Two } from './bits';
 import { slots, SlotRow, TaskRow } from './Today';
+import { useActs } from './Quick';
 
 /** Emails often give a child's full name; in titles and in the family they go by their first name. */
 const first = (p: Person) => p.name.trim().split(/\s+/)[0];
@@ -32,7 +33,7 @@ function Child({ p, i, tasks, open, onToggle, row, label }: { label?: string; p:
   );
 }
 export function Life() {
-  const { data } = useAssist(); const t = useTheme(), events = useNamed(data?.events); const [who, setWho] = useState<string | null>(null), [pull, setPull] = useState(false);
+  const { data } = useAssist(); const t = useTheme(), events = useNamed(data?.events), quick = useActs(); const [who, setWho] = useState<string | null>(null), [pull, setPull] = useState(false);
   const all = (data?.tasks || []).filter(x => x.need !== 'know'), tasks = all.filter(x => x.status === 'open'), dated = (data?.tasks || []).filter(x => x.status === 'open'), start = dayStart();
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i + 1)).map(d => ({ d, s: slots(d, events, dated, t.dark) })).filter(x => x.s.length);
   const kids = (data?.people || []).filter(p => p.role === 'child'), live = (x: Task) => x.status === 'open' || x.status === 'done', sort = (a: Task[]) => a.sort((p, q) => Number(p.status !== 'open') - Number(q.status !== 'open') || (p.due || 9e15) - (q.due || 9e15));
@@ -49,7 +50,7 @@ export function Life() {
         {days.length ? days.map(({ d, s }, k) => (
           <Flow key={d} i={k} style={{ marginBottom: 12 }}>
             <Text style={{ color: t.soft, fontSize: 15, fontWeight: '600', marginBottom: 6, marginLeft: 2 }}>{dayName(d)}</Text>
-            <Card>{s.map((x, i) => <SlotRow key={x.key} s={x} last={i === s.length - 1} onOpen={x.task ? () => openTask(x.task!.id) : x.ev ? () => openEvent(x.ev!.id) : undefined} />)}</Card>
+            <Card>{s.map((x, i) => <SlotRow key={x.key} s={x} acts={x.ev ? quick.event(x.ev) : x.task ? quick.task(x.task) : []} last={i === s.length - 1} onOpen={x.task ? () => openTask(x.task!.id) : x.ev ? () => openEvent(x.ev!.id) : undefined} />)}</Card>
           </Flow>
         )) : <Card><Note t={t} text="Nothing planned for the next seven days." /></Card>}
   </>, parts = <>
