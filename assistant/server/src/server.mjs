@@ -13,7 +13,7 @@ import { story } from './story.mjs';
 import { dropChat, readChats, takeChats } from './chats.mjs';
 import { clip, httpErr, hash, local, parseWhen, validTz, clock } from './util.mjs';
 
-export const VERSION = 11;
+export const VERSION = 12;
 const SYNAPSE = process.env.SYNAPSE_URL || 'http://synapse:8008', PUSH = process.env.PUSH_URL || 'http://pushgw:8081/alert';
 
 const tokens = new Map();
@@ -85,6 +85,7 @@ export function makeApp(store, feed, auth = owner) {
     'POST /chats': b => { const r = takeChats(store, b.chats); setTimeout(() => jobs.chats().catch(() => {}), 300); return r; },
     'POST /chats/off': b => { dropChat(store, b.all ? null : String(b.room || '')); return state(); },
     'POST /connect/ics': async b => { await getIcs(b.link); const id = hash(b.link), s = db().settings; if (s.ics.length >= 6 && !s.ics.some(c => c.id === id)) throw httpErr(400, 'Six calendar links at most.'); s.ics = s.ics.filter(c => c.id !== id).concat({ id, name: clip(b.name, 40) || 'Calendar', busy: b.busy !== false }); store.setSecrets({ ics: { ...(store.secrets().ics || {}), [id]: String(b.link).trim() } }); await refreshIcs(store); return state(); },
+    'POST /ics/set': async b => { const c = db().settings.ics.find(c => c.id === b.id); if (!c) throw httpErr(404, 'No such calendar link.'); c.busy = b.busy !== false; store.save(); await refreshIcs(store); return state(); },
     'POST /disconnect/ics': b => { db().settings.ics = db().settings.ics.filter(c => c.id !== b.id); const l = { ...(store.secrets().ics || {}) }; delete l[b.id]; store.setSecrets({ ics: l }); db().events = db().events.filter(e => e.src !== 'ics:' + b.id); store.save(); return state(); },
     'POST /feeds': b => { const s = db().settings; s.feeds = (Array.isArray(b.feeds) ? b.feeds : []).slice(0, 12).filter(f => feed.topics()[f.topic] && /^https:\/\/[\w.-]+\.[a-z]{2,}(\/|$)/i.test(f.url || '')).map(f => ({ topic: f.topic, name: clip(f.name, 30) || new URL(f.url).hostname, url: clip(f.url, 300) })); store.save(); return state(); },
     'GET /export': () => { const { mail, mails, chatq, ...d } = db(); return d; },

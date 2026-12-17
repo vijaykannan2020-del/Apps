@@ -37,7 +37,7 @@ export function EventSheet({ ev, onClose }: { ev: Named | null; onClose: () => v
       {ev.start - 36e5 > Date.now() && <Btn icon="alarm-outline" label="Remind me 1 hour before" busy={busy === 'r60'} onPress={() => remind(60)} />}
       {ev.start - 864e5 > Date.now() && <Btn icon="alarm-outline" label="Remind me the day before" busy={busy === 'r1440'} onPress={() => remind(1440)} />}
       {!ev.own && <Btn icon="sparkles-outline" label="Help me prepare" busy={busy === 'p'} onPress={() => ask('p', 'What should I prepare or know, from my emails, tasks and calendar? Add no task unless it is clearly needed.')} />}
-      <Btn icon="calendar-outline" label="Open in Calendar" onPress={() => Linking.openURL('calshow:' + Math.round(ev.start / 1000 - 978307200)).catch(() => {})} />
+      {!!ev.phone && <Btn icon="calendar-outline" label="Open in Calendar" onPress={() => Linking.openURL('calshow:' + Math.round(ev.start / 1000 - 978307200)).catch(() => {})} />}
       {!!ev.phone && <Btn icon="eye-off-outline" label="Hide this in Inbox" busy={busy === 'h'} onPress={async () => { setBusy('h'); try { await hideEvent(ev.phone!); await refresh(); onClose(); } catch (e) { Alert.alert('That did not work', errText(e)); setBusy(''); } }} />}
     </Body>
   );

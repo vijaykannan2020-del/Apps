@@ -16,7 +16,11 @@ const gone = (e: any) => /^\s*cancell?ed\b/i.test(String(e.title || '')); // a c
 // What the entries are called stays on this phone. The screen shows it; your server only knows "Busy" for a work calendar.
 type Name = { id: string; title: string; place: string; busy: boolean; join?: string };
 let names: Record<string, Name[]> = {}, hidden: string[] = [], ver = 0; const subs = new Set<() => void>(), emit = () => { ver++; subs.forEach(f => f()); };
-AsyncStorage.multiGet(['assist.calnames', 'assist.calhide']).then(a => { try { if (!ver) names = JSON.parse(a[0][1] || '{}'); hidden = JSON.parse(a[1][1] || '[]'); emit(); } catch {} }).catch(() => {});
+let apple = true; // off: Inbox does not look at the iPhone's calendars at all, only at the calendar links
+AsyncStorage.multiGet(['assist.calnames', 'assist.calhide', 'assist.apple']).then(a => { try { apple = a[2][1] !== 'off'; if (!ver && apple) names = JSON.parse(a[0][1] || '{}'); hidden = JSON.parse(a[1][1] || '[]'); emit(); } catch {} }).catch(() => {});
+export const appleOn = () => apple;
+/** Use the iPhone's calendars, or not. Off takes their entries from your server at once; the calendar links stay. */
+export async function setApple(on: boolean) { apple = on; await AsyncStorage.setItem('assist.apple', on ? 'on' : 'off'); if (on) await syncCalendar(true); else { names = {}; await AsyncStorage.removeItem('assist.calnames'); emit(); await call('/calendar', { events: [] }); } }
 export type Named = Ev & { phone?: string; own?: boolean; join?: string };
 /** The events with their names put back from this phone. `own`: the name is known only here, so it must not be sent anywhere. */
 export function named(events: Ev[]): Named[] {
@@ -41,7 +45,7 @@ export async function listCals(): Promise<Cal[]> {
 export async function setShare(id: string, share: Share) { const p = await picks(); p[id] = share; await AsyncStorage.setItem(KEY, JSON.stringify(p)); await syncCalendar(true); }
 let last = 0;
 export async function syncCalendar(now = false) {
-  if (!now && Date.now() - last < 4 * 60e3) return; const s = getData()?.settings; if (s && !s.sees.calendar) return;
+  if (!apple) return; if (!now && Date.now() - last < 4 * 60e3) return; const s = getData()?.settings; if (s && !s.sees.calendar) return;
   if (!(await calendarAllowed())) return; last = Date.now();
   const cals = (await listCals()).filter(c => c.share !== 'off'), by = new Map(cals.map(c => [c.id, c]));
   const list = cals.length ? await Calendar.listEvents(cals.map(c => c.id), new Date(Date.now() - 864e5), new Date(Date.now() + 21 * 864e5)) : [];
