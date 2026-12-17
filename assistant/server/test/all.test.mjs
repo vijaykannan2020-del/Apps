@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import http from 'node:http';
-import { Store } from '../src/store.mjs'; import { Feed, SOURCES, parseFeed, plain, topicOf } from '../src/feed.mjs'; import { makeApp, owner } from '../src/server.mjs'; import { single, joinLink } from '../src/ics.mjs';
+import { Store } from '../src/store.mjs'; import { Feed, SOURCES, parseFeed, plain, topicOf } from '../src/feed.mjs'; import { makeApp, owner } from '../src/server.mjs'; import { single, joinLink } from '../src/ics.mjs'; import { parseScores } from '../src/scores.mjs';
 import { parseWhen, local, clock } from '../src/util.mjs'; import { addSample, learn, habitOf } from '../src/habits.mjs'; import { expand, getIcs } from '../src/ics.mjs'; import { worth, readMail } from '../src/mail.mjs'; import { clashes, offer } from '../src/brain.mjs'; import { parseObject } from '../src/claude.mjs';
 const dir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'as-')); const tz = 'America/Chicago';
 const up = async (auth = async () => '@me:x') => { const s = new Store(dir()), f = new Feed(s), a = makeApp(s, f, auth); await new Promise(r => a.server.listen(0, r)); const b = `http://127.0.0.1:${a.server.address().port}/assistant/api`;
@@ -193,4 +193,9 @@ test('when to act: a class today is near its start, a thing for tomorrow comes u
   const bill = s.addTask({ title: 'Pay the power bill', kind: 'bill', due: d(8) }, { type: 'manual', label: 'x' }); assert.equal(local(s.actAt(bill), s.tz).date, d(6));
   const own = s.addTask({ title: 'Book the hall', due: d(9), act: d(4) + 'T10:00', actWhy: 'Halls fill up early' }, { type: 'manual', label: 'x' }); assert.equal(local(s.actAt(own), s.tz).date, d(4)); assert.equal(own.actWhy, 'Halls fill up early');
   const note = s.addTask({ title: 'Call the office' }, { type: 'manual', label: 'x' }); assert.equal(s.actAt(note), note.created);
+});
+
+test('scores: big matches only, who bats, the live one first', () => {
+  const x = '<rss><channel><item><title>Town Club 19/1 * v Other Club</title><guid>http://www.cricinfo.com/ci/engine/match/1.html</guid></item><item><title>South Africa v England</title><guid>http://www.cricinfo.com/ci/engine/match/2.html</guid></item><item><title>Australia 310 &amp; 45/2 * v India 280</title><guid>http://www.cricinfo.com/ci/engine/match/3.html</guid></item></channel></rss>';
+  const l = parseScores(x); assert.equal(l.length, 2); assert.deepEqual(l[0].a, { name: 'Australia', score: '310 & 45/2', bat: true }); assert.deepEqual(l[0].b, { name: 'India', score: '280', bat: false }); assert.equal(l[0].live, true); assert.equal(l[0].link, 'https://www.espncricinfo.com/ci/engine/match/3.html'); assert.equal(l[1].live, false);
 });

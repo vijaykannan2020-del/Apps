@@ -82,24 +82,35 @@ export function SlotRow({ s, last, onOpen, acts }: { s: Slot; last?: boolean; on
 }
 
 /** One thing to close, as a card of the action feed: when, what, why now, and the buttons that close it. */
-export type Deed = { key: string; when: number; late?: boolean; task?: Task; step?: Step; slot?: Slot; order?: { what: string; store: string; status: string; link?: string } };
+export type Deed = { key: string; when: number; late?: boolean; task?: Task; step?: Step; slot?: Slot; order?: { what: string; store: string; status: string; link?: string }; pay?: { who: string; amount: number; note: string } };
+// Each kind of thing has its colour, so a glance tells work from family from money from an order.
+type Kind = 'work' | 'family' | 'money' | 'order' | 'home' | 'own' | 'plain';
+const KIND: Record<Kind, { label: string; bg: [string, string]; fg: [string, string] }> = {
+  work: { label: 'Work', bg: ['#E8EFFE', '#17223D'], fg: ['#2456D6', '#8FB0FF'] }, family: { label: 'Family', bg: ['#FBE7F0', '#381A2A'], fg: ['#A3246B', '#FF8FC0'] },
+  money: { label: 'Money', bg: ['#E3F4EA', '#12301F'], fg: ['#0B7553', '#4FCB9D'] }, order: { label: 'Order', bg: ['#FBF0D3', '#33290F'], fg: ['#8A5A00', '#F2C562'] },
+  home: { label: 'Home', bg: ['#E4F3F6', '#11303A'], fg: ['#0E7490', '#5CC8E0'] }, own: { label: 'Personal', bg: ['#EEEAFE', '#231F3F'], fg: ['#5147C9', '#B9B4FF'] }, plain: { label: '', bg: ['', ''], fg: ['', ''] } };
+function kindOf(d: Deed): Kind {
+  if (d.order) return 'order'; if (d.pay) return 'money'; const x = d.task || d.step?.task || d.slot?.task;
+  if (x) return x.kind === 'bill' ? 'money' : x.need === 'know' ? 'plain' : x.area === 'work' ? 'work' : x.area === 'kids' ? 'family' : x.area === 'home' ? 'home' : x.area === 'other' ? 'plain' : 'own';
+  const e = d.slot?.ev as (Ev & { own?: boolean }) | undefined; return !e || e.own || e.busy || /work|office/i.test(e.cal || '') ? 'work' : /family|kids|school/i.test(e.cal || '') ? 'family' : 'own';
+}
 export function DeedCard({ d, acts }: { d: Deed; acts: Act[] }) {
-  const t = useTheme(), x = d.task, [gone, setGone] = useState(false);
-  const open = () => (d.step ? openTask(d.step.task.id) : x ? openTask(x.id) : d.slot?.task ? openTask(d.slot.task.id) : d.slot?.ev ? openEvent(d.slot.ev.id) : d.order?.link ? Linking.openURL(d.order.link).catch(() => {}) : undefined);
+  const t = useTheme(), x = d.task, base = x || d.step?.task, [gone, setGone] = useState(false), k = kindOf(d), K = KIND[k], dk = t.dark ? 1 : 0, fg = k === 'plain' ? t.soft : K.fg[dk];
+  const open = () => (d.step ? openTask(d.step.task.id) : x ? openTask(x.id) : d.pay ? router.push('/money') : d.slot?.task ? openTask(d.slot.task.id) : d.slot?.ev ? openEvent(d.slot.ev.id) : d.order?.link ? Linking.openURL(d.order.link).catch(() => {}) : openList('orders'));
   const bad = (e: unknown) => { setGone(false); Alert.alert('That did not work', errText(e)); }, ok = () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-  const close: Act[] = d.step ? [{ key: 'done', label: 'Done', icon: 'checkmark', main: !acts.some(a => a.main), go: () => { ok(); setGone(true); setTask(d.step!.task.id, { step: d.step!.i, on: true, plan: d.step!.task.plan!.map((q, k) => (k === d.step!.i ? { ...q, done: true } : q)) }).catch(bad); } }]
-    : x ? [{ key: 'done', label: 'Done', icon: 'checkmark', main: !acts.some(a => a.main), go: () => { ok(); setGone(true); finish(x).catch(bad); } }, ...(acts.some(a => a.key === 'move') ? [] : [{ key: 'later', label: 'Tomorrow', icon: 'arrow-forward-outline' as IconName, go: () => { setGone(true); const n = addDays(dayStart(), 1), dd = new Date(n); call('/task/set', { id: x.id, due: `${dd.getFullYear()}-${String(dd.getMonth() + 1).padStart(2, '0')}-${String(dd.getDate()).padStart(2, '0')}` }).then(() => refresh()).catch(bad); } }])] : [];
-  const icon: IconName = d.order ? 'cube-outline' : d.slot ? d.slot.icon : x?.kind === 'reply' ? 'create-outline' : AREA[(x || d.step!.task).area].icon, color = d.order ? t.soft : d.slot ? d.slot.color : areaColor((x || d.step!.task).area, t.dark);
-  const time = d.late ? 'Late' : d.order ? 'Arriving' : d.slot ? (d.slot.ev?.allDay ? 'All day' : clockText(d.slot.at)) : x?.ask ? 'Needs your answer' : x?.kind === 'reply' ? 'Reply' : (x || d.step!.task).due && !(x || d.step!.task).allDay && dayStart((x || d.step!.task).due!) === dayStart(d.when) ? clockText((x || d.step!.task).due!) : 'Any time';
-  const title = d.order ? d.order.what : d.step ? d.step.what : x ? x.title : d.slot!.title;
-  const why = d.order ? `${d.order.store} · ${d.order.status}` : d.step ? `To prepare for: ${d.step.task.title}${d.step.task.due ? ', ' + dayName(d.step.task.due) : ''}` : x ? (x.ask || [x.actWhy, x.due && dayStart(x.due) !== dayStart(d.when) ? `for ${dayName(x.due)}` : '', x.place].filter(Boolean).join(' · ') || x.about || '') : d.slot!.sub;
-  const from = x?.source?.type === 'gmail' ? 'From email' : x?.source?.type === 'chat' ? 'From a chat' : d.slot?.ev ? d.slot.ev.cal || 'Calendar' : '';
+  const close: Act[] = d.step ? [{ key: 'done', label: 'Done', icon: 'checkmark', main: !acts.some(a => a.main), go: () => { ok(); setGone(true); setTask(d.step!.task.id, { step: d.step!.i, on: true, plan: d.step!.task.plan!.map((q, n) => (n === d.step!.i ? { ...q, done: true } : q)) }).catch(bad); } }]
+    : x ? [{ key: 'done', label: 'Done', icon: 'checkmark', main: !acts.some(a => a.main), go: () => { ok(); setGone(true); finish(x).catch(bad); } }, { key: 'later', label: 'Tomorrow', icon: 'arrow-forward-outline' as IconName, go: () => { setGone(true); const dd = new Date(addDays(dayStart(), 1)); call('/task/set', { id: x.id, due: `${dd.getFullYear()}-${String(dd.getMonth() + 1).padStart(2, '0')}-${String(dd.getDate()).padStart(2, '0')}` }).then(() => refresh()).catch(bad); } }] : [];
+  const icon: IconName = d.order ? 'cube-outline' : d.pay ? 'card-outline' : d.slot ? d.slot.icon : x?.kind === 'reply' ? 'create-outline' : AREA[base!.area].icon;
+  const time = d.late ? 'Late' : d.order ? d.order.status : d.pay ? 'Payment' : d.slot ? (d.slot.ev?.allDay ? 'All day' : d.slot.task ? 'Good to know' : clockText(d.slot.at)) : x?.ask ? 'Needs your answer' : x?.kind === 'reply' ? 'Reply' : base!.due && !base!.allDay && dayStart(base!.due) === dayStart(d.when) ? clockText(base!.due) : 'Any time';
+  const title = d.order ? d.order.what : d.pay ? `${d.pay.who} · ${d.pay.amount.toLocaleString('en-US', { style: 'currency', currency: 'USD' })}` : d.step ? d.step.what : x ? x.title : d.slot!.title;
+  const why = d.order ? d.order.store : d.pay ? d.pay.note : d.step ? `To prepare for: ${d.step.task.title}${d.step.task.due ? ', ' + dayName(d.step.task.due) : ''}` : x ? (x.ask || [x.actWhy, x.due && dayStart(x.due) !== dayStart(d.when) ? `for ${dayName(x.due)}` : '', x.place].filter(Boolean).join(' · ') || x.about || '') : d.slot!.sub;
+  const from = base?.source?.type === 'gmail' ? 'From email' : base?.source?.type === 'chat' ? 'From a chat' : '';
   if (gone) return null;
   return (
-    <Press deep={0.985} onPress={open} accessibilityRole="button" accessibilityLabel={title} style={{ backgroundColor: t.surface, borderRadius: 26, padding: 16, gap: 10, marginBottom: 12 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Ionicons name={icon} size={17} color={d.late ? t.red : color} /><Text style={{ flex: 1, color: d.late || x?.ask ? t.red : color, fontSize: 14, fontWeight: '700' }}>{time}</Text>{!!from && <Text numberOfLines={1} style={{ color: t.soft, fontSize: 13, maxWidth: '50%' }}>{from}</Text>}</View>
-      <View style={{ gap: 3 }}><Text numberOfLines={3} style={{ color: t.ink, fontSize: 19, lineHeight: 25, fontWeight: '700' }}>{title}</Text>{!!why && <Text numberOfLines={2} style={{ color: t.soft, fontSize: 15, lineHeight: 21 }}>{why}</Text>}</View>
-      <Acts acts={[...acts, ...close]} />
+    <Press deep={0.985} onPress={open} accessibilityRole="button" accessibilityLabel={`${K.label} ${title}`} style={{ backgroundColor: k === 'plain' ? t.surface : K.bg[dk], borderRadius: 26, padding: 16, gap: 10, marginBottom: 12 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Ionicons name={icon} size={17} color={d.late ? t.red : fg} /><Text numberOfLines={1} style={{ flex: 1, color: d.late || x?.ask ? t.red : fg, fontSize: 14, fontWeight: '700' }}>{[K.label, time].filter(Boolean).join(' · ')}</Text>{!!from && <Text numberOfLines={1} style={{ color: t.soft, fontSize: 13 }}>{from}</Text>}</View>
+      <View style={{ gap: 3 }}><Text numberOfLines={3} style={{ color: t.ink, fontSize: 19, lineHeight: 25, fontWeight: '700' }}>{title}</Text>{!!why && <Text numberOfLines={2} style={{ color: t.dark ? '#C9CED8' : '#4A5160', fontSize: 15, lineHeight: 21 }}>{why}</Text>}</View>
+      <Acts tint={k !== 'plain'} acts={[...acts, ...close]} />
     </Press>
   );
 }
@@ -119,9 +130,10 @@ export function Today() {
     for (const x of openT) { if (x.need === 'know' || x.waiting) continue; const st = stepOf.get(x.id), late = isLate(x), at = st ? st.at : x.act ?? x.due ?? x.created, on = k === 0 ? late || at < e : !late && at >= d && at < e; if (on) l.push({ key: x.id, when: late ? 0 : Math.max(at, d), late, task: st ? undefined : x, step: st }); }
     for (const sl of slots(d, events, [], t.dark)) if (!sl.past) l.push({ key: 's' + sl.key + k, when: sl.ev?.allDay ? d : sl.at, slot: sl });
     for (const x of B.know) if (x.due && x.due >= d && x.due < e) l.push({ key: 'k' + x.id, when: x.due, slot: { key: x.id, at: x.due, title: x.title, sub: x.about || 'Good to know', icon: 'information-circle-outline', color: t.soft, task: x, past: false } });
-    for (const o of data?.orders || []) if (o.eta && o.eta >= d && o.eta < e && !/delivered|cancelled|refunded/.test(o.status)) l.push({ key: 'o' + o.id, when: d + 1, order: { what: o.what, store: o.store, status: o.status === 'out' ? 'Out for delivery' : o.status === 'pickup' ? 'Ready for pickup' : o.status === 'delayed' ? 'Delayed' : 'On its way', link: o.link } });
+    for (const o of data?.orders || []) { if (/delivered|cancelled|refunded/.test(o.status)) continue; const at = o.eta && o.eta >= day ? o.eta : day; if (at >= d && at < e) l.push({ key: 'o' + o.id, when: e - 2, order: { what: o.what, store: o.store, status: o.status === 'out' ? 'Out for delivery' : o.status === 'pickup' ? 'Ready for pickup' : o.status === 'delayed' ? 'Delayed' : o.status === 'return' ? 'Return started' : o.eta && o.eta >= day ? 'Arriving' : 'On its way', link: o.link } }); }
+    for (const m of data?.money?.due || []) { if (!m.due || m.due < d || m.due >= e || openT.some(x => x.kind === 'bill' && x.title.toLowerCase().includes(m.who.toLowerCase()))) continue; l.push({ key: 'm' + m.id, when: e - 3, pay: { who: m.who, amount: m.amount, note: m.type === 'card' ? 'Card payment' + (m.autopay ? ', taken by itself' : '') : m.autopay ? 'Taken by itself today. Nothing to do' : 'Not paid yet' } }); }
     return { d, list: l.sort((p, q) => p.when - q.when) }; });
-  const today = week[0].list, n = today.filter(x => x.task || x.step).length + (people.length ? 1 : 0), nextUp = today.find(x => x.when > now) || week.slice(1).find(x => x.list.length)?.list[0];
+  const today = week[0].list, n = today.filter(x => x.task || x.step).length + (people.length ? 1 : 0), nextUp = today.find(x => x.when > now && !x.order && !x.pay) || week.slice(1).find(x => x.list.length)?.list[0];
   const h = new Date().getHours(), hello = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
   const until = (ms: number) => { const m = Math.max(1, Math.round(ms / 6e4)); return m < 60 ? `in ${m} min` : m < 24 * 60 ? `in ${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : dayName(now + ms).toLowerCase(); };
   const deeds = (a: Deed[]) => a.map((x, i) => <Flow key={x.key} i={Math.min(i, 8)}><DeedCard d={x} acts={x.slot ? actsOf(x.slot).filter(q => !x.slot!.task || x.slot!.task.need !== 'know') : x.task ? quick.task(x.task).filter(q => q.key !== 'move') : []} /></Flow>);
@@ -140,7 +152,7 @@ export function Today() {
           <Roll n={n} size={92} />
           <View style={{ flex: 1 }}>
             <Text style={{ color: t.ink, fontFamily: FONT_TITLE, fontWeight: '700', fontSize: 21, lineHeight: 26 }}>{n === 1 ? 'thing to close today' : n ? 'things to close today' : 'Nothing to close today'}</Text>
-            <Text numberOfLines={2} style={{ color: t.soft, fontSize: 15, lineHeight: 21, marginTop: 2 }}>{nextUp ? `Next: ${nextUp.step?.what || nextUp.task?.title || nextUp.order?.what || nextUp.slot!.title}, ${until(nextUp.when - now)}` : 'The week ahead is clear'}</Text>
+            <Text numberOfLines={2} style={{ color: t.soft, fontSize: 15, lineHeight: 21, marginTop: 2 }}>{nextUp ? `Next: ${nextUp.step?.what || nextUp.task?.title || nextUp.order?.what || nextUp.pay?.who || nextUp.slot!.title}, ${until(nextUp.when - now)}` : 'The week ahead is clear'}</Text>
           </View>
           <Pressable onPress={() => openAsk()} accessibilityRole="button" accessibilityLabel="Add something" hitSlop={10} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: t.surface, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="add" size={24} color={t.accent} /></Pressable>
         </View>}

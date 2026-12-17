@@ -30,7 +30,7 @@ const H = ({ children, note }: { children: string; note?: string }) => { const t
 export default function Assistant() {
   const t = useTheme(), side = useSides(); const { data, phase } = useAssist(); const s = data?.settings; const on = topicsOn(s?.topics);
   const [form, setForm] = useState<Form>(null), [a, setA] = useState(''), [b, setB] = useState(''), [role, setRole] = useState('child'), [busyOnly, setBusyOnly] = useState(true), [topic, setTopic] = useState<Topic>('immigration'), [busy, setBusy] = useState(''), [err, setErr] = useState(''), [pick, setPick] = useState<any>(null);
-  const [apple, setAppleOn] = useState(appleOn()); const [cals, setCals] = useState<Cal[]>([]), [calOk, setCalOk] = useState(false), [loc, setLoc] = useState(false), [places, setPlaces] = useState<Place[]>([]);
+  const [apple, setAppleOn] = useState(appleOn()); const [deep, setDeep] = useState(false); const [cals, setCals] = useState<Cal[]>([]), [calOk, setCalOk] = useState(false), [loc, setLoc] = useState(false), [places, setPlaces] = useState<Place[]>([]);
   const look = useCallback(async () => { setAppleOn(appleOn()); setCalOk(await calendarAllowed()); setCals(appleOn() ? await listCals().catch(() => []) : []); setLoc(!!(await placesOn())); setPlaces(await listPlaces()); }, []);
   useEffect(() => { look(); refresh(); }, []);
   const open = (f: Form, x = '', y = '', p: any = null) => { setForm(f); setA(x); setB(y); setPick(p); setErr(''); };
@@ -75,21 +75,11 @@ export default function Assistant() {
             <Row icon="add" label="Add a person" sub={data?.people?.length ? undefined : 'Start with your children'} last onPress={() => { setRole('child'); open('person'); }} />
           </View>
 
-          <H note="It counts what repeats. Five days make a habit; less is only a guess. Tap one to fix or forget it.">What it knows about you</H>
+          <H>Alerts</H>
           <View style={card}>
-            {facts.map((f: Fact, i) => <Row key={f.id} label={f.text} sub={[f.status === 'fixed' ? 'You fixed this' : f.level === 'habit' ? 'Habit' : 'Guess', f.evidence].filter(Boolean).join(' · ')} last={i === facts.length - 1} onPress={() => open('fact', f.text, '', f)} />)}
-            {!facts.length && <Row label="Nothing yet" sub="Use the app for a few days. Every habit it finds shows here." last />}
-          </View>
-          {places.length > 0 && <><Text style={{ color: t.soft, fontSize: 15, marginTop: 18, marginBottom: 8 }}>Places you stop at (kept on this phone). A place you keep going to is named by itself; tap one to change it</Text>
-            <View style={card}>{places.map((p, i) => <Row key={p.id} icon="location-outline" label={p.name ? NAMES[p.name] || p.name : p.spot || p.near || 'Address not found yet'} sub={[(p.name || p.spot) && p.near, `${p.n} ${p.n === 1 ? 'visit' : 'visits'}`, p.auto && 'named by itself'].filter(Boolean).join(' · ')} last={i === places.length - 1} onPress={() => open('place', p.name ? NAMES[p.name] || p.name : '', '', p)} />)}</View></>}
-
-          <H>What it does by itself</H>
-          <View style={card}>
-            <Row icon="checkmark-circle-outline" label="Makes tasks" sub="From your email, chosen chats, calendar and what you tell it. Each one says where it came from" />
             <Row icon="walk-outline" label="Tells you when it is time to leave" sub="10 minutes before you usually go, for habits only" right={sw('Tells you when it is time to leave', s.leaveAlerts, v => run('l', () => call('/settings', { leaveAlerts: v })))} />
             <Row icon="notifications-outline" label="Tells you what is open" sub="A short notification in the morning, and in the evening if something is still open or late" right={sw('Tells you what is open', s.brief !== false, v => run('b', () => call('/settings', { brief: v })))} />
-            <View style={[st.row, { flexWrap: 'wrap', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.line }]}><Ionicons name="bulb-outline" size={21} color={t.soft} /><Text style={{ color: t.ink, fontSize: 16, fontWeight: '600', flexGrow: 1 }}>Ideas a day</Text><View style={{ flexDirection: 'row', gap: 6 }}>{[0, 1, 2, 3].map(n => <Chip key={n} label={String(n)} on={s.maxSuggestions === n} onPress={() => run('m', () => call('/settings', { maxSuggestions: n }))} />)}</View></View>
-            <Row icon="hand-left-outline" label="Always asks you first" sub="It never sends, books or pays anything. You do the last tap" last />
+            <View style={[st.row, { flexWrap: 'wrap', borderBottomWidth: 0 }]}><Ionicons name="bulb-outline" size={21} color={t.soft} /><Text style={{ color: t.ink, fontSize: 16, fontWeight: '600', flexGrow: 1 }}>Ideas a day</Text><View style={{ flexDirection: 'row', gap: 6 }}>{[0, 1, 2, 3].map(n => <Chip key={n} label={String(n)} on={s.maxSuggestions === n} onPress={() => run('m', () => call('/settings', { maxSuggestions: n }))} />)}</View></View>
           </View>
 
           <H>Topics in your feed</H>
@@ -97,6 +87,17 @@ export default function Assistant() {
             {(s.topics || []).map(k => <Row key={k.id} label={k.name} sub={k.own ? 'Your own topic, from a news search. Tap to remove' : undefined} onPress={k.own ? () => Alert.alert(k.name, 'Remove this topic from your feed?', [{ text: 'Remove', style: 'destructive', onPress: () => run('x', () => call('/topics/remove', { id: k.id })) }, { text: 'Cancel', style: 'cancel' }]) : undefined} right={sw(k.name, k.on, v => run('x', () => call('/topics/set', { id: k.id, on: v })))} />)}
             <Row icon="add" label="Add a topic" sub="Anything: Formula 1, stock market, a team, a person" last onPress={() => open('topic')} />
           </View>
+
+          {!s.claude.ok && <><H>Claude</H><View style={card}><Row icon="sparkles-outline" label="Claude is not answering" sub={s.claude.error} last onPress={() => setDeep(true)} /></View></>}
+          <View style={[card, { marginTop: 28 }]}><Row icon={deep ? 'chevron-up' : 'chevron-down'} label={deep ? 'Hide the details' : 'Behind the scenes'} sub="What it has learned, its sources, Claude and your data" last onPress={() => setDeep(!deep)} /></View>
+          {deep && <>
+          <H note="It counts what repeats. Five days make a habit; less is only a guess. Tap one to fix or forget it.">What it knows about you</H>
+          <View style={card}>
+            {facts.map((f: Fact, i) => <Row key={f.id} label={f.text} sub={[f.status === 'fixed' ? 'You fixed this' : f.level === 'habit' ? 'Habit' : 'Guess', f.evidence].filter(Boolean).join(' · ')} last={i === facts.length - 1} onPress={() => open('fact', f.text, '', f)} />)}
+            {!facts.length && <Row label="Nothing yet" sub="Use the app for a few days. Every habit it finds shows here." last />}
+          </View>
+          {places.length > 0 && <><Text style={{ color: t.soft, fontSize: 15, marginTop: 18, marginBottom: 8 }}>Places you stop at (kept on this phone). A place you keep going to is named by itself; tap one to change it</Text>
+            <View style={card}>{places.map((p, i) => <Row key={p.id} icon="location-outline" label={p.name ? NAMES[p.name] || p.name : p.spot || p.near || 'Address not found yet'} sub={[(p.name || p.spot) && p.near, `${p.n} ${p.n === 1 ? 'visit' : 'visits'}`, p.auto && 'named by itself'].filter(Boolean).join(' · ')} last={i === places.length - 1} onPress={() => open('place', p.name ? NAMES[p.name] || p.name : '', '', p)} />)}</View></>}
 
           <H>News sources</H>
           <View style={card}>
@@ -117,6 +118,7 @@ export default function Assistant() {
             <Row icon="download-outline" label="Save a copy of everything" onPress={() => run('x', async () => { await Share.share({ message: JSON.stringify(await api('GET', '/assistant/api/export'), null, 1) }); })} />
             <Row icon="trash-outline" label="Forget everything" red last onPress={() => Alert.alert('Forget everything?', 'All tasks, habits, places and connections of the assistant are deleted. Your chats stay. This cannot be undone.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Forget everything', style: 'destructive', onPress: () => run('x', async () => { await stopPlaces(true); await clearChosen(); await call('/forget-all', {}); look(); }) }])} />
           </View>
+          </>}
         </>}
       </ScrollView>
 
