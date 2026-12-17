@@ -79,8 +79,8 @@ export default function Assistant() {
             {facts.map((f: Fact, i) => <Row key={f.id} label={f.text} sub={[f.status === 'fixed' ? 'You fixed this' : f.level === 'habit' ? 'Habit' : 'Guess', f.evidence].filter(Boolean).join(' · ')} last={i === facts.length - 1} onPress={() => open('fact', f.text, '', f)} />)}
             {!facts.length && <Row label="Nothing yet" sub="Use the app for a few days. Every habit it finds shows here." last />}
           </View>
-          {places.length > 0 && <><Text style={{ color: t.soft, fontSize: 15, marginTop: 18, marginBottom: 8 }}>Places you stop at (kept on this phone)</Text>
-            <View style={card}>{places.map((p, i) => <Row key={p.id} icon="location-outline" label={p.name ? NAMES[p.name] || p.name : p.near || 'A place without a name'} sub={`${p.n} ${p.n === 1 ? 'visit' : 'visits'}`} last={i === places.length - 1} onPress={() => open('place', p.name ? NAMES[p.name] || p.name : '', '', p)} />)}</View></>}
+          {places.length > 0 && <><Text style={{ color: t.soft, fontSize: 15, marginTop: 18, marginBottom: 8 }}>Places you stop at (kept on this phone). A place you keep going to is named by itself; tap one to change it</Text>
+            <View style={card}>{places.map((p, i) => <Row key={p.id} icon="location-outline" label={p.name ? NAMES[p.name] || p.name : p.spot || p.near || 'Address not found yet'} sub={[(p.name || p.spot) && p.near, `${p.n} ${p.n === 1 ? 'visit' : 'visits'}`, p.auto && 'named by itself'].filter(Boolean).join(' · ')} last={i === places.length - 1} onPress={() => open('place', p.name ? NAMES[p.name] || p.name : '', '', p)} />)}</View></>}
 
           <H>What it does by itself</H>
           <View style={card}>
