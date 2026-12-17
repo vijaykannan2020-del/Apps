@@ -28,9 +28,9 @@ export function MoneyBlock() {
       {m.due.length > 0 && <View style={{ borderTopWidth: 0.5, borderTopColor: t.line, paddingTop: 10, gap: 8 }}><Text style={{ color: t.soft, fontSize: 14, fontWeight: '600' }}>Coming up, not spent yet</Text>{m.due.slice(0, 3).map(b => <Bill key={b.id} b={b} />)}</View>}
     </Press></>);
 }
-export function OrdersBlock() {
-  const { data } = useAssist(), t = useTheme(), orders = data?.orders || []; if (!orders.length) return null;
-  return (<><Title>Orders</Title><Card>{orders.slice(0, 6).map((o, i) => (
+export function OrdersBlock({ empty }: { empty?: boolean } = {}) {
+  const { data } = useAssist(), t = useTheme(), orders = data?.orders || []; if (!orders.length) return empty ? <Text style={{ color: t.soft, fontSize: 16, lineHeight: 23, marginTop: 20 }}>No orders on the way. They show here when an order, shipping or pickup email comes in.</Text> : null;
+  return (<><Title>{empty ? 'On the way' : 'Orders'}</Title><Card>{orders.slice(0, empty ? 40 : 6).map((o, i) => (
     <Pressable key={o.id} onPress={() => Alert.alert(o.what, `${o.store} · ${STATUS[o.status] || o.status}`, [...(o.link ? [{ text: 'Open the order page', onPress: () => { Linking.openURL(o.link!).catch(() => {}); } }] : []), { text: 'Remove from the list', style: 'destructive' as const, onPress: () => { call('/order/hide', { id: o.id }).catch(() => {}); } }, { text: 'Cancel', style: 'cancel' as const }])} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: i === Math.min(orders.length, 6) - 1 ? 0 : 0.5, borderBottomColor: t.line }}>
       <Ionicons name={o.status === 'delivered' ? 'checkmark-circle-outline' : o.status === 'delayed' ? 'alert-circle-outline' : 'cube-outline'} size={22} color={o.status === 'delayed' ? t.red : t.soft} />
       <View style={{ flex: 1 }}><Text numberOfLines={2} style={{ color: t.ink, fontSize: 16, lineHeight: 21, fontWeight: '600' }}>{o.what}</Text><Text numberOfLines={1} style={{ color: o.status === 'delayed' ? t.red : t.soft, fontSize: 14, marginTop: 1 }}>{[o.store, STATUS[o.status] || o.status, o.eta && !/delivered|refunded/.test(o.status) ? `arrives ${dayName(o.eta).toLowerCase()}` : ''].filter(Boolean).join(' · ')}</Text></View>

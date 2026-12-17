@@ -185,3 +185,12 @@ test('calendar link: finds the link to join, only when details are shared', () =
   const from = Date.parse('2026-12-16T00:00:00Z'), to = from + 864e5, full = expand(ics, { id: 'w', name: 'Work', busy: false }, from, to);
   assert.equal(full[0].join, 'https://teams.microsoft.com/l/meetup-join/19%3ameeting_x%40thread.v2/0?context=1'); assert.equal(full[1].join, 'https://meet.google.com/abc-defg-hij'); assert.ok(expand(ics, { id: 'w', name: 'Work', busy: true }, from, to).every(e => !e.join && e.title === 'Busy')); assert.equal(joinLink({ description: 'see https://example.com' }), '');
 });
+
+test('when to act: a class today is near its start, a thing for tomorrow comes up the evening before, a bill next week waits', () => {
+  const s = new Store(dir()); s.db.settings.tz = 'America/Chicago'; const now = Date.now(), d = n => new Date(now + n * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
+  const cls = s.addTask({ title: 'Swimming class', need: 'attend', kind: 'event', due: d(1) + 'T17:30' }, { type: 'manual', label: 'x' }); assert.equal(s.actAt(cls), cls.due - 45 * 6e4);
+  const toy = s.addTask({ title: 'Bring a toy to school', due: d(3) }, { type: 'manual', label: 'x' }); assert.equal(local(s.actAt(toy), s.tz).date, d(2)); assert.equal(local(s.actAt(toy), s.tz).min, 18 * 60);
+  const bill = s.addTask({ title: 'Pay the power bill', kind: 'bill', due: d(8) }, { type: 'manual', label: 'x' }); assert.equal(local(s.actAt(bill), s.tz).date, d(6));
+  const own = s.addTask({ title: 'Book the hall', due: d(9), act: d(4) + 'T10:00', actWhy: 'Halls fill up early' }, { type: 'manual', label: 'x' }); assert.equal(local(s.actAt(own), s.tz).date, d(4)); assert.equal(own.actWhy, 'Halls fill up early');
+  const note = s.addTask({ title: 'Call the office' }, { type: 'manual', label: 'x' }); assert.equal(s.actAt(note), note.created);
+});

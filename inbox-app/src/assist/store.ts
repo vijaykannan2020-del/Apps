@@ -4,7 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api, S } from '@/lib/matrix';
 
 export type Area = 'work' | 'kids' | 'home' | 'movie' | 'travel' | 'other';
-export type Task = { id: string; title: string; kind: 'todo' | 'reply' | 'bill' | 'idea' | 'event'; area: Area; due: number | null; allDay: boolean; notes: string; place: string; ask: string; choices: string[]; question: string; draft: string; why: string; link: string; source: { type: string; label: string; room?: string }; status: 'open' | 'done' | 'no' | 'past'; doneAt?: number; created: number;
+export type Task = { act?: number; actWhy?: string; id: string; title: string; kind: 'todo' | 'reply' | 'bill' | 'idea' | 'event'; area: Area; due: number | null; allDay: boolean; notes: string; place: string; ask: string; choices: string[]; question: string; draft: string; why: string; link: string; source: { type: string; label: string; room?: string }; status: 'open' | 'done' | 'no' | 'past'; doneAt?: number; created: number;
   need?: 'do' | 'attend' | 'know'; waiting?: boolean; auto?: string; who?: string; about?: string; options?: Option[]; remindAt?: number | null; plan?: { at: number | null; what: string; done: boolean }[]; talk?: { me?: boolean; text: string }[]; from?: { chat?: boolean; name: string; subject: string; sent: number } | null };
 export type Option = { label: string; do: 'done' | 'remind' | 'ask' | 'link'; at?: number; text?: string; link?: string };
 export type Person = { id?: string; name: string; role: string; notes: string[] };

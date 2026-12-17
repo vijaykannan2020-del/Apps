@@ -27,7 +27,7 @@ import { Guard } from './Guard';
 
 const TABS: { k: HomeTab; label: string; sf: string; on: string; ion: IconName }[] = [
   { k: 'today', label: 'Today', sf: 'sun.max', on: 'sun.max.fill', ion: 'sunny-outline' }, { k: 'chats', label: 'Chats', sf: 'bubble.left.and.bubble.right', on: 'bubble.left.and.bubble.right.fill', ion: 'chatbubbles-outline' },
-  { k: 'feed', label: 'Feed', sf: 'newspaper', on: 'newspaper.fill', ion: 'newspaper-outline' }, { k: 'life', label: 'Life', sf: 'heart', on: 'heart.fill', ion: 'heart-outline' }];
+  { k: 'feed', label: 'Feed', sf: 'newspaper', on: 'newspaper.fill', ion: 'newspaper-outline' }]; // Life is now a page behind Today: three tabs keep the bar simple
 const tell = () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); openAsk(); };
 
 /** Unfolded: the list on the left and the open chat on the right, meeting at the fold. Otherwise only the list. */

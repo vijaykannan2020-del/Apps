@@ -45,6 +45,15 @@ export class Store {
   wipe() { const s = this.db.settings; this.db = FRESH(); this.db.settings = { ...s, ics: s.ics }; this.flush(); }
 
   /** Add a task from a person, Claude, an email or a pattern. Cleans every field; the same thing twice is kept once. */
+  /** When you have to turn to a thing. Claude's own time if it gave one, else the next step of its plan, else a careful guess from its kind. */
+  actAt(t) {
+    if (t.act) return t.act; const step = (t.plan || []).filter(p => p.at && !p.done).map(p => p.at).sort((a, b) => a - b)[0]; if (step) return Math.min(step, t.due || step);
+    if (!t.due) return t.created; const day = n => local(n, this.tz).date, at = (d, hm) => parseWhen(d + 'T' + hm, this.tz), before = (n, k) => day(n - k * 864e5);
+    if (t.need === 'attend') return t.allDay ? at(day(t.due), '07:00') : t.due - 45 * 6e4;
+    if (t.kind === 'bill') return Math.max(t.created, at(before(t.due, 2), '09:00'));
+    if (t.allDay) return Math.max(t.created, at(before(t.due, 1), '18:00')); // a thing for a day: the evening before, when it can be prepared
+    const hour = local(t.due, this.tz).min; return hour < 10 * 60 ? Math.max(t.created, at(before(t.due, 1), '18:00')) : Math.max(t.created, t.due - 2 * 36e5);
+  }
   addTask(x, source) {
     const title = clip(x.title, 110); if (!title) return null;
     const due = typeof x.due === 'number' ? x.due : parseWhen(x.due, this.tz);
@@ -53,7 +62,7 @@ export class Store {
     const key = hash([title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), due ? Math.floor(due / 864e5) : '', kind, who.toLowerCase()].join('|'));
     const dup = this.db.tasks.find(t => t.key === key && (t.status === 'open' || Date.now() - t.created < 14 * 864e5)); if (dup && kind !== 'reply') return dup;
     const t = { id: rid(), key, title, kind, need, waiting: false, area, due, allDay: !!due && typeof x.due === 'string' && !/[T ]\d\d:\d\d/.test(x.due), notes: clip(x.notes, 500), place: clip(x.place, 120), ask: clip(x.ask, 140), choices: (Array.isArray(x.choices) ? x.choices : []).slice(0, 4).map(c => clip(c, 40)).filter(Boolean),
-      question: clip(x.question, 4000), draft: clip(x.draft, 4000), why: clip(x.why, 160), link: /^https:\/\//.test(x.link || '') ? x.link : '', who, whoAsk: !!x.whoAsk, about: clip(x.about, 400), options: cleanOptions(x.options, this.tz), plan: cleanPlan(x.plan, this.tz), thought: !!(x.about || x.options?.length), until: until && (!due || until >= due) ? until : null, remindAt: remindAt > Date.now() ? remindAt : null, talk: [], mail: x.mail || null, source: { type: source.type, label: clip(source.label, 90) }, status: 'open', created: Date.now() };
+      question: clip(x.question, 4000), draft: clip(x.draft, 4000), why: clip(x.why, 160), link: /^https:\/\//.test(x.link || '') ? x.link : '', who, whoAsk: !!x.whoAsk, about: clip(x.about, 400), options: cleanOptions(x.options, this.tz), plan: cleanPlan(x.plan, this.tz), act: (a => (a && (!due || a <= due) ? a : null))(typeof x.act === 'number' ? x.act : parseWhen(x.act, this.tz)), actWhy: clip(x.actWhy, 60), thought: !!(x.about || x.options?.length), until: until && (!due || until >= due) ? until : null, remindAt: remindAt > Date.now() ? remindAt : null, talk: [], mail: x.mail || null, source: { type: source.type, label: clip(source.label, 90) }, status: 'open', created: Date.now() };
     this.db.tasks.unshift(t);
     const old = this.db.tasks.filter(y => y.status !== 'open'); if (old.length > 300) { const drop = new Set(old.slice(300).map(y => y.id)); this.db.tasks = this.db.tasks.filter(y => !drop.has(y.id)); }
     this.save(); return t;
