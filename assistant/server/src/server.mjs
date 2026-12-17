@@ -4,6 +4,7 @@
 import http from 'node:http';
 import { Store, AREAS } from './store.mjs';
 import { Feed, TOPICS, SOURCES } from './feed.mjs';
+import { scores } from './scores.mjs';
 import { credential } from './claude.mjs';
 import { addSample, learn } from './habits.mjs';
 import { ask, redraft, learnStyle, suggestReply, reflect, offer, talk, answerWho, understand } from './brain.mjs';
@@ -13,7 +14,7 @@ import { story } from './story.mjs';
 import { dropChat, readChats, takeChats } from './chats.mjs';
 import { clip, httpErr, hash, local, parseWhen, validTz, clock } from './util.mjs';
 
-export const VERSION = 13;
+export const VERSION = 14;
 const SYNAPSE = process.env.SYNAPSE_URL || 'http://synapse:8008', PUSH = process.env.PUSH_URL || 'http://pushgw:8081/alert';
 
 const tokens = new Map();
@@ -71,6 +72,7 @@ export function makeApp(store, feed, auth = owner) {
     'POST /signals': b => { for (const s of (Array.isArray(b.samples) ? b.samples : []).slice(0, 200)) if (/^(leave|arrive):(home|office|school|place\.[\w-]{1,30}):(wk|we|Mon|Tue|Wed|Thu|Fri|Sat|Sun)$/.test(s.key)) addSample(db(), s.key, s.d, s.m); learn(db(), today()); store.save(); return { ok: true }; },
     'GET /feed': (b, q) => feed.list({ topic: feed.topics()[q.get('topic')] ? q.get('topic') : undefined, skip: Math.max(0, +q.get('skip') || 0), n: 20 }),
     'GET /feed/new': (b, q) => { if (Date.now() - (feed.last || 0) > 5 * 6e4) feed.refresh().catch(() => {}); return { n: feed.fresh(+q.get('since') || 0, feed.topics()[q.get('topic')] ? q.get('topic') : undefined), updated: feed.last || 0 }; },
+    'GET /feed/scores': () => (feed.topics().cricket ? scores() : { at: 0, list: [] }),
     'GET /feed/story': (b, q) => story(store, feed, q.get('id')),
     'POST /feed/signal': b => { feed.signal(b.id, b.act); return { ok: true, mix: feed.mix() }; },
     'POST /feed/refresh': async () => { if (Date.now() - (feed.last || 0) > 6e4) await feed.refresh(); return feed.list({}); },

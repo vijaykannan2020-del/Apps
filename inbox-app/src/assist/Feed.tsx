@@ -49,6 +49,21 @@ function Item({ s, t, i, tile, onOpen, onAct }: { tile?: boolean; s: Story; t: T
 export const signal = (id: string, act: string) => { call('/feed/signal', { id, act }).catch(() => {}); };
 /** The story with this id from the feed on screen, and the one after it. */
 export function storyAt(id: string) { const a = kept?.items || [], i = a.findIndex(x => x.id === id); return { s: i < 0 ? undefined : a[i], next: i < 0 ? undefined : a[i + 1] }; }
+type Side = { name: string; score: string; bat: boolean }; type Match = { id: string; a: Side; b: Side; live: boolean; link: string };
+/** Live cricket scores, the big matches only. Looks again every minute while you are on the feed. */
+function Scores({ on }: { on: boolean }) {
+  const t = useTheme(), [list, setList] = useState<Match[]>([]);
+  useEffect(() => { if (!on) return; let alive = true; const look = () => { if (AppState.currentState === 'active') call<{ list: Match[] }>('/feed/scores').then(r => { if (alive) setList(r.list || []); }).catch(() => {}); }; look(); const h = setInterval(look, 6e4); return () => { alive = false; clearInterval(h); }; }, [on]);
+  if (!list.length) return null;
+  const row = (x: Side, lead: boolean) => <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text numberOfLines={1} style={{ flex: 1, color: t.ink, fontSize: 15, fontWeight: x.bat || lead ? '700' : '500' }}>{x.name}{x.bat ? '  •' : ''}</Text><Text style={{ color: x.score ? t.ink : t.soft, fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{x.score || '–'}</Text></View>;
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 10, gap: 10 }}>{list.map(m => (
+      <Pressable key={m.id} disabled={!m.link} onPress={() => Linking.openURL(m.link).catch(() => {})} accessibilityRole="button" accessibilityLabel={`${m.a.name} ${m.a.score} against ${m.b.name} ${m.b.score}`} style={{ width: 236, backgroundColor: t.surface, borderRadius: 22, paddingHorizontal: 14, paddingVertical: 12, gap: 6 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>{m.live && <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: t.red }} />}<Text style={{ color: m.live ? t.red : t.soft, fontSize: 12, fontWeight: '700', letterSpacing: 0.4 }}>{m.live ? 'LIVE' : 'NOT STARTED'}</Text></View>
+        {row(m.a, false)}{row(m.b, false)}
+      </Pressable>))}</ScrollView>
+  );
+}
 let kept: { topic: Topic | 'all'; items: Story[]; end: boolean; at: number; next: number } | null = null; // so changing tabs keeps your place
 export function Feed() {
   const t = useTheme(); const [topic, setTopic] = useState<Topic | 'all'>(kept?.topic || 'all'), [items, setItems] = useState<Story[]>(kept?.items || []), [end, setEnd] = useState(kept?.end || false), [busy, setBusy] = useState(false), [pull, setPull] = useState(false), [err, setErr] = useState(''), [fresh, setFresh] = useState(0), [upd, setUpd] = useState(0); const ins = useSafeAreaInsets(), side = useSides(), wide = useWide(), { tab, data } = useAssist(), chips = topicsOn(data?.settings.topics); const at = useRef(kept?.next || 0);
@@ -83,6 +98,7 @@ export function Feed() {
         {chips.map(k => <Chip key={k} label={TOPIC[k]} on={topic === k} onPress={() => pick(k)} />)}
         <Chip label="On X" onPress={() => Linking.openURL(`https://x.com/search?q=${encodeURIComponent(ON_X[topic] || `"${TOPIC[topic] || topic}"`)}&f=top`).catch(() => {})} />
       </ScrollView></View>
+      {(topic === 'all' || topic === 'cricket') && chips.includes('cricket') && <Scores on={on} />}
         </View>}
         contentContainerStyle={{ paddingLeft: side.left, paddingRight: side.right, paddingBottom: ins.bottom + 24 }} showsVerticalScrollIndicator={false} onEndReachedThreshold={1.5} onEndReached={() => { if (!loading.current && !end && !err && items.length) load(topic, items); }}
         refreshControl={<RefreshControl refreshing={pull} tintColor={t.soft} onRefresh={async () => { setPull(true); await call('/feed/refresh', {}).catch(() => {}); load(topic, []); }} />}

@@ -44,12 +44,12 @@ export function useActs() {
   return { event, task };
 }
 
-export function Acts({ acts, big, style }: { acts: Act[]; big?: boolean; style?: StyleProp<ViewStyle> }) {
+export function Acts({ acts, big, style, tint }: { acts: Act[]; big?: boolean; style?: StyleProp<ViewStyle>; tint?: boolean }) {
   const t = useTheme(); if (!acts.length) return null;
   return (
     <View style={[{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, style]}>{acts.map(a => { const fg = a.main ? t.bg : a.on ? t.accent : t.ink; return (
       <Press key={a.key} deep={0.94} hitSlop={5} onPress={() => { Haptics.selectionAsync().catch(() => {}); a.go(); }} accessibilityRole="button" accessibilityState={a.on === undefined ? undefined : { selected: a.on }} accessibilityLabel={a.label}
-        style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: big ? 44 : 36, paddingHorizontal: big ? 16 : 12, borderRadius: big ? 22 : 18, backgroundColor: a.main ? t.ink : t.fill, borderWidth: a.on ? 1.5 : 0, borderColor: t.accent }}>
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: big ? 44 : 36, paddingHorizontal: big ? 16 : 12, borderRadius: big ? 22 : 18, backgroundColor: a.main ? t.ink : tint ? (t.dark ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.75)') : t.fill, borderWidth: a.on ? 1.5 : 0, borderColor: t.accent }}>
         <Ionicons name={a.icon} size={big ? 18 : 16} color={fg} /><Text style={{ color: fg, fontSize: big ? 16 : 14, fontWeight: '600' }}>{a.label}</Text>
       </Press>); })}</View>
   );
