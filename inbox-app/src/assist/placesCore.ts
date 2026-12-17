@@ -1,8 +1,15 @@
 // Works out your places and habits from phone locations. Runs only on the phone; positions never leave it.
 // What leaves: lines such as "leave:home:wk 2026-12-16 490" (left home at 8:10), once you have named a place.
 export type Stop = { p: string; a: number; l: number };           // place id, arrived, left
-export type Place = { id: string; lat: number; lng: number; n: number; night: number; day: number; name?: string; hide?: boolean; near?: string };
+export type Place = { id: string; lat: number; lng: number; n: number; night: number; day: number; name?: string; hide?: boolean; near?: string; spot?: string; auto?: boolean; asked?: number };
 export type PlaceData = { cur: { lat: number; lng: number; n: number; since: number; last: number } | null; places: Place[]; stops: Stop[]; sent: number };
+/** What to call a place from what Apple says is there: the shop or building if it has a name of its own, and the street address. */
+export function label(a: { name?: string | null; street?: string | null; streetNumber?: string | null; city?: string | null } | undefined) {
+  const road = [a?.streetNumber, a?.street].filter(Boolean).join(' '), n = (a?.name || '').trim(), own = n && !/^\d/.test(n) && n !== a?.street && n !== road && n !== a?.city;
+  return { near: [road || n, a?.city].filter(Boolean).join(', '), spot: own ? n.slice(0, 40) : '' };
+}
+/** A place you keep going to gets the name of what is there, by itself. You can change it at any time. */
+export function autoName(x: PlaceData) { let n = 0; for (const p of x.places) if (!p.name && !p.hide && p.spot && p.n >= 3 && !x.places.some(o => o.name === p.spot)) { p.name = p.spot; p.auto = true; n++; } if (n) x.sent = 0; return n; }
 export const emptyPlaces = (): PlaceData => ({ cur: null, places: [], stops: [], sent: 0 });
 const R = 180, MIN_STOP = 8 * 60e3;
 
