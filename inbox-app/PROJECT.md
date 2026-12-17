@@ -42,3 +42,5 @@
 - v69 (server 12): 'iPhone calendars' switch (assist.apple) so the calendar can run on links only; a link can change between Busy only and Full details (/ics/set); the server finds the Join link in link entries with full details.
 - v70: quick actions on rows (Quick.tsx): Join, Alert 5 min before, Directions, Reply, Open, Tomorrow; a 'Next' card at the top of Today with the same actions, large.
 - v71 (server 13): Today is one question, 'does anything need you now': Now / Later today / Upcoming, ordered by the time to act (task.act from the server, decided by Claude per thing, with a careful guess as fallback; alert when it arrives). Tiles, sections and the Life tab are gone; Week and family, Money, Orders, Waiting, Good to know and Done are buttons at the bottom.
+- v72: Upcoming shows the calendar too, day by day for three days (v71 showed only what was left of today, so in the evening no meeting was visible).
+- v73: Today is an action feed: one page to scroll, a week long, a card per thing (DeedCard) on the day you have to act on it, with the buttons that close it. Calendar, replies, bills and arriving orders are cards of the same kind.
