@@ -11,9 +11,9 @@ import { FloatMenu } from './FloatMenu';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, FONT_TITLE, Theme } from '@/lib/theme';
 import { call, errText, Story, Topic, useAssist } from './store';
-import { ago, Btn, Card, Chip, Head, Note, TOPIC, topicColor, TopFade } from './bits';
+import { ago, Btn, Card, Chip, Head, Note, TOPIC, topicColor, topicsOn, TopFade } from './bits';
 
-const ON_X: Record<Topic | 'all', string> = { all: '(H1B OR USCIS OR "Team India" OR Kollywood)', immigration: '(H1B OR USCIS OR "L-1 visa")', cricket: '("Team India" OR IPL OR BCCI)', movies: '(Kollywood OR "Tamil cinema")', politics: '("Tamil Nadu" politics)' };
+const ON_X: Record<string, string> = { ai: '(AI OR OpenAI OR Anthropic OR Gemini)', tech: '(Apple OR iPhone OR tech)', all: '(H1B OR USCIS OR "Team India" OR Kollywood)', immigration: '(H1B OR USCIS OR "L-1 visa")', cricket: '("Team India" OR IPL OR BCCI)', movies: '(Kollywood OR "Tamil cinema")', politics: '("Tamil Nadu" politics)' };
 const meta = (s: Story) => `${s.source} · ${ago(s.at)}${s.more ? ` · ${s.more} more` : ''}`;
 /** Three shapes, so the page has a rhythm: a big lead, a photo card, and a short row. */
 function Item({ s, t, i, tile, onOpen, onAct }: { tile?: boolean; s: Story; t: Theme; i: number; onOpen: () => void; onAct: (a: 'more' | 'less') => void }) {
@@ -51,7 +51,7 @@ export const signal = (id: string, act: string) => { call('/feed/signal', { id, 
 export function storyAt(id: string) { const a = kept?.items || [], i = a.findIndex(x => x.id === id); return { s: i < 0 ? undefined : a[i], next: i < 0 ? undefined : a[i + 1] }; }
 let kept: { topic: Topic | 'all'; items: Story[]; end: boolean; at: number; next: number } | null = null; // so changing tabs keeps your place
 export function Feed() {
-  const t = useTheme(); const [topic, setTopic] = useState<Topic | 'all'>(kept?.topic || 'all'), [items, setItems] = useState<Story[]>(kept?.items || []), [end, setEnd] = useState(kept?.end || false), [busy, setBusy] = useState(false), [pull, setPull] = useState(false), [err, setErr] = useState(''), [fresh, setFresh] = useState(0), [upd, setUpd] = useState(0); const ins = useSafeAreaInsets(), side = useSides(), wide = useWide(), { tab } = useAssist(); const at = useRef(kept?.next || 0);
+  const t = useTheme(); const [topic, setTopic] = useState<Topic | 'all'>(kept?.topic || 'all'), [items, setItems] = useState<Story[]>(kept?.items || []), [end, setEnd] = useState(kept?.end || false), [busy, setBusy] = useState(false), [pull, setPull] = useState(false), [err, setErr] = useState(''), [fresh, setFresh] = useState(0), [upd, setUpd] = useState(0); const ins = useSafeAreaInsets(), side = useSides(), wide = useWide(), { tab, data } = useAssist(), chips = topicsOn(data?.settings.topics); const at = useRef(kept?.next || 0);
   const turn = useRef(0), loading = useRef(false), top = useRef<FlatList<Story>>(null);
   const load = useCallback(async (k: Topic | 'all', from: Story[]) => {
     const me = ++turn.current; loading.current = true; setBusy(true); setErr('');
@@ -80,8 +80,8 @@ export function Feed() {
       <View style={{ paddingHorizontal: 16 }}><Head title="Feed" sub={upd ? (Date.now() - upd < 9e4 ? "Updated just now" : `Updated ${ago(upd)} ago`) : undefined} /></View>
       <View><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 8, gap: 8 }}>
         <Chip label="For you" on={topic === 'all'} onPress={() => pick('all')} />
-        {(Object.keys(TOPIC) as Topic[]).map(k => <Chip key={k} label={TOPIC[k]} on={topic === k} onPress={() => pick(k)} />)}
-        <Chip label="On X" onPress={() => Linking.openURL(`https://x.com/search?q=${encodeURIComponent(ON_X[topic])}&f=top`).catch(() => {})} />
+        {chips.map(k => <Chip key={k} label={TOPIC[k]} on={topic === k} onPress={() => pick(k)} />)}
+        <Chip label="On X" onPress={() => Linking.openURL(`https://x.com/search?q=${encodeURIComponent(ON_X[topic] || `"${TOPIC[topic] || topic}"`)}&f=top`).catch(() => {})} />
       </ScrollView></View>
         </View>}
         contentContainerStyle={{ paddingLeft: side.left, paddingRight: side.right, paddingBottom: ins.bottom + 24 }} showsVerticalScrollIndicator={false} onEndReachedThreshold={1.5} onEndReached={() => { if (!loading.current && !end && !err && items.length) load(topic, items); }}

@@ -13,7 +13,7 @@ import { story } from './story.mjs';
 import { dropChat, readChats, takeChats } from './chats.mjs';
 import { clip, httpErr, hash, local, parseWhen, validTz, clock } from './util.mjs';
 
-export const VERSION = 9;
+export const VERSION = 10;
 const SYNAPSE = process.env.SYNAPSE_URL || 'http://synapse:8008', PUSH = process.env.PUSH_URL || 'http://pushgw:8081/alert';
 
 const tokens = new Map();
@@ -32,7 +32,7 @@ export function makeApp(store, feed, auth = owner) {
   const db = () => store.db, today = () => local(Date.now(), store.tz).date;
   const mails = () => accounts(store).map(g => { const m = store.box(g.user); return { user: g.user, at: m.lastRun, error: m.error || '' }; });
   const settings = () => { const s = db().settings, sec = store.secrets(), c = credential(store); return { tz: s.tz, sees: s.sees, maxSuggestions: s.maxSuggestions, leaveAlerts: s.leaveAlerts, brief: s.brief !== false, dailyAuto: s.dailyAuto, used: db().usage.day === new Date().toISOString().slice(0, 10) ? db().usage.auto + db().usage.asked : 0, claude: c ? { ok: !db().usage.error, from: c.from, error: db().usage.error?.m || '' } : { ok: false, from: '', error: 'Not connected' }, ownKey: !!sec.anthropicKey,
-    gmail: mails()[0] || null, gmails: mails(), ics: s.ics, feeds: s.feeds, sources: [...SOURCES.map(([t, n, u]) => ({ topic: t, name: n, ...(feed.health[u] || {}) }))] }; };
+    gmail: mails()[0] || null, gmails: mails(), ics: s.ics, feeds: s.feeds, topics: feed.topicList(), sources: [...SOURCES.map(([t, n, u]) => ({ topic: t, name: n, ...(feed.health[u] || {}) }))] }; };
   const state = () => ({ version: VERSION, today: today(), now: Date.now(), tasks: (store.tidy(), db().tasks).filter(t => t.status === 'open' || (t.status !== 'past' && t.doneAt && local(t.doneAt, store.tz).date === today())).map(slim), people: db().people, events: db().settings.sees.calendar ? db().events.filter(e => e.end > Date.now() - 12 * 36e5 && e.start < Date.now() + 15 * 864e5) : [],
     suggestions: db().suggestions.filter(s => !s.answer && s.at > Date.now() - 36 * 36e5).slice(0, 3), facts: db().facts.filter(f => f.status !== 'forgotten'), settings: settings(), mix: feed.mix(), orders: db().settings.sees.gmail && db().settings.sees.money !== false ? db().orders : [], money: db().settings.sees.money !== false && db().settings.sees.gmail ? store.moneyView() : null });
   const slim = ({ mail, key, ...t }) => ({ options: [], talk: [], who: '', about: '', ...t, choices: t.whoAsk ? kids() : t.choices, plan: [], ...(t.plan ? { plan: t.plan } : {}), from: mail ? { chat: !!mail.chat, name: mail.from.replace(/<[^>]*>|"/g, '').trim(), subject: mail.subject, sent: mail.at } : null }); // the email text itself stays on the server
@@ -69,8 +69,8 @@ export function makeApp(store, feed, auth = owner) {
     'POST /calendar': b => { if (!Array.isArray(b.events)) throw httpErr(400, 'Bad request.'); db().events = db().events.filter(e => e.src !== 'phone').concat(b.events.slice(0, 800).filter(e => e && Number.isFinite(e.start) && Number.isFinite(e.end) && e.end >= e.start).map(e => ({ id: hash('p' + e.id + e.start), start: e.start, end: e.end, allDay: !!e.allDay, title: e.busy ? 'Busy' : clip(e.title, 120) || 'Event', place: e.busy ? '' : clip(e.place, 120), cal: clip(e.cal, 60), busy: !!e.busy, src: 'phone' }))).sort((x, y) => x.start - y.start); store.save(); return state(); },
     // Places are worked out on the phone. Only lines such as "left home at 8:10" arrive here, never a position.
     'POST /signals': b => { for (const s of (Array.isArray(b.samples) ? b.samples : []).slice(0, 200)) if (/^(leave|arrive):(home|office|school|place\.[\w-]{1,30}):(wk|we|Mon|Tue|Wed|Thu|Fri|Sat|Sun)$/.test(s.key)) addSample(db(), s.key, s.d, s.m); learn(db(), today()); store.save(); return { ok: true }; },
-    'GET /feed': (b, q) => feed.list({ topic: TOPICS[q.get('topic')] ? q.get('topic') : undefined, skip: Math.max(0, +q.get('skip') || 0), n: 20 }),
-    'GET /feed/new': (b, q) => { if (Date.now() - (feed.last || 0) > 5 * 6e4) feed.refresh().catch(() => {}); return { n: feed.fresh(+q.get('since') || 0, TOPICS[q.get('topic')] ? q.get('topic') : undefined), updated: feed.last || 0 }; },
+    'GET /feed': (b, q) => feed.list({ topic: feed.topics()[q.get('topic')] ? q.get('topic') : undefined, skip: Math.max(0, +q.get('skip') || 0), n: 20 }),
+    'GET /feed/new': (b, q) => { if (Date.now() - (feed.last || 0) > 5 * 6e4) feed.refresh().catch(() => {}); return { n: feed.fresh(+q.get('since') || 0, feed.topics()[q.get('topic')] ? q.get('topic') : undefined), updated: feed.last || 0 }; },
     'GET /feed/story': (b, q) => story(store, feed, q.get('id')),
     'POST /feed/signal': b => { feed.signal(b.id, b.act); return { ok: true, mix: feed.mix() }; },
     'POST /feed/refresh': async () => { if (Date.now() - (feed.last || 0) > 6e4) await feed.refresh(); return feed.list({}); },
@@ -86,8 +86,13 @@ export function makeApp(store, feed, auth = owner) {
     'POST /chats/off': b => { dropChat(store, b.all ? null : String(b.room || '')); return state(); },
     'POST /connect/ics': async b => { await getIcs(b.link); const id = hash(b.link), s = db().settings; if (s.ics.length >= 6 && !s.ics.some(c => c.id === id)) throw httpErr(400, 'Six calendar links at most.'); s.ics = s.ics.filter(c => c.id !== id).concat({ id, name: clip(b.name, 40) || 'Calendar', busy: b.busy !== false }); store.setSecrets({ ics: { ...(store.secrets().ics || {}), [id]: String(b.link).trim() } }); await refreshIcs(store); return state(); },
     'POST /disconnect/ics': b => { db().settings.ics = db().settings.ics.filter(c => c.id !== b.id); const l = { ...(store.secrets().ics || {}) }; delete l[b.id]; store.setSecrets({ ics: l }); db().events = db().events.filter(e => e.src !== 'ics:' + b.id); store.save(); return state(); },
-    'POST /feeds': b => { const s = db().settings; s.feeds = (Array.isArray(b.feeds) ? b.feeds : []).slice(0, 12).filter(f => TOPICS[f.topic] && /^https:\/\/[\w.-]+\.[a-z]{2,}(\/|$)/i.test(f.url || '')).map(f => ({ topic: f.topic, name: clip(f.name, 30) || new URL(f.url).hostname, url: clip(f.url, 300) })); store.save(); return state(); },
+    'POST /feeds': b => { const s = db().settings; s.feeds = (Array.isArray(b.feeds) ? b.feeds : []).slice(0, 12).filter(f => feed.topics()[f.topic] && /^https:\/\/[\w.-]+\.[a-z]{2,}(\/|$)/i.test(f.url || '')).map(f => ({ topic: f.topic, name: clip(f.name, 30) || new URL(f.url).hostname, url: clip(f.url, 300) })); store.save(); return state(); },
     'GET /export': () => { const { mail, mails, chatq, ...d } = db(); return d; },
+    'POST /topics/add': b => { const s = db().settings, name = clip(String(b.name || '').replace(/[^\p{L}\p{N} .&'+-]/gu, ' ').replace(/\s+/g, ' ').trim(), 30); if (name.length < 2) throw httpErr(400, 'Type a topic, such as Formula 1.'); s.topics ||= []; const id = 't' + hash(name.toLowerCase()).slice(0, 8);
+      if (feed.topicList().some(t => t.name.toLowerCase() === name.toLowerCase())) throw httpErr(400, 'You have this topic already.'); if (s.topics.length >= 8) throw httpErr(400, 'Eight topics of your own is the most. Remove one first.');
+      s.topics.push({ id, name }); store.save(); feed.refresh().then(() => { feed.last = 0; return feed.refresh(); }).catch(() => {}); return state(); },
+    'POST /topics/set': b => { const s = db().settings, id = String(b.id || ''); if (!feed.topicList().some(t => t.id === id)) throw httpErr(404, 'No such topic.'); const off = new Set(s.off || []); b.on === false ? off.add(id) : off.delete(id); if (feed.topicList().every(t => off.has(t.id))) throw httpErr(400, 'Keep at least one topic on.'); s.off = [...off]; store.save(); feed.pages = {}; if (b.on !== false) feed.refresh().catch(() => {}); return state(); },
+    'POST /topics/remove': b => { const s = db().settings, id = String(b.id || ''); s.topics = (s.topics || []).filter(t => t.id !== id); s.off = (s.off || []).filter(x => x !== id); s.feeds = (s.feeds || []).filter(f => f.topic !== id); feed.items = feed.items.filter(i => i.topic !== id); delete db().feed.topics[id]; feed.pages = {}; feed.save(); store.save(); return state(); },
     'POST /forget-all': () => { store.wipe(); store.setSecrets({ gmails: null, ics: null }); db().settings.ics = []; feed.briefs = {}; feed.digests = {}; feed.save(); return state(); },
   };
   let user = null; const jobs = {

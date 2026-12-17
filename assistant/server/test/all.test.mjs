@@ -35,8 +35,8 @@ test('feed: reads items, pictures and odd letters; keeps politics about politics
 });
 test('feed: mixes topics, learns from opens, hides, pages without repeats', async () => {
   const s = new Store(dir()), f = new Feed(s); const rss = t => `<rss><channel>${Array.from({ length: 30 }, (_, i) => `<item><title>${t} story unique${t}${i * 7919} word${i * 104729}</title><link>https://${t}.com/${i}</link><pubDate>${new Date(Date.now() - i * 18e5).toUTCString()}</pubDate></item>`).join('')}</channel></rss>`;
-  await f.refresh(async u => ({ ok: !u.includes('vikatan'), status: 500, text: async () => { const k = SOURCES.find(x => x[2] === u)[0]; return rss({ immigration: 'visa', cricket: 'cri', movies: 'mov', politics: 'pol' }[k]); } }));
-  assert.equal(f.items.length, 120); const a = f.list({ n: 20 }), b = f.list({ skip: 20, n: 20 }); assert.equal(new Set([...a.items, ...b.items].map(i => i.id)).size, 40); assert.equal(new Set(a.items.map(i => i.topic)).size, 4); for (let i = 2; i < 20; i++) assert.ok(!(a.items[i].topic === a.items[i - 1].topic && a.items[i].topic === a.items[i - 2].topic));
+  await f.refresh(async u => ({ ok: !u.includes('vikatan'), status: 500, text: async () => { const k = SOURCES.find(x => x[2] === u)[0]; return rss({ immigration: 'visa', cricket: 'cri', movies: 'mov', politics: 'pol', ai: 'chatgpt', tech: 'phone' }[k]); } }));
+  assert.equal(f.items.length, 180); s.db.settings.off = ['ai', 'tech']; assert.equal(f.list({ n: 500 }).total, 120); const a = f.list({ n: 20 }), b = f.list({ skip: 20, n: 20 }); assert.equal(new Set([...a.items, ...b.items].map(i => i.id)).size, 40); assert.equal(new Set(a.items.map(i => i.topic)).size, 4); for (let i = 2; i < 20; i++) assert.ok(!(a.items[i].topic === a.items[i - 1].topic && a.items[i].topic === a.items[i - 2].topic));
   const m = f.mix().cricket, c = f.list({ topic: 'cricket' }).items; f.signal(c[0].id, 'more'); f.signal(c[0].id, 'read'); assert.ok(f.mix().cricket > m); f.signal(c[1].id, 'less'); assert.ok(!f.list({ topic: 'cricket', n: 99 }).items.some(i => i.id === c[1].id)); assert.equal(Object.values(f.health).filter(h => !h.ok).length, 1);
 });
 test('email: codes and adverts never reach Claude; what Claude finds is checked', async () => {
@@ -156,4 +156,20 @@ test('a word about what is open: late things and steps of today are named, thing
   const x = await up(), now = Date.now(); x.s.db.owner = '@me:x'; x.s.addTask({ title: 'Pay rent', due: now - 3 * 864e5 }, { type: 'you', label: '' }); x.s.addTask({ title: 'A rule', need: 'know' }, { type: 'you', label: '' }); const w = x.s.addTask({ title: 'Waits', due: now - 3 * 864e5 }, { type: 'you', label: '' }); w.waiting = true;
   x.s.addTask({ title: 'Party', need: 'attend', due: now + 3 * 864e5, plan: [{ when: new Date(now - 26 * 36e5).toISOString(), what: 'Buy plates' }] }, { type: 'you', label: '' });
   try { await x.a.jobs.brief(false); assert.equal(got.length, 1); assert.match(got[0].title, /2 things need you today/); assert.match(got[0].body, /1 late\. Pay rent · Buy plates/); x.s.db.settings.brief = false; await x.a.jobs.brief(true); assert.equal(got.length, 1); } finally { globalThis.fetch = old; x.end(); }
+});
+
+test('feed: AI and Tech, topics of your own, on and off', async () => {
+  const x = await up(); try {
+    const bing = `<rss xmlns:News="x"><channel><item><title>Race won in the rain</title><link>http://www.bing.com/news/apiclick.aspx?ref=FexRss&amp;url=https%3a%2f%2fpaper.example%2frace-1&amp;c=1</link><description>Wet race</description><pubDate>${new Date().toUTCString()}</pubDate><News:Source>The Paper</News:Source><News:Image>http://www.bing.com/th?id=A&amp;pid=News</News:Image></item></channel></rss>`;
+    const l = parseFeed(bing, 'tabc', 'News'); assert.equal(l[0].link, 'https://paper.example/race-1'); assert.equal(l[0].source, 'The Paper'); assert.ok(l[0].img.startsWith('https://www.bing.com/th?id=A&pid=News&w=800')); assert.equal(l[0].topic, 'tabc');
+    assert.equal(topicOf('tech', 'https://a.com/1', 'OpenAI ships a new model'), 'ai'); assert.equal(topicOf('tech', 'https://a.com/1', 'New phone is thinner'), 'tech'); assert.equal(topicOf('tech', 'https://a.com/1', 'Best deals on laptops'), null);
+    const real = globalThis.fetch; globalThis.fetch = async (u, o) => (String(u).startsWith('http://127.0.0.1') ? real(u, o) : { ok: String(u).includes('bing.com'), status: 500, text: async () => bing });
+    try {
+      const post = async (u, b) => (await x.call('POST', u, b)).j, get = async u => (await x.call('GET', u)).j;
+      let s = await post('/topics/add', { name: 'Formula 1' }); const t = s.settings.topics.find(k => k.own); assert.equal(t.name, 'Formula 1'); assert.ok(s.settings.topics.some(k => k.id === 'ai' && k.on)); assert.equal((await x.call('POST', '/topics/add', { name: 'formula 1' })).c, 400);
+      await x.f.busy; x.f.last = 0; await x.f.refresh(); assert.equal((await get('/feed?topic=' + t.id)).items[0].title, 'Race won in the rain');
+      s = await post('/topics/set', { id: t.id, on: false }); assert.equal(s.settings.topics.find(k => k.id === t.id).on, false); assert.equal((await get('/feed')).items.length, 0);
+      s = await post('/topics/remove', { id: t.id }); assert.ok(!s.settings.topics.some(k => k.own)); assert.equal(x.f.items.length, 0);
+    } finally { globalThis.fetch = real; }
+  } finally { x.end(); }
 });
