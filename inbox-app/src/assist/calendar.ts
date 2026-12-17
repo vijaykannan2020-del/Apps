@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Calendar from 'expo-calendar';
 import { useSyncExternalStore } from 'react';
 import { call, Ev, getData } from './store';
+import { joinLink } from './join';
 
 export type Share = 'full' | 'busy' | 'off';
 export type Cal = { id: string; title: string; account: string; color: string; share: Share };
@@ -13,15 +14,15 @@ const works = (c: any) => /exchange/i.test(String(c.source?.type || c.type || ''
 const outlook = (e: any) => /040000008200E00074C5B7101A82E008/i.test(String(e.id || '')) || /microsoft teams/i.test(String(e.location || ''));
 const gone = (e: any) => /^\s*cancell?ed\b/i.test(String(e.title || '')); // a canceled meeting that is still in the calendar
 // What the entries are called stays on this phone. The screen shows it; your server only knows "Busy" for a work calendar.
-type Name = { id: string; title: string; place: string; busy: boolean };
+type Name = { id: string; title: string; place: string; busy: boolean; join?: string };
 let names: Record<string, Name[]> = {}, hidden: string[] = [], ver = 0; const subs = new Set<() => void>(), emit = () => { ver++; subs.forEach(f => f()); };
 AsyncStorage.multiGet(['assist.calnames', 'assist.calhide']).then(a => { try { if (!ver) names = JSON.parse(a[0][1] || '{}'); hidden = JSON.parse(a[1][1] || '[]'); emit(); } catch {} }).catch(() => {});
-export type Named = Ev & { phone?: string; own?: boolean };
+export type Named = Ev & { phone?: string; own?: boolean; join?: string };
 /** The events with their names put back from this phone. `own`: the name is known only here, so it must not be sent anywhere. */
 export function named(events: Ev[]): Named[] {
   const left = new Map(Object.entries(names).map(([k, v]) => [k, [...v]]));
-  return events.map(e => { const a = left.get(`${e.start}|${e.end}`), i = a ? a.findIndex(n => n.busy === !!e.busy && (n.busy || n.title === e.title)) : -1; if (i < 0) return e; const n = a!.splice(i, 1)[0];
-    return n.busy ? { ...e, title: n.title, place: n.place, busy: false, cal: 'Work calendar', phone: n.id, own: true } : { ...e, phone: n.id }; });
+  return events.map(e => { const a = left.get(`${e.start}|${e.end}`), i = a ? a.findIndex(n => (e.busy ? true : !n.busy && n.title === e.title)) : -1; if (i < 0) return e; const n = a!.splice(i, 1)[0]; // an entry that came as "Busy" (also from a calendar link) gets its name from this phone
+    return e.busy ? { ...e, title: n.title, place: n.place, busy: false, cal: 'Work calendar', phone: n.id, own: true, join: n.join } : { ...e, phone: n.id, join: n.join }; });
 }
 export function useNamed(events: Ev[] | undefined) { useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f); }; }, () => ver, () => ver); return named(events || []); }
 /** Hide an entry, with its repeats, in Inbox only. The calendar is not changed. */
@@ -48,7 +49,7 @@ export async function syncCalendar(now = false) {
     const c = by.get(e.calendarId), busy = c?.share !== 'full';
     return { id: e.id, start: +new Date(e.startDate), end: +new Date(e.endDate), allDay: !!e.allDay, busy, title: busy ? undefined : e.title, place: busy ? undefined : e.location || undefined, cal: busy ? 'Work' : c?.title };
   });
-  const now2: Record<string, Name[]> = {}; list.forEach(e => { const x = events.find(v => v.id === e.id && v.start === +new Date(e.startDate)); if (x) (now2[`${x.start}|${x.end}`] ||= []).push({ id: String(e.id), title: e.title || 'Event', place: e.location || '', busy: x.busy }); });
+  const now2: Record<string, Name[]> = {}; list.forEach(e => { const x = events.find(v => v.id === e.id && v.start === +new Date(e.startDate)); if (x) (now2[`${x.start}|${x.end}`] ||= []).push({ id: String(e.id), title: e.title || 'Event', place: e.location || '', busy: x.busy, join: joinLink(e.url, e.location, e.notes) || undefined }); });
   names = now2; emit(); AsyncStorage.setItem('assist.calnames', JSON.stringify(names)).catch(() => {});
   await call('/calendar', { events });
 }
