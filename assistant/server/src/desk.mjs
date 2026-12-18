@@ -40,17 +40,15 @@ export async function deskRaw(store, req, res, p, q, owner, done) {
     res.writeHead(200, { 'Content-Type': 'audio/mp4', 'Accept-Ranges': 'bytes', 'Content-Length': size }); fs.createReadStream(f).pipe(res); return true;
   }
   // You type the watch's code in Inbox. A Galaxy Watch gets a key that can only upload; Inbox on Apple Watch gets its own
-  // sign-in to your server (a new device of your account, made with your sign-in), since it also shows Today and your chats.
+  // sign-in to your server (the one this Inbox uses), since it also shows Today and your chats.
   if (req.method === 'POST' && p === '/desk/claim') {
-    const who = await owner(req), b = await readBody(req), code = String(b.code || '').replace(/\D/g, '');
+    await owner(req); const b = await readBody(req), code = String(b.code || '').replace(/\D/g, '');
     const v = [...pairs.values()].find(x => x.code === code && x.until > Date.now() && !x.key);
     if (!v) throw httpErr(404, 'That code is wrong or has expired. Look at the watch again.');
     let name = clip(b.name || 'Galaxy Watch', 40);
-    if (v.apple) {
-      const tok = /^Bearer (.+)$/.exec(req.headers.authorization || '')?.[1] || '';
-      const r = await fetch(`${SYNAPSE}/_synapse/admin/v1/users/${encodeURIComponent(who)}/login`, { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(15e3) });
-      const j = await r.json().catch(() => ({})); if (!r.ok || !j.access_token) throw httpErr(502, 'Your server could not sign in the watch. Try again.');
-      v.key = j.access_token; name = 'Apple Watch';
+    if (v.apple) { // same sign-in as the Inbox that typed the code (Synapse does not let you make a second one for yourself)
+      v.key = /^Bearer (.+)$/.exec(req.headers.authorization || '')?.[1] || ''; name = 'Apple Watch';
+      if (!v.key) throw httpErr(401, 'Sign in first.');
     } else v.key = crypto.randomBytes(24).toString('hex');
     store.setSecrets({ watches: [...(store.secrets().watches || []), { id: rid(), name, hash: sha(v.key), at: Date.now() }].slice(-4) });
     send(200, deskView(store)); return true;

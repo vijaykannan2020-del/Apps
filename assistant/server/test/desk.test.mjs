@@ -21,9 +21,8 @@ test('watch pairs, uploads; the recording becomes a summary and tasks', async ()
     assert.equal((await j('POST', '/desk/claim', { code: pair.code }, 'someone')).c, 401);
     assert.equal((await j('POST', '/desk/claim', { code: pair.code })).c, 200);
     const ap = (await j('POST', '/desk/pair?kind=apple', null, '')).j, old = globalThis.fetch;
-    globalThis.fetch = async (u, o) => String(u).includes('/_synapse/admin/v1/users/') ? new Response('{"access_token":"syt_watch"}') : old(u, o);
-    try { assert.equal((await j('POST', '/desk/claim', { code: ap.code })).c, 200); } finally { globalThis.fetch = old; }
-    assert.equal((await j('GET', '/desk/pair?pair=' + ap.pair, null, '')).j.key, 'syt_watch');
+    void old; assert.equal((await j('POST', '/desk/claim', { code: ap.code })).c, 200);
+    assert.equal((await j('GET', '/desk/pair?pair=' + ap.pair, null, '')).j.key, 'owner');
     const key = (await j('GET', '/desk/pair?pair=' + pair.pair, null, '')).j.key; assert.ok(key);
     assert.equal((await j('GET', '/desk/pair?pair=' + pair.pair, null, '')).c, 404);
     assert.equal((await j('POST', '/desk/upload', null, 'wrong', Buffer.alloc(900, 1))).c, 401);
