@@ -16,7 +16,7 @@ import { deskRaw, deskRoutes, readDesk } from './desk.mjs';
 import { watchApi } from './watch.mjs';
 import { clip, httpErr, hash, local, parseWhen, validTz, clock } from './util.mjs';
 
-export const VERSION = 21;
+export const VERSION = 22;
 const SYNAPSE = process.env.SYNAPSE_URL || 'http://synapse:8008', PUSH = process.env.PUSH_URL || 'http://pushgw:8081/alert';
 
 const tokens = new Map();
@@ -150,7 +150,7 @@ export function makeApp(store, feed, auth = owner) {
   const server = http.createServer(async (req, res) => {
     const send = (c, o) => { res.writeHead(c, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
     try {
-      const u = new URL(req.url, 'http://x'); if (u.pathname === '/health' || u.pathname === '/assistant/api/health') return send(200, { ok: true, version: VERSION });
+      const u = new URL(req.url, 'http://x'); if (u.pathname === '/health' || u.pathname === '/assistant/api/health') return send(200, { ok: true, version: VERSION, whisper: await fetch((process.env.WHISPER_URL || 'http://whisper-asr:9000') + '/health', { signal: AbortSignal.timeout(2e3) }).then(r => r.json()).then(w => (w.loaded ? 'ready' : 'loading') + ' ' + w.model).catch(() => 'off') });
       const rp = u.pathname.replace(/^\/assistant\/api/, '');
       if (rp.startsWith('/desk/') && await deskRaw(store, req, res, rp, u.searchParams, async q => { const who = await auth(q); if (db().owner !== who) { db().owner = who; store.save(); } return who; }, () => setTimeout(() => jobs.desk().catch(() => {}), 300))) return;
       if (rp.startsWith('/watch/')) return send(200, await watchApi(store, req, rp, u.searchParams, req.method === 'POST' ? await body(req) : {}, auth));
