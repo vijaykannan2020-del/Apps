@@ -13,6 +13,11 @@ final class InboxLink: NSObject, ObservableObject, WCSessionDelegate {
     if WCSession.isSupported() { WCSession.default.delegate = self; WCSession.default.activate() }
   }
 
+  static let defaultServer = "https://vijayinbox.duckdns.org"
+
+  /// Signed in with the code typed in Inbox (Recordings › Watch).
+  func save(server: String, token: String) { take(["server": server, "token": token]) }
+
   private func take(_ c: [String: Any]) {
     guard let s = c["server"] as? String, let t = c["token"] as? String, !s.isEmpty, !t.isEmpty else { return }
     UserDefaults.standard.set(s, forKey: "server"); UserDefaults.standard.set(t, forKey: "token")

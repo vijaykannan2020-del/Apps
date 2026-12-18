@@ -20,6 +20,10 @@ test('watch pairs, uploads; the recording becomes a summary and tasks', async ()
     assert.deepEqual((await j('GET', '/desk/pair?pair=' + pair.pair, null, '')).j, { waiting: true });
     assert.equal((await j('POST', '/desk/claim', { code: pair.code }, 'someone')).c, 401);
     assert.equal((await j('POST', '/desk/claim', { code: pair.code })).c, 200);
+    const ap = (await j('POST', '/desk/pair?kind=apple', null, '')).j, old = globalThis.fetch;
+    globalThis.fetch = async (u, o) => String(u).includes('/_synapse/admin/v1/users/') ? new Response('{"access_token":"syt_watch"}') : old(u, o);
+    try { assert.equal((await j('POST', '/desk/claim', { code: ap.code })).c, 200); } finally { globalThis.fetch = old; }
+    assert.equal((await j('GET', '/desk/pair?pair=' + ap.pair, null, '')).j.key, 'syt_watch');
     const key = (await j('GET', '/desk/pair?pair=' + pair.pair, null, '')).j.key; assert.ok(key);
     assert.equal((await j('GET', '/desk/pair?pair=' + pair.pair, null, '')).c, 404);
     assert.equal((await j('POST', '/desk/upload', null, 'wrong', Buffer.alloc(900, 1))).c, 401);
@@ -34,7 +38,7 @@ test('watch pairs, uploads; the recording becomes a summary and tasks', async ()
     delete globalThis.__fakeClaude;
     const rec = s.db.desk[0]; assert.equal(rec.status, 'done'); assert.equal(rec.from, 'watch'); assert.equal(rec.tasks.length, 1); assert.equal(alerted, 'Recording: H-1B batch review');
     const t = s.db.tasks.find(x => x.id === rec.tasks[0]); assert.equal(t.title, 'Send the LCA'); assert.equal(t.source.type, 'desk');
-    const v = (await j('GET', '/desk')).j; assert.equal(v.recordings[0].summary, 'Went through the March batch.'); assert.equal(v.watches.length, 1);
+    const v = (await j('GET', '/desk')).j; assert.equal(v.recordings[0].summary, 'Went through the March batch.'); assert.equal(v.watches.length, 2); assert.equal(v.watches[1].name, 'Apple Watch');
     const one = (await j('GET', '/desk/one?id=' + rec.id)).j; assert.equal(one.turns[0].text, 'I will send the LCA by Friday.');
     const au = await fetch(`${b}/desk/audio?id=${rec.id}`, { headers: { Authorization: 'Bearer owner', Range: 'bytes=0-9' } }); assert.equal(au.status, 206); assert.equal((await au.arrayBuffer()).byteLength, 10);
     assert.equal((await j('POST', '/desk/delete', { id: rec.id })).j.recordings.length, 0);

@@ -12,7 +12,8 @@ import { context, THING, HOW, PLAN } from './brain.mjs';
 
 const MAX = 400 * 1024 * 1024, sha = s => crypto.createHash('sha256').update(String(s)).digest('hex');
 const dirOf = store => { const d = path.join(store.dir, 'desk'); fs.mkdirSync(d, { recursive: true }); return d; };
-const pairs = new Map();
+const pairs = new Map(), SYNAPSE = process.env.SYNAPSE_URL || 'http://synapse:8008';
+async function readBody(req) { let n = 0; const a = []; for await (const c of req) { n += c.length; if (n > 1e4) throw httpErr(413, 'Too much.'); a.push(c); } try { return a.length ? JSON.parse(Buffer.concat(a)) : {}; } catch { throw httpErr(400, 'Bad request.'); } }
 
 export const deskView = store => ({ sarvam: !!store.secrets().sarvamKey, watches: (store.secrets().watches || []).map(w => ({ id: w.id, name: w.name, at: w.at })),
   recordings: (store.db.desk || []).slice(0, 100).map(r => ({ id: r.id, at: r.at, ms: r.ms, from: r.from, status: r.status, error: r.error || '', title: r.title || '', summary: r.summary || '', tasks: Array.isArray(r.tasks) ? r.tasks : [] })) });
@@ -26,7 +27,7 @@ export async function deskRaw(store, req, res, p, q, owner, done) {
     for (const [k, v] of pairs) if (v.until < Date.now()) pairs.delete(k);
     if (pairs.size > 20) throw httpErr(429, 'Too many codes. Try again in a few minutes.');
     const code = String(crypto.randomInt(0, 1e6)).padStart(6, '0'), pair = crypto.randomBytes(16).toString('hex');
-    pairs.set(pair, { code, until: Date.now() + 10 * 6e4, key: '' }); send(200, { pair, code }); return true;
+    pairs.set(pair, { code, until: Date.now() + 10 * 6e4, key: '', apple: q.get('kind') === 'apple' }); send(200, { pair, code }); return true;
   }
   if (req.method === 'GET' && p === '/desk/pair') {
     const v = pairs.get(q.get('pair') || ''); if (!v || v.until < Date.now()) throw httpErr(404, 'This code has expired.');
@@ -37,6 +38,22 @@ export async function deskRaw(store, req, res, p, q, owner, done) {
     const f = path.join(dirOf(store), r.id + '.m4a'), size = fs.statSync(f).size, m = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
     if (m) { const a = m[1] ? +m[1] : 0, z = m[2] ? Math.min(+m[2], size - 1) : size - 1; res.writeHead(206, { 'Content-Type': 'audio/mp4', 'Accept-Ranges': 'bytes', 'Content-Range': `bytes ${a}-${z}/${size}`, 'Content-Length': z - a + 1 }); fs.createReadStream(f, { start: a, end: z }).pipe(res); return true; }
     res.writeHead(200, { 'Content-Type': 'audio/mp4', 'Accept-Ranges': 'bytes', 'Content-Length': size }); fs.createReadStream(f).pipe(res); return true;
+  }
+  // You type the watch's code in Inbox. A Galaxy Watch gets a key that can only upload; Inbox on Apple Watch gets its own
+  // sign-in to your server (a new device of your account, made with your sign-in), since it also shows Today and your chats.
+  if (req.method === 'POST' && p === '/desk/claim') {
+    const who = await owner(req), b = await readBody(req), code = String(b.code || '').replace(/\D/g, '');
+    const v = [...pairs.values()].find(x => x.code === code && x.until > Date.now() && !x.key);
+    if (!v) throw httpErr(404, 'That code is wrong or has expired. Look at the watch again.');
+    let name = clip(b.name || 'Galaxy Watch', 40);
+    if (v.apple) {
+      const tok = /^Bearer (.+)$/.exec(req.headers.authorization || '')?.[1] || '';
+      const r = await fetch(`${SYNAPSE}/_synapse/admin/v1/users/${encodeURIComponent(who)}/login`, { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(15e3) });
+      const j = await r.json().catch(() => ({})); if (!r.ok || !j.access_token) throw httpErr(502, 'Your server could not sign in the watch. Try again.');
+      v.key = j.access_token; name = 'Apple Watch';
+    } else v.key = crypto.randomBytes(24).toString('hex');
+    store.setSecrets({ watches: [...(store.secrets().watches || []), { id: rid(), name, hash: sha(v.key), at: Date.now() }].slice(-4) });
+    send(200, deskView(store)); return true;
   }
   if (req.method === 'POST' && p === '/desk/upload') {
     const tok = /^Bearer (.+)$/.exec(req.headers.authorization || '')?.[1] || '';
@@ -58,13 +75,6 @@ export async function deskRaw(store, req, res, p, q, owner, done) {
 export const deskRoutes = (store, kick) => ({
   'GET /desk': () => deskView(store),
   'GET /desk/one': (b, q) => deskOne(store, q.get('id')),
-  'POST /desk/claim': b => {
-    const code = String(b.code || '').replace(/\D/g, ''), v = [...pairs.values()].find(x => x.code === code && x.until > Date.now() && !x.key);
-    if (!v) throw httpErr(404, 'That code is wrong or has expired. Look at the watch again.');
-    v.key = crypto.randomBytes(24).toString('hex');
-    store.setSecrets({ watches: [...(store.secrets().watches || []), { id: rid(), name: clip(b.name || 'Galaxy Watch', 40), hash: sha(v.key), at: Date.now() }].slice(-4) });
-    return deskView(store);
-  },
   'POST /desk/forget': b => { store.setSecrets({ watches: (store.secrets().watches || []).filter(w => w.id !== b.id) }); return deskView(store); },
   'POST /desk/key': b => {
     const k = String(b.key || '').trim(); if (k && !/^[\w-]{10,200}$/.test(k)) throw httpErr(400, 'That does not look like a Sarvam key.');

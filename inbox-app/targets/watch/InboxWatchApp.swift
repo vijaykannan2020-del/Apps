@@ -12,16 +12,70 @@ struct InboxWatchApp: App {
 
   var body: some Scene {
     WindowGroup {
-      TabView(selection: $page) {
-        TodayView().tag(0)
-        RecordView().tag(1)
-        ChatsView().tag(2)
+      Group {
+        if link.ready {
+          TabView(selection: $page) {
+            TodayView().tag(0)
+            RecordView().tag(1)
+            ChatsView().tag(2)
+          }
+          .tabViewStyle(.verticalPage)
+        } else {
+          ConnectView()
+        }
       }
-      .tabViewStyle(.verticalPage)
       .environmentObject(link)
       .environmentObject(recorder)
       .onAppear { recorder.sendWaiting() }
       .onChange(of: recorder.recording) { _, on in if on { page = 1 } }
+    }
+  }
+}
+
+// MARK: Connect (type the code in Inbox › Recordings › Watch)
+
+struct PairReply: Decodable { let pair: String?; let code: String?; let key: String?; let waiting: Bool? }
+
+struct ConnectView: View {
+  @State private var code = ""
+  @State private var note = "Getting a code…"
+
+  var body: some View {
+    VStack(spacing: 6) {
+      Text("Connect to Inbox").font(.footnote).foregroundStyle(.secondary)
+      if code.count == 6 {
+        Text(String(code.prefix(3)) + " " + String(code.suffix(3))).font(.system(size: 34, weight: .semibold, design: .rounded)).monospacedDigit()
+        Text("On your iPhone: Inbox › Recordings › Watch, type this code").font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.center)
+      } else {
+        Text(note).font(.footnote).multilineTextAlignment(.center)
+      }
+    }
+    .padding(.horizontal, 8)
+    .task { await run() }
+  }
+
+  func call(_ path: String, post: Bool) async -> PairReply? {
+    guard let url = URL(string: InboxLink.defaultServer + "/assistant/api" + path) else { return nil }
+    var r = URLRequest(url: url, timeoutInterval: 20); r.httpMethod = post ? "POST" : "GET"
+    guard let got = try? await URLSession.shared.data(for: r) else { return nil }
+    let (d, res) = got
+    if (res as? HTTPURLResponse)?.statusCode == 404 { return PairReply(pair: nil, code: nil, key: nil, waiting: false) }
+    return try? JSONDecoder().decode(PairReply.self, from: d)
+  }
+
+  func run() async {
+    var pair = ""
+    while !Task.isCancelled && !InboxLink.shared.ready {
+      if pair.isEmpty {
+        guard let p = await call("/desk/pair?kind=apple", post: true), let id = p.pair, let c = p.code else {
+          note = "No internet. Trying again…"; try? await Task.sleep(for: .seconds(5)); continue
+        }
+        pair = id; code = c
+      }
+      try? await Task.sleep(for: .seconds(3))
+      guard let s = await call("/desk/pair?pair=" + pair, post: false) else { continue }
+      if let k = s.key { InboxLink.shared.save(server: InboxLink.defaultServer, token: k); WKHaptic.success(); return }
+      if s.waiting != true { pair = ""; code = "" } // expired: new code
     }
   }
 }
