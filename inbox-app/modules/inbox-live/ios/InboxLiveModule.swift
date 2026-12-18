@@ -3,6 +3,7 @@
 import ActivityKit
 import ExpoModulesCore
 import Foundation
+import WatchConnectivity
 
 /// Must match ScoreAttributes in targets/score/index.swift (same name and fields): iOS pairs them by name.
 struct ScoreAttributes: ActivityAttributes {
@@ -23,6 +24,11 @@ public class InboxLiveModule: Module {
   public func definition() -> ModuleDefinition {
     Name("InboxLive")
     Events("onToken")
+
+    // Hands your server and sign-in to Inbox on Apple Watch (it keeps the latest; nothing to type on the watch).
+    Function("sendToWatch") { (server: String, token: String) in
+      WatchLink.shared.send(["server": server, "token": token])
+    }
 
     Function("supported") { () -> Bool in
       if #available(iOS 16.2, *) { return ActivityAuthorizationInfo().areActivitiesEnabled }
@@ -61,4 +67,27 @@ public class InboxLiveModule: Module {
       }
     }
   }
+}
+
+final class WatchLink: NSObject, WCSessionDelegate {
+  static let shared = WatchLink()
+  private var pending: [String: Any]?
+
+  func send(_ context: [String: Any]) {
+    guard WCSession.isSupported() else { return }
+    let s = WCSession.default
+    pending = context
+    if s.delegate == nil { s.delegate = self }
+    if s.activationState == .activated { flush(s) } else { s.activate() }
+  }
+
+  private func flush(_ s: WCSession) {
+    guard let c = pending, s.isPaired, s.isWatchAppInstalled else { return }
+    try? s.updateApplicationContext(c)
+  }
+
+  func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) { flush(session) }
+  func sessionWatchStateDidChange(_ session: WCSession) { flush(session) }
+  func sessionDidBecomeInactive(_ session: WCSession) {}
+  func sessionDidDeactivate(_ session: WCSession) { session.activate() }
 }

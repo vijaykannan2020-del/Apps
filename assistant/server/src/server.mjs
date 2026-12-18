@@ -13,9 +13,10 @@ import { getIcs, refreshIcs, single } from './ics.mjs';
 import { story } from './story.mjs';
 import { dropChat, readChats, takeChats } from './chats.mjs';
 import { deskRaw, deskRoutes, readDesk } from './desk.mjs';
+import { watchApi } from './watch.mjs';
 import { clip, httpErr, hash, local, parseWhen, validTz, clock } from './util.mjs';
 
-export const VERSION = 16;
+export const VERSION = 17;
 const SYNAPSE = process.env.SYNAPSE_URL || 'http://synapse:8008', PUSH = process.env.PUSH_URL || 'http://pushgw:8081/alert';
 
 const tokens = new Map();
@@ -152,6 +153,7 @@ export function makeApp(store, feed, auth = owner) {
       const u = new URL(req.url, 'http://x'); if (u.pathname === '/health' || u.pathname === '/assistant/api/health') return send(200, { ok: true, version: VERSION });
       const rp = u.pathname.replace(/^\/assistant\/api/, '');
       if (rp.startsWith('/desk/') && await deskRaw(store, req, res, rp, u.searchParams, async q => { const who = await auth(q); if (db().owner !== who) { db().owner = who; store.save(); } return who; }, () => setTimeout(() => jobs.desk().catch(() => {}), 300))) return;
+      if (rp.startsWith('/watch/')) return send(200, await watchApi(store, req, rp, u.searchParams, req.method === 'POST' ? await body(req) : {}, auth));
       const r = R[`${req.method} ${rp}`]; if (!r) return send(404, { error: 'Not found' });
       user = await auth(req); if (db().owner !== user) { db().owner = user; store.save(); }
       send(200, await r(req.method === 'POST' ? await body(req) : {}, u.searchParams));

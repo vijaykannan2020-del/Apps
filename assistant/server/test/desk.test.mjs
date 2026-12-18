@@ -58,3 +58,29 @@ test('a followed match: its score goes to the Lock Screen', async () => {
     assert.equal(sent.length, 1); assert.equal(sent[0].state.aScore, '120/2'); assert.equal(sent[0].state.aBat, true); assert.equal(sent[0].end, false);
   } finally { globalThis.fetch = old; s.flush(); a.server.close(); a.server.closeAllConnections(); }
 });
+
+test('watch: Today is today only; chats come from Synapse as you', async () => {
+  const s = new Store(dir()), a = makeApp(s, new Feed(s), auth); await new Promise(r => a.server.listen(0, r));
+  const b = `http://127.0.0.1:${a.server.address().port}/assistant/api`, old = globalThis.fetch, puts = [];
+  try {
+    s.addTask({ title: 'Send the LCA', need: 'do', kind: 'todo', area: 'work', due: new Date(Date.now() - 36e5).toISOString().slice(0, 16).replace('T', ' ') }, { type: 'you', label: 'You' });
+    s.addTask({ title: 'Next week thing', need: 'do', kind: 'todo', area: 'work', due: '2099-01-01 10:00' }, { type: 'you', label: 'You' });
+    const t = await (await old(b + '/watch/today', { headers: { Authorization: 'Bearer owner' } })).json();
+    assert.deepEqual(t.items.map(x => x.title), ['Send the LCA']);
+    globalThis.fetch = async (u, o) => {
+      u = String(u);
+      if (u.includes('/sync')) return new Response(JSON.stringify({ rooms: { join: { '!a:x': { timeline: { events: [{ type: 'm.room.message', content: { msgtype: 'm.text', body: 'Dinner at 8?' }, origin_server_ts: 5 }] }, state: { events: [{ type: 'm.room.name', content: { name: 'Sangi' } }] }, unread_notifications: { notification_count: 2 } } } } }));
+      if (u.includes('/whoami')) return new Response('{"user_id":"@me:x"}');
+      if (u.includes('/messages')) return new Response(JSON.stringify({ chunk: [{ event_id: '$2', sender: '@me:x', content: { msgtype: 'm.text', body: 'Yes' }, origin_server_ts: 6 }, { event_id: '$1', sender: '@s:x', content: { msgtype: 'm.audio', body: 'voice' }, origin_server_ts: 5 }], state: [{ type: 'm.room.member', state_key: '@s:x', content: { displayname: 'Sangi' } }] }));
+      if (u.includes('/send/')) { puts.push(JSON.parse(o.body)); return new Response('{"event_id":"$3"}'); }
+      return old(u, o);
+    };
+    const c = await (await old(b + '/watch/chats', { headers: { Authorization: 'Bearer owner' } })).json();
+    assert.deepEqual(c.chats, [{ id: '!a:x', name: 'Sangi', last: 'Dinner at 8?', at: 5, unread: 2 }]);
+    const m = await (await old(b + '/watch/chat?id=' + encodeURIComponent('!a:x'), { headers: { Authorization: 'Bearer owner' } })).json();
+    assert.deepEqual(m.messages.map(x => [x.who, x.text]), [['Sangi', '🎤 Voice message'], ['You', 'Yes']]);
+    assert.equal((await old(b + '/watch/send', { method: 'POST', headers: { Authorization: 'Bearer owner' }, body: JSON.stringify({ id: '!a:x', text: 'On my way' }) })).status, 200);
+    assert.deepEqual(puts, [{ msgtype: 'm.text', body: 'On my way' }]);
+    assert.equal((await old(b + '/watch/chats', { headers: { Authorization: 'Bearer nope' } })).status, 401);
+  } finally { globalThis.fetch = old; s.flush(); a.server.close(); a.server.closeAllConnections(); }
+});

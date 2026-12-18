@@ -25,6 +25,7 @@ import { Today } from './Today';
 import { Feed } from './Feed';
 import { Life } from './Life';
 import { Guard } from './Guard';
+import { syncWatch } from './live';
 
 const TABS: { k: HomeTab; label: string; sf: string; on: string; ion: IconName }[] = [
   { k: 'today', label: 'Today', sf: 'sun.max', on: 'sun.max.fill', ion: 'sunny-outline' }, { k: 'chats', label: 'Chats', sf: 'bubble.left.and.bubble.right', on: 'bubble.left.and.bubble.right.fill', ion: 'chatbubbles-outline' },
@@ -69,6 +70,7 @@ export function Home() {
   if (!seen.includes(tab)) setSeen([...seen, tab]); // a tab you have opened stays as you left it
   useAssistSync(phase === 'ok');
   useEffect(() => onShowChats(() => setHomeTab('chats')), []);
+  useEffect(() => { syncWatch(); }, []); // Inbox on Apple Watch signs in through the phone
   if (phase === 'no') return <Beside list={<Deck wide={wide} />} />;
   const waiting = waitingRooms('all').length, late = (data?.tasks || []).filter(isLate).length, badge = (k: HomeTab) => { const n = k === 'chats' ? waiting : k === 'today' ? late : 0; return n ? (n > 99 ? '99+' : String(n)) : undefined; };
   if (Platform.OS === 'ios') return (

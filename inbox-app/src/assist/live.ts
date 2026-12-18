@@ -2,6 +2,7 @@
 // The phone starts it; your server then sends each new score to it by push, so Inbox does not have to be open.
 import { Platform } from 'react-native';
 import { requireOptionalNativeModule } from 'expo';
+import { S } from '@/lib/matrix';
 import { call } from './store';
 
 type Side = { name: string; score: string; bat: boolean };
@@ -21,3 +22,6 @@ export async function follow(m: LiveMatch) {
 export async function unfollow(id: string) {
   await N?.stop(id); await call('/feed/unfollow', { id }).catch(() => {});
 }
+
+/** Give Inbox on Apple Watch your server and sign-in (it has no keyboard to sign in itself). */
+export function syncWatch() { try { if (S.server && S.token) N?.sendToWatch?.(S.server, S.token); } catch {} }
