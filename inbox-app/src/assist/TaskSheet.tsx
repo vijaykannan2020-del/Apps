@@ -1,6 +1,7 @@
 // One thing, opened: what it is and why, buttons that fit exactly this, and a box to ask or tell it anything about it.
 import { useEffect, useRef, useState } from 'react';
 import { View, Text, TextInput, Alert, Linking, Pressable } from 'react-native';
+import { router } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
@@ -103,7 +104,7 @@ export function TaskSheet({ id, onClose }: { id: string | null; onClose: () => v
         <TextInput value={text} onChangeText={setText} multiline placeholder="Ask or tell me about this" placeholderTextColor={t.soft} style={[input, { flex: 1, minHeight: 50, maxHeight: 140 }]} />
         <Press deep={0.88} onPress={() => say(text)} disabled={!text.trim() || !!busy} accessibilityRole="button" accessibilityLabel="Send" style={{ width: 50, height: 50, borderRadius: 25, backgroundColor: text.trim() ? t.ink : t.fill, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="arrow-up" size={22} color={text.trim() ? t.bg : t.soft} /></Press>
       </View>}
-      <Text style={{ color: t.soft, fontSize: 14, lineHeight: 20 }}>{task.from?.chat ? `From your chat with ${task.from.name}, ${dayName(task.from.sent).toLowerCase()}` : task.from ? `From an email by ${task.from.name}, ${dayName(task.from.sent).toLowerCase()}: “${task.from.subject}”` : task.source.label}</Text>
+      {task.source.type === 'desk' ? <Pressable onPress={() => task.source.rec && router.push({ pathname: '/recording/[id]', params: { id: task.source.rec } })} accessibilityRole="link"><Text style={{ color: t.soft, fontSize: 14, lineHeight: 20 }}>From your recording “{task.from?.subject || 'Desk recording'}” <Text style={{ color: t.ink, fontWeight: '600' }}>Open the summary</Text></Text></Pressable> : <Text style={{ color: t.soft, fontSize: 14, lineHeight: 20 }}>{task.from?.chat ? `From your chat with ${task.from.name}, ${dayName(task.from.sent).toLowerCase()}` : task.from ? `From an email by ${task.from.name}, ${dayName(task.from.sent).toLowerCase()}: “${task.from.subject}”` : task.source.label}</Text>}
     </Body>
   );
 }

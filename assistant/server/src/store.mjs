@@ -72,7 +72,7 @@ export class Store {
     if (t.until) return t.until; if (t.need === 'know') return (t.due && t.due > t.created ? t.due : t.created) + 3 * 864e5; const day = d => parseWhen(local(d, this.tz).date + 'T23:59', this.tz);
     if (t.kind === 'event') return t.due ? (t.allDay ? day(t.due) : t.due + 3 * 36e5) : t.created + 14 * 864e5;
     if (t.kind === 'bill') return t.due ? t.due + 14 * 864e5 : t.created + 30 * 864e5;
-    if (t.source.type === 'gmail' || t.source.type === 'chat') return t.due ? day(t.due) : (t.mail?.at || t.created) + 10 * 864e5; return Infinity;
+    if (t.source.type === 'gmail' || t.source.type === 'chat' || t.source.type === 'desk') return t.due ? day(t.due) : (t.mail?.at || t.created) + 10 * 864e5; return Infinity;
   }
   /** Things whose time has passed leave Today by themselves and go to History. */
   tidy(now = Date.now()) { let n = 0; for (const t of this.db.tasks) if (t.status === 'open' && this.overAt(t) < now) { t.status = 'past'; t.doneAt = now; n++; } if (n) this.save(); return n; }

@@ -1,6 +1,6 @@
-# Inbox assistant: Node + the Claude Code CLI (used with no tools, only to think and write).
+# Inbox assistant: Node + ffmpeg (desk recordings) + the Claude Code CLI (used with no tools, only to think and write).
 FROM node:22-bookworm-slim
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates tini && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates tini ffmpeg && rm -rf /var/lib/apt/lists/*
 ARG AGENTS_REFRESH=0
 RUN npm install -g @anthropic-ai/claude-code && npm cache clean --force
 WORKDIR /app

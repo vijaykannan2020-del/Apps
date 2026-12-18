@@ -12,9 +12,10 @@ import { accounts, fetchMail, readMail, testGmail } from './mail.mjs';
 import { getIcs, refreshIcs, single } from './ics.mjs';
 import { story } from './story.mjs';
 import { dropChat, readChats, takeChats } from './chats.mjs';
+import { deskRaw, deskRoutes, readDesk } from './desk.mjs';
 import { clip, httpErr, hash, local, parseWhen, validTz, clock } from './util.mjs';
 
-export const VERSION = 14;
+export const VERSION = 15;
 const SYNAPSE = process.env.SYNAPSE_URL || 'http://synapse:8008', PUSH = process.env.PUSH_URL || 'http://pushgw:8081/alert';
 
 const tokens = new Map();
@@ -96,6 +97,8 @@ export function makeApp(store, feed, auth = owner) {
       s.topics.push({ id, name }); store.save(); feed.refresh().then(() => { feed.last = 0; return feed.refresh(); }).catch(() => {}); return state(); },
     'POST /topics/set': b => { const s = db().settings, id = String(b.id || ''); if (!feed.topicList().some(t => t.id === id)) throw httpErr(404, 'No such topic.'); const off = new Set(s.off || []); b.on === false ? off.add(id) : off.delete(id); if (feed.topicList().every(t => off.has(t.id))) throw httpErr(400, 'Keep at least one topic on.'); s.off = [...off]; store.save(); feed.pages = {}; if (b.on !== false) feed.refresh().catch(() => {}); return state(); },
     'POST /topics/remove': b => { const s = db().settings, id = String(b.id || ''); s.topics = (s.topics || []).filter(t => t.id !== id); s.off = (s.off || []).filter(x => x !== id); s.feeds = (s.feeds || []).filter(f => f.topic !== id); feed.items = feed.items.filter(i => i.topic !== id); delete db().feed.topics[id]; feed.pages = {}; feed.save(); store.save(); return state(); },
+    // Desk recordings (watch or phone): the summary and what you must do land on Today.
+    ...deskRoutes(store, () => setTimeout(() => jobs.desk().catch(() => {}), 300)),
     'POST /forget-all': () => { store.wipe(); store.setSecrets({ gmails: null, ics: null }); db().settings.ics = []; feed.briefs = {}; feed.digests = {}; feed.save(); return state(); },
   };
   let user = null; const jobs = {
@@ -103,6 +106,7 @@ export function makeApp(store, feed, auth = owner) {
       if (!db().settings.sees.gmail || jobs.m) return; jobs.m = true; let again = false;
       try { for (const g of accounts(store)) { const m = store.box(g.user), first = !m.uid; try { const add = await readMail(store, await fetchMail(store, g, m), m); m.error = ''; m.lastRun = Date.now(); if (m.more) { again = true; delete m.more; } const soon = add.filter(t => t.due); if (add.length) await alert(first ? `I found ${add.length} things in your email` : add[0].title, first ? 'Open Today to check them.' : add[0].ask || `${soon[0] ? when(soon[0]) + ' · ' : ''}${add[0].about || 'From your email'}`); } catch (e) { m.error = clip(e.authenticationFailed ? 'Gmail needs a new app password.' : e.message, 120); } store.save(); } } finally { jobs.m = false; } if (again) setTimeout(() => jobs.mail().catch(() => {}), 4e3).unref?.(); // more is waiting: go on, a part at a time
     },
+    async desk() { if (jobs.d) return; jobs.d = true; try { for (let i = 0; i < 5; i++) if (!(await readDesk(store, (t, x) => alert(t, x, true)))) break; } finally { jobs.d = false; } },
     async chats() { if (jobs.c) return; jobs.c = true; try { for (let i = 0; i < 6 && db().chatq.length; i++) await readChats(store); } finally { jobs.c = false; } },
     async due() { const now = Date.now(); store.tidy(now);
       // the moment to turn to something has come: say so once. Not for what was already urgent when it arrived, and not on top of its own reminder, step or start
@@ -128,7 +132,9 @@ export function makeApp(store, feed, auth = owner) {
     const send = (c, o) => { res.writeHead(c, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
     try {
       const u = new URL(req.url, 'http://x'); if (u.pathname === '/health' || u.pathname === '/assistant/api/health') return send(200, { ok: true, version: VERSION });
-      const r = R[`${req.method} ${u.pathname.replace(/^\/assistant\/api/, '')}`]; if (!r) return send(404, { error: 'Not found' });
+      const rp = u.pathname.replace(/^\/assistant\/api/, '');
+      if (rp.startsWith('/desk/') && await deskRaw(store, req, res, rp, u.searchParams, async q => { const who = await auth(q); if (db().owner !== who) { db().owner = who; store.save(); } return who; }, () => setTimeout(() => jobs.desk().catch(() => {}), 300))) return;
+      const r = R[`${req.method} ${rp}`]; if (!r) return send(404, { error: 'Not found' });
       user = await auth(req); if (db().owner !== user) { db().owner = user; store.save(); }
       send(200, await r(req.method === 'POST' ? await body(req) : {}, u.searchParams));
     } catch (e) { if (!e.status) console.error(req.method, req.url.split('?')[0], e.message); if (!res.headersSent) send(e.status || 500, { error: e.status ? e.message : 'Something went wrong on the server. Try again.' }); }
@@ -142,7 +148,7 @@ if (process.argv[1] === new URL(import.meta.url).pathname) {
   const run = (n, f) => Promise.resolve().then(f).catch(e => console.error('job', n, clip(e.message, 200)));
   const every = (ms, n, f) => { setInterval(() => run(n, f), ms); };
   setTimeout(() => run('news', jobs.news), 3e3); setTimeout(() => run('mail', jobs.mail), 2e4); setTimeout(() => run('ics', () => refreshIcs(store)), 1e4);
-  every(6e4, 'due', jobs.due); every(6e4, 'steps', jobs.steps); every(6e4, 'leave', jobs.leave); every(2 * 6e4, 'think', jobs.think); every(30 * 6e4, 'news', jobs.news); every(8 * 6e4, 'feeds', () => feed.refresh()); every(10 * 6e4, 'mail', jobs.mail); every(3 * 6e4, 'chats', jobs.chats); every(30 * 6e4, 'ics', () => refreshIcs(store));
+  every(6e4, 'due', jobs.due); every(6e4, 'desk', jobs.desk); every(6e4, 'steps', jobs.steps); every(6e4, 'leave', jobs.leave); every(2 * 6e4, 'think', jobs.think); every(30 * 6e4, 'news', jobs.news); every(8 * 6e4, 'feeds', () => feed.refresh()); every(10 * 6e4, 'mail', jobs.mail); every(3 * 6e4, 'chats', jobs.chats); every(30 * 6e4, 'ics', () => refreshIcs(store));
   every(6e4, 'clock', async () => { const l = local(Date.now(), store.tz), d = store.db; if (d.fadeDay !== l.date) { d.fadeDay = l.date; feed.fade(); } for (const [k, at] of [['bm', 435], ['be', 1110]]) if (l.min >= at && l.min < at + 90 && d['r' + k] !== l.date) { d['r' + k] = l.date; store.save(); await jobs.brief(k === 'be'); } for (const [k, at] of [['am', 390], ['pm', 960]]) if (l.min >= at && l.min < at + 120 && d['r' + k] !== l.date) { d['r' + k] = l.date; store.save(); await jobs.reflect(); } });
   for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { store.flush(); process.exit(0); });
   process.on('unhandledRejection', e => console.error('unhandled', clip(e?.message, 200)));

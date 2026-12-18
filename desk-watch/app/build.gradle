@@ -1,0 +1,16 @@
+plugins { id 'com.android.application' }
+def serverUrl = project.findProperty('serverUrl') ?: 'https://vijayinbox.duckdns.org/assistant/api'
+android {
+    namespace 'com.vijay.deskrecorder'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.vijay.deskrecorder'
+        minSdk 30
+        targetSdk 34
+        versionCode 1
+        versionName '0.1'
+        buildConfigField 'String', 'SERVER_URL', "\"${serverUrl}\""
+    }
+    buildFeatures { buildConfig true }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
