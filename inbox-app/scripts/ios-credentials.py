@@ -26,7 +26,8 @@ def api(method, path, body=None):
         raise SystemExit(1)
 
 NSE = BUNDLE + '.NotificationService'   # notification extension (profile photos in notifications)
-TARGETS = {'Inbox': ('profile.mobileprovision', BUNDLE), 'NotificationService': ('nse.mobileprovision', NSE)}
+SCORE = BUNDLE + '.score'                # Live Activity extension (cricket score on the Lock Screen)
+TARGETS = {'Inbox': ('profile.mobileprovision', BUNDLE), 'NotificationService': ('nse.mobileprovision', NSE), 'score': ('score.mobileprovision', SCORE)}
 
 def write_credentials_json(pw):
     cert = {'path': f'{OUT}/dist.p12', 'password': pw}
@@ -64,7 +65,7 @@ def has_comm():
 COMM = has_comm()
 print(f"INBOX_COMM={'1' if COMM else '0'}")
 print('Communication Notifications:', 'on ✓' if COMM else 'off (tick it on developer.apple.com → Identifiers → Inbox to get photos in notifications)')
-VERSION = 'v3-comm' if COMM else 'v3'  # changes when targets/capabilities change → new profiles, same certificate
+VERSION = 'v4-comm' if COMM else 'v4'  # changes when targets/capabilities change → new profiles, same certificate
 
 cert_id = pw = None
 if os.path.exists(ENC):
@@ -89,6 +90,7 @@ if os.path.exists(ENC):
 # 1. App IDs + capabilities
 main_id = bundle_id(BUNDLE, 'Inbox')
 nse_id = bundle_id(NSE, 'Inbox Notifications')
+score_id = bundle_id(SCORE, 'Inbox Score')
 capability(main_id, 'PUSH_NOTIFICATIONS')
 
 # 2. Distribution certificate (only when there's no usable saved one)
@@ -105,7 +107,7 @@ if not cert_id:
 
 # 3. App Store provisioning profiles (one per target; made after the capabilities so they include them)
 for target, (fname, ident) in TARGETS.items():
-    bid = main_id if ident == BUNDLE else nse_id
+    bid = {BUNDLE: main_id, NSE: nse_id, SCORE: score_id}[ident]
     prof = api('POST', '/v1/profiles', {'data': {'type': 'profiles', 'attributes': {'name': f'{target} App Store {int(time.time())}', 'profileType': 'IOS_APP_STORE'},
         'relationships': {'bundleId': {'data': {'type': 'bundleIds', 'id': bid}}, 'certificates': {'data': [{'type': 'certificates', 'id': cert_id}]}}}})['data']
     open(f'{OUT}/{fname}', 'wb').write(base64.b64decode(prof['attributes']['profileContent']))

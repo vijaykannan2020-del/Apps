@@ -45,3 +45,16 @@ test('speaker turns from Sarvam', () => {
   assert.deepEqual(turnsFrom({ diarized_transcript: { entries: [{ speaker_id: 'speaker_1', transcript: 'Hi', start_time_seconds: 0 }, { speaker_id: 'speaker_1', transcript: 'there', start_time_seconds: 1 }, { speaker_id: 'speaker_2', transcript: 'Yes', start_time_seconds: 3 }] } }),
     [{ who: 'Speaker 1', s: 0, text: 'Hi there' }, { who: 'Speaker 2', s: 3, text: 'Yes' }]);
 });
+
+test('a followed match: its score goes to the Lock Screen', async () => {
+  const s = new Store(dir()), a = makeApp(s, new Feed(s), auth); await new Promise(r => a.server.listen(0, r));
+  const b = `http://127.0.0.1:${a.server.address().port}/assistant/api`, old = globalThis.fetch, sent = [];
+  let feed = '<rss><channel><item><title>India 120/2 * v Australia 250/10</title><guid>http://www.cricinfo.com/ci/engine/match/123.html</guid></item></channel></rss>';
+  try {
+    const r = await old(b + '/feed/follow', { method: 'POST', headers: { Authorization: 'Bearer owner' }, body: JSON.stringify({ id: '123', token: 'ab'.repeat(32) }) }); assert.equal(r.status, 200);
+    globalThis.fetch = async (u, o) => { if (String(u).includes('cricinfo')) return new Response(feed); if (String(u).endsWith('/live')) { sent.push(JSON.parse(o.body)); return new Response('{"status":200}'); } return old(u, o); };
+    const { scores } = await import('../src/scores.mjs'); void scores;
+    await new Promise(r => setTimeout(r, 400)); // the follow call starts one run
+    assert.equal(sent.length, 1); assert.equal(sent[0].state.aScore, '120/2'); assert.equal(sent[0].state.aBat, true); assert.equal(sent[0].end, false);
+  } finally { globalThis.fetch = old; s.flush(); a.server.close(); a.server.closeAllConnections(); }
+});

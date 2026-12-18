@@ -7,7 +7,7 @@
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
-    "runtimeVersion": "7",
+    "runtimeVersion": "8",
     "ios": {
       "supportsTablet": true,
       "requireFullScreen": false,
@@ -23,8 +23,10 @@
         ],
         "NSMicrophoneUsageDescription": "Inbox uses the microphone for voice messages and calls.",
         "ITSAppUsesNonExemptEncryption": false,
-        "NSLocalNetworkUsageDescription": "Inbox uses your local network to connect calls directly when you and the other person are on the same Wi-Fi, for the best call quality."
-      }
+        "NSLocalNetworkUsageDescription": "Inbox uses your local network to connect calls directly when you and the other person are on the same Wi-Fi, for the best call quality.",
+        "NSSupportsLiveActivities": true
+      },
+      "appleTeamId": "95A592GEVD"
     },
     "android": {
       "package": "com.vijaykannan.myinbox",
@@ -74,7 +76,8 @@
       ],
       "./plugins/withInboxVoip",
       "./plugins/withNotificationService",
-      "expo-web-browser"
+      "expo-web-browser",
+      "@bacons/apple-targets"
     ],
     "experiments": {
       "typedRoutes": false
@@ -88,6 +91,11 @@
                 {
                   "targetName": "NotificationService",
                   "bundleIdentifier": "com.vijaykannan.myinbox.NotificationService",
+                  "entitlements": {}
+                },
+                {
+                  "targetName": "score",
+                  "bundleIdentifier": "com.vijaykannan.myinbox.score",
                   "entitlements": {}
                 }
               ]

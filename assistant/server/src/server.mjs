@@ -15,7 +15,7 @@ import { dropChat, readChats, takeChats } from './chats.mjs';
 import { deskRaw, deskRoutes, readDesk } from './desk.mjs';
 import { clip, httpErr, hash, local, parseWhen, validTz, clock } from './util.mjs';
 
-export const VERSION = 15;
+export const VERSION = 16;
 const SYNAPSE = process.env.SYNAPSE_URL || 'http://synapse:8008', PUSH = process.env.PUSH_URL || 'http://pushgw:8081/alert';
 
 const tokens = new Map();
@@ -74,6 +74,9 @@ export function makeApp(store, feed, auth = owner) {
     'GET /feed': (b, q) => feed.list({ topic: feed.topics()[q.get('topic')] ? q.get('topic') : undefined, skip: Math.max(0, +q.get('skip') || 0), n: 20 }),
     'GET /feed/new': (b, q) => { if (Date.now() - (feed.last || 0) > 5 * 6e4) feed.refresh().catch(() => {}); return { n: feed.fresh(+q.get('since') || 0, feed.topics()[q.get('topic')] ? q.get('topic') : undefined), updated: feed.last || 0 }; },
     'GET /feed/scores': () => (feed.topics().cricket ? scores() : { at: 0, list: [] }),
+    // Follow a match on the Lock Screen: the phone gives the Live Activity's push token, jobs.live sends each new score.
+    'POST /feed/follow': b => { const id = clip(b.id, 40), token = String(b.token || ''); if (!id || !/^[0-9a-f]{32,200}$/i.test(token)) throw httpErr(400, 'Bad request.'); const f = (db().follow ||= {}); f[id] = { token, sandbox: !!b.sandbox, last: f[id]?.token === token ? f[id].last : '', seen: Date.now(), changed: Date.now() }; store.save(); setTimeout(() => jobs.live().catch(() => {}), 300); return { ok: true }; },
+    'POST /feed/unfollow': b => { if (db().follow) delete db().follow[String(b.id || '')]; store.save(); return { ok: true }; },
     'GET /feed/story': (b, q) => story(store, feed, q.get('id')),
     'POST /feed/signal': b => { feed.signal(b.id, b.act); return { ok: true, mix: feed.mix() }; },
     'POST /feed/refresh': async () => { if (Date.now() - (feed.last || 0) > 6e4) await feed.refresh(); return feed.list({}); },
@@ -107,6 +110,21 @@ export function makeApp(store, feed, auth = owner) {
       try { for (const g of accounts(store)) { const m = store.box(g.user), first = !m.uid; try { const add = await readMail(store, await fetchMail(store, g, m), m); m.error = ''; m.lastRun = Date.now(); if (m.more) { again = true; delete m.more; } const soon = add.filter(t => t.due); if (add.length) await alert(first ? `I found ${add.length} things in your email` : add[0].title, first ? 'Open Today to check them.' : add[0].ask || `${soon[0] ? when(soon[0]) + ' · ' : ''}${add[0].about || 'From your email'}`); } catch (e) { m.error = clip(e.authenticationFailed ? 'Gmail needs a new app password.' : e.message, 120); } store.save(); } } finally { jobs.m = false; } if (again) setTimeout(() => jobs.mail().catch(() => {}), 4e3).unref?.(); // more is waiting: go on, a part at a time
     },
     async desk() { if (jobs.d) return; jobs.d = true; try { for (let i = 0; i < 5; i++) if (!(await readDesk(store, (t, x) => alert(t, x, true)))) break; } finally { jobs.d = false; } },
+    async live() { // each followed match: send the score when it changes; end it when the match is gone or has stood still for 6 hours
+      const f = db().follow || {}; if (!Object.keys(f).length || jobs.l) return; jobs.l = true;
+      try {
+        const { list } = await scores(), now = Date.now(), wk = s => +(String(s || '').split('&').pop().match(/\/(\d+)/)?.[1] || 0);
+        for (const [id, x] of Object.entries(f)) {
+          const m = list.find(y => y.id === id), state = m ? { aName: m.a.name, aScore: m.a.score, aBat: m.a.bat, bName: m.b.name, bScore: m.b.score, bBat: m.b.bat, live: m.live, note: '' } : null;
+          if (m) x.seen = now; const gone = (!m && now - x.seen > 20 * 6e4) || now - x.changed > 6 * 36e5;
+          const key = state ? JSON.stringify(state) : x.last; if (!gone && (!state || key === x.last)) continue;
+          const last = x.last ? JSON.parse(x.last) : null, out = gone ? { ...(state || last || {}), live: false } : state, urgent = !!(state && last && (wk(state.aScore) > wk(last.aScore) || wk(state.bScore) > wk(last.bScore)));
+          if (!out?.aName) { delete f[id]; continue; }
+          const r = await fetch(PUSH.replace(/\/alert$/, '/live'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: x.token, sandbox: x.sandbox, state: out, end: gone, urgent }), signal: AbortSignal.timeout(1e4) }).then(r => r.json()).catch(() => ({}));
+          if (gone || r.status === 410 || /BadDeviceToken|Unregistered|ExpiredToken/.test(r.reason || '')) delete f[id]; else { x.last = key; x.changed = now; }
+        }
+      } finally { jobs.l = false; store.save(); }
+    },
     async chats() { if (jobs.c) return; jobs.c = true; try { for (let i = 0; i < 6 && db().chatq.length; i++) await readChats(store); } finally { jobs.c = false; } },
     async due() { const now = Date.now(); store.tidy(now);
       // the moment to turn to something has come: say so once. Not for what was already urgent when it arrived, and not on top of its own reminder, step or start
@@ -148,7 +166,7 @@ if (process.argv[1] === new URL(import.meta.url).pathname) {
   const run = (n, f) => Promise.resolve().then(f).catch(e => console.error('job', n, clip(e.message, 200)));
   const every = (ms, n, f) => { setInterval(() => run(n, f), ms); };
   setTimeout(() => run('news', jobs.news), 3e3); setTimeout(() => run('mail', jobs.mail), 2e4); setTimeout(() => run('ics', () => refreshIcs(store)), 1e4);
-  every(6e4, 'due', jobs.due); every(6e4, 'desk', jobs.desk); every(6e4, 'steps', jobs.steps); every(6e4, 'leave', jobs.leave); every(2 * 6e4, 'think', jobs.think); every(30 * 6e4, 'news', jobs.news); every(8 * 6e4, 'feeds', () => feed.refresh()); every(10 * 6e4, 'mail', jobs.mail); every(3 * 6e4, 'chats', jobs.chats); every(30 * 6e4, 'ics', () => refreshIcs(store));
+  every(6e4, 'due', jobs.due); every(6e4, 'desk', jobs.desk); every(6e4, 'live', jobs.live); every(6e4, 'steps', jobs.steps); every(6e4, 'leave', jobs.leave); every(2 * 6e4, 'think', jobs.think); every(30 * 6e4, 'news', jobs.news); every(8 * 6e4, 'feeds', () => feed.refresh()); every(10 * 6e4, 'mail', jobs.mail); every(3 * 6e4, 'chats', jobs.chats); every(30 * 6e4, 'ics', () => refreshIcs(store));
   every(6e4, 'clock', async () => { const l = local(Date.now(), store.tz), d = store.db; if (d.fadeDay !== l.date) { d.fadeDay = l.date; feed.fade(); } for (const [k, at] of [['bm', 435], ['be', 1110]]) if (l.min >= at && l.min < at + 90 && d['r' + k] !== l.date) { d['r' + k] = l.date; store.save(); await jobs.brief(k === 'be'); } for (const [k, at] of [['am', 390], ['pm', 960]]) if (l.min >= at && l.min < at + 120 && d['r' + k] !== l.date) { d['r' + k] = l.date; store.save(); await jobs.reflect(); } });
   for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { store.flush(); process.exit(0); });
   process.on('unhandledRejection', e => console.error('unhandled', clip(e?.message, 200)));

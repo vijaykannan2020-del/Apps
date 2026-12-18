@@ -1,6 +1,6 @@
 // News with photos, no end to the scroll. What you open, read to the end, or mark "less" changes the mix.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, Pressable, FlatList, ScrollView, RefreshControl, Linking, ActivityIndicator, Share, AppState } from 'react-native';
+import { View, Text, Pressable, FlatList, ScrollView, RefreshControl, Linking, ActivityIndicator, Share, AppState, Alert } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeInUp, FadeOutUp, useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
@@ -10,6 +10,7 @@ import { openStory, useSides, useWide } from '@/lib/layout';
 import { FloatMenu } from './FloatMenu';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, FONT_TITLE, Theme } from '@/lib/theme';
+import { canFollow, follow, following, unfollow } from './live';
 import { call, errText, Story, Topic, useAssist } from './store';
 import { ago, Btn, Card, Chip, Head, Note, TOPIC, topicColor, topicsOn, TopFade } from './bits';
 
@@ -50,6 +51,16 @@ export const signal = (id: string, act: string) => { call('/feed/signal', { id, 
 /** The story with this id from the feed on screen, and the one after it. */
 export function storyAt(id: string) { const a = kept?.items || [], i = a.findIndex(x => x.id === id); return { s: i < 0 ? undefined : a[i], next: i < 0 ? undefined : a[i + 1] }; }
 type Side = { name: string; score: string; bat: boolean }; type Match = { id: string; a: Side; b: Side; live: boolean; link: string };
+/** Tap a score: follow it on the Lock Screen (Live Activity), stop following, or open the full page. */
+function matchMenu(m: Match) {
+  const on = following().includes(m.id), can = canFollow();
+  const opts: { text: string; style?: 'cancel' | 'destructive'; onPress?: () => void }[] = [];
+  if (on) opts.push({ text: 'Stop showing on Lock Screen', style: 'destructive', onPress: () => { unfollow(m.id).catch(() => {}); } });
+  else if (can) opts.push({ text: 'Show live on Lock Screen', onPress: () => { follow(m).catch(e => Alert.alert('Could not start', e?.message || 'Try again.')); } });
+  if (m.link) opts.push({ text: 'Open full scorecard', onPress: () => { Linking.openURL(m.link).catch(() => {}); } });
+  opts.push({ text: 'Cancel', style: 'cancel' });
+  Alert.alert(`${m.a.name} v ${m.b.name}`, [m.a.score && `${m.a.name} ${m.a.score}`, m.b.score && `${m.b.name} ${m.b.score}`].filter(Boolean).join('\n') || 'Not started yet', opts);
+}
 /** Live cricket scores, the big matches only. Looks again every minute while you are on the feed. */
 function Scores({ on }: { on: boolean }) {
   const t = useTheme(), [list, setList] = useState<Match[]>([]);
@@ -58,7 +69,7 @@ function Scores({ on }: { on: boolean }) {
   const row = (x: Side, lead: boolean) => <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text numberOfLines={1} style={{ flex: 1, color: t.ink, fontSize: 15, fontWeight: x.bat || lead ? '700' : '500' }}>{x.name}{x.bat ? '  •' : ''}</Text><Text style={{ color: x.score ? t.ink : t.soft, fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{x.score || '–'}</Text></View>;
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 10, gap: 10 }}>{list.map(m => (
-      <Pressable key={m.id} disabled={!m.link} onPress={() => Linking.openURL(m.link).catch(() => {})} accessibilityRole="button" accessibilityLabel={`${m.a.name} ${m.a.score} against ${m.b.name} ${m.b.score}`} style={{ width: 236, backgroundColor: t.surface, borderRadius: 22, paddingHorizontal: 14, paddingVertical: 12, gap: 6 }}>
+      <Pressable key={m.id} onPress={() => matchMenu(m)} accessibilityRole="button" accessibilityLabel={`${m.a.name} ${m.a.score} against ${m.b.name} ${m.b.score}`} style={{ width: 236, backgroundColor: t.surface, borderRadius: 22, paddingHorizontal: 14, paddingVertical: 12, gap: 6 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>{m.live && <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: t.red }} />}<Text style={{ color: m.live ? t.red : t.soft, fontSize: 12, fontWeight: '700', letterSpacing: 0.4 }}>{m.live ? 'LIVE' : 'NOT STARTED'}</Text></View>
         {row(m.a, false)}{row(m.b, false)}
       </Pressable>))}</ScrollView>

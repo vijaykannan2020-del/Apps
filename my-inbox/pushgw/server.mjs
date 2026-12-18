@@ -54,7 +54,7 @@ function apnsSession(sandbox) {
   if (!s || s.closed || s.destroyed) { s = http2.connect(host); s.on('error', () => {}); s.on('goaway', () => s.close()); apnsSessions[host] = s; }
   return s;
 }
-function apnsSend(token, payload, { voip = false, sandbox = false, collapse } = {}) {
+function apnsSend(token, payload, { voip = false, live = false, sandbox = false, collapse } = {}) {
   return new Promise(resolve => {
     if (!apns) return resolve({ status: 0, reason: 'not configured' });
     let req;
@@ -62,9 +62,9 @@ function apnsSend(token, payload, { voip = false, sandbox = false, collapse } = 
       req = apnsSession(sandbox).request({
         ':method': 'POST', ':path': `/3/device/${token}`,
         authorization: `bearer ${apnsToken()}`,
-        'apns-topic': voip ? IOS_APP + '.voip' : IOS_APP,
-        'apns-push-type': voip ? 'voip' : 'alert',
-        'apns-priority': '10', 'apns-expiration': voip ? '0' : String(Math.floor(Date.now() / 1000) + 86400),
+        'apns-topic': voip ? IOS_APP + '.voip' : live ? IOS_APP + '.push-type.liveactivity' : IOS_APP,
+        'apns-push-type': voip ? 'voip' : live ? 'liveactivity' : 'alert',
+        'apns-priority': live && !live.urgent ? '5' : '10', 'apns-expiration': voip ? '0' : String(Math.floor(Date.now() / 1000) + (live ? 600 : 86400)),
         ...(collapse ? { 'apns-collapse-id': collapse.slice(0, 64) } : {}),
         'content-type': 'application/json',
       });
@@ -506,6 +506,15 @@ http.createServer(async (req, res) => {
 // points to it, so nobody outside can send you alerts. Goes to the iPhones signed in as that user.
 http.createServer(async (req, res) => {
   try {
+    // A live cricket score for the Lock Screen (assistant/server sends each new score; the token comes from the phone).
+    if (req.method === 'POST' && req.url === '/live') {
+      const b = await readJson(req, 8192), token = String(b.token || '');
+      if (!/^[0-9a-f]{32,200}$/i.test(token) || !b.state || typeof b.state !== 'object') return send(res, 400, {});
+      const now = Math.floor(Date.now() / 1000), aps = { timestamp: now, event: b.end ? 'end' : 'update', 'content-state': b.state, 'stale-date': now + 30 * 60 };
+      if (b.end) aps['dismissal-date'] = now + 2 * 3600;
+      const r = await apnsSend(token, { aps }, { live: { urgent: !!b.urgent }, sandbox: !!b.sandbox });
+      return send(res, 200, { status: r.status, reason: r.reason || '' });
+    }
     if (req.method !== 'POST' || req.url !== '/alert') return send(res, 404, {});
     const b = await readJson(req, 8192), title = String(b.title || '').slice(0, 120), text = String(b.body || '').slice(0, 200); let sent = 0;
     if (apns && title) for (const [tok, d] of Object.entries(watch.devices)) {
