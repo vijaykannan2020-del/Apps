@@ -27,6 +27,7 @@ struct InboxWatchApp: App {
       .environmentObject(link)
       .environmentObject(recorder)
       .onAppear { recorder.sendWaiting() }
+      .onOpenURL { url in if url.host == "record" { recorder.toggle() } } // watch-face Record button
       .onChange(of: recorder.recording) { _, on in if on { page = 1 } }
     }
   }

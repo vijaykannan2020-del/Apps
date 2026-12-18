@@ -102,6 +102,11 @@
                   "targetName": "watch",
                   "bundleIdentifier": "com.vijaykannan.myinbox.watchkitapp",
                   "entitlements": {}
+                },
+                {
+                  "targetName": "watchcontrol",
+                  "bundleIdentifier": "com.vijaykannan.myinbox.watchkitapp.control",
+                  "entitlements": {}
                 }
               ]
             }
