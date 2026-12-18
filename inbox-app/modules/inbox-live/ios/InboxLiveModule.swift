@@ -34,7 +34,7 @@ public class InboxLiveModule: Module {
       return []
     }
 
-    AsyncFunction("start") { (matchId: String, s: [String: Any]) throws -> Void in
+    AsyncFunction("start") { (matchId: String, s: [String: Any]) async throws -> Void in
       guard #available(iOS 16.2, *) else { throw Exception(name: "Old", description: "Needs iOS 16.2 or later") }
       for old in Activity<ScoreAttributes>.activities where old.attributes.matchId == matchId {
         await old.end(nil, dismissalPolicy: .immediate)
@@ -54,7 +54,7 @@ public class InboxLiveModule: Module {
       }
     }
 
-    AsyncFunction("stop") { (matchId: String) -> Void in
+    AsyncFunction("stop") { (matchId: String) async -> Void in
       guard #available(iOS 16.2, *) else { return }
       for a in Activity<ScoreAttributes>.activities where a.attributes.matchId == matchId {
         await a.end(nil, dismissalPolicy: .immediate)
