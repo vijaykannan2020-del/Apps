@@ -76,7 +76,7 @@ public class MainActivity extends Activity {
 
     private void buzz() {
         Vibrator v = getSystemService(Vibrator.class);
-        if (v != null) v.vibrate(VibrationEffect.createOneShot(40, VibrationEffect.DEFAULT_AMPLITUDE));
+        try { if (v != null) v.vibrate(VibrationEffect.createOneShot(40, VibrationEffect.DEFAULT_AMPLITUDE)); } catch (Exception ignored) { } // a buzz is never worth a crash
     }
 
     /** One screen: a big record button, a smooth minute ring and a timer. */
