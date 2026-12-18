@@ -10,7 +10,7 @@ import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, 
 import { api, S } from '@/lib/matrix';
 import { openTask } from '@/lib/layout';
 import { useTheme, FONT_TITLE } from '@/lib/theme';
-import { Btn, Card, dayName, Note, Title } from './bits';
+import { Btn, Card, dayName, Head, Note, Title } from './bits';
 import { Press } from './motion';
 import { useAssist } from './store';
 
@@ -77,14 +77,15 @@ function Status({ r }: { r: Rec }) {
   return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><ActivityIndicator size="small" color={t.soft} /><Text style={{ color: t.soft, fontSize: 13 }}>{r.status === 'reading' ? 'Listening and writing the summary…' : r.error ? `Will try again · ${r.error}` : 'Waiting its turn…'}</Text></View>;
 }
 
-export function DeskPage() {
+export function DeskPage({ tab }: { tab?: boolean } = {}) {
   const t = useTheme(), ins = useSafeAreaInsets(), { v, setV, err, busy, load } = useDesk();
   const [code, setCode] = useState(''), [key, setKey] = useState(''), [saving, setSaving] = useState('');
   const list = v?.recordings || [];
   async function send(what: string, path: string, body: object) { setSaving(what); try { setV(await api('POST', P + path, body)); return true; } catch (e: any) { Alert.alert('Not done', errOf(e)); return false; } finally { setSaving(''); } }
   return (
-    <ScrollView contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={busy && !!v} onRefresh={load} />}
-      style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ paddingLeft: 16 + ins.left, paddingRight: 16 + ins.right, paddingBottom: 48, gap: 12, width: '100%', maxWidth: 680, alignSelf: 'center' }}>
+    <ScrollView contentInsetAdjustmentBehavior={tab ? 'never' : 'automatic'} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={busy && !!v} onRefresh={load} />}
+      style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ paddingLeft: 16 + ins.left, paddingRight: 16 + ins.right, paddingBottom: tab ? 120 : 48, gap: 12, width: '100%', maxWidth: 680, alignSelf: 'center' }}>
+      {tab && <Head title="Recordings" sub="From your watch and this phone" />}
       <Recorder onSent={load} />
       {!!err && <Card><Note t={t} text={err} /></Card>}
       {v && !v.sarvam && <Card><Note t={t} text="Add your Sarvam key below once. Until then recordings wait on your server." /></Card>}

@@ -19,7 +19,7 @@ export type Money = { month: number; last: number; coming?: number; by: { area: 
 export type Topic = string;
 export type TopicInfo = { id: string; name: string; on: boolean; own: boolean };
 export type Story = { id: string; topic: Topic; source: string; title: string; sum: string; link: string; img: string; at: number; tags: string[]; more: number; opened: boolean; brief: { matters: number; means: string; date: string | null; act: string } | null };
-export type HomeTab = 'today' | 'chats' | 'feed' | 'life';
+export type HomeTab = 'today' | 'chats' | 'feed' | 'rec' | 'life';
 
 // 'wait': the server part is not there yet (or no network). 'no': this login is not the owner, so only chats are shown.
 let undo: { id: string; text: string } | null = null, undoT: ReturnType<typeof setTimeout> | undefined;

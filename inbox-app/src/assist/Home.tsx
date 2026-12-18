@@ -18,6 +18,7 @@ import { onShowChats, openAsk, setListTab, useLayout, useSides, useWide } from '
 import { S } from '@/lib/matrix';
 import { useStore, useTheme } from '@/lib/theme';
 import { HomeTab, setHomeTab, takeBack, dropUndo, useAssist } from './store';
+import { DeskPage } from './Desk';
 import { IconName, isLate, Me } from './bits';
 import { useAssistSync } from './sync';
 import { Today } from './Today';
@@ -27,7 +28,7 @@ import { Guard } from './Guard';
 
 const TABS: { k: HomeTab; label: string; sf: string; on: string; ion: IconName }[] = [
   { k: 'today', label: 'Today', sf: 'sun.max', on: 'sun.max.fill', ion: 'sunny-outline' }, { k: 'chats', label: 'Chats', sf: 'bubble.left.and.bubble.right', on: 'bubble.left.and.bubble.right.fill', ion: 'chatbubbles-outline' },
-  { k: 'feed', label: 'Feed', sf: 'newspaper', on: 'newspaper.fill', ion: 'newspaper-outline' }]; // Life is now a page behind Today: three tabs keep the bar simple
+  { k: 'feed', label: 'Feed', sf: 'newspaper', on: 'newspaper.fill', ion: 'newspaper-outline' }, { k: 'rec', label: 'Recordings', sf: 'waveform', on: 'waveform', ion: 'mic-outline' }]; // Life is now a page behind Today: three tabs keep the bar simple
 const tell = () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); openAsk(); };
 
 /** Unfolded: the list on the left and the open chat on the right, meeting at the fold. Otherwise only the list. */
@@ -44,7 +45,7 @@ function Beside({ list }: { list: ReactNode }) {
   );
 }
 function Chats() { const { tab } = useLayout(); return <Beside list={<ChatList tab={tab} onTab={setListTab} home={<Me />} />} />; }
-const SCREEN: Record<HomeTab, () => ReactNode> = { today: () => <Guard><Today /></Guard>, chats: () => <Guard><Chats /></Guard>, feed: () => <Guard><Feed /></Guard>, life: () => <Guard><Life /></Guard> };
+const SCREEN: Record<HomeTab, () => ReactNode> = { today: () => <Guard><Today /></Guard>, chats: () => <Guard><Chats /></Guard>, feed: () => <Guard><Feed /></Guard>, rec: () => <Guard><DeskPage tab /></Guard>, life: () => <Guard><Life /></Guard> };
 
 /** A small dark pill drops from the top: what just happened, and Undo. Flick it up to send it away. */
 function Undo() {

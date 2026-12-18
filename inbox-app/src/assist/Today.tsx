@@ -1,6 +1,6 @@
 // Home: everything that needs you, your day as a line of time, and one or two ideas.
 import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, Pressable, Alert, Linking } from 'react-native';
+import { View, Text, Pressable, Alert, Linking, ScrollView } from 'react-native';
 import { Flow, Now, Press, Roll, Tick } from './motion';
 import { Swipe } from './Slide';
 import { Ionicons } from '@expo/vector-icons';
@@ -138,7 +138,7 @@ export function Today() {
   const until = (ms: number) => { const m = Math.max(1, Math.round(ms / 6e4)); return m < 60 ? `in ${m} min` : m < 24 * 60 ? `in ${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : dayName(now + ms).toLowerCase(); };
   const deeds = (a: Deed[]) => a.map((x, i) => <Flow key={x.key} i={Math.min(i, 8)}><DeedCard d={x} acts={x.slot ? actsOf(x.slot).filter(q => !x.slot!.task || x.slot!.task.need !== 'know') : x.task ? quick.task(x.task).filter(q => q.key !== 'move') : []} /></Flow>);
   const dayHead = (d: number, c: number) => <View style={{ flexDirection: 'row', alignItems: 'baseline', marginTop: 26, marginBottom: 10, marginLeft: 4 }}><Text accessibilityRole="header" style={{ flex: 1, color: t.ink, fontFamily: FONT_TITLE, fontWeight: '700', fontSize: 21 }}>{dayName(d)}</Text><Text style={{ color: t.soft, fontSize: 14 }}>{new Date(d).toLocaleDateString([], { month: 'short', day: 'numeric' })}{c ? ` · ${c}` : ''}</Text></View>;
-  const moreB: [string, IconName, () => void][] = [['Everything open', 'list-outline', () => openList('all')], ['Family', 'people-outline', () => openList('life')], ['Recordings', 'mic-outline', () => router.push('/desk')], ['Money', 'card-outline', () => router.push('/money')], ['Orders', 'cube-outline', () => openList('orders')], [`Waiting${B.waiting.length ? ' · ' + B.waiting.length : ''}`, 'hourglass-outline', () => openList('waiting')], [`Good to know${B.know.length ? ' · ' + B.know.length : ''}`, 'information-circle-outline', () => openList('know')], [`Done${done.length ? ' · ' + done.length : ''}`, 'checkmark-done-outline', () => openHistory()]];
+  const moreB: [string, IconName, () => void][] = [['Everything open', 'list-outline', () => openList('all')], ['Family', 'people-outline', () => openList('life')], ['Money', 'card-outline', () => router.push('/money')], ['Orders', 'cube-outline', () => openList('orders')], [`Waiting${B.waiting.length ? ' · ' + B.waiting.length : ''}`, 'hourglass-outline', () => openList('waiting')], [`Good to know${B.know.length ? ' · ' + B.know.length : ''}`, 'information-circle-outline', () => openList('know')], [`Done${done.length ? ' · ' + done.length : ''}`, 'checkmark-done-outline', () => openHistory()]];
   const answer = async (id: string, yes: boolean) => { setBusy(id + yes); try { await call('/suggest', { id, yes }); } catch (e) { Alert.alert('That did not work', errText(e)); } setBusy(''); };
   const setup: { icon: IconName; title: string; sub: string; go: () => any }[] = [];
   if (data && !cal && appleOn() && data.settings.sees.calendar) setup.push({ icon: 'calendar-outline', title: 'Show it your calendar', sub: 'Work meetings are shared only as “busy”', go: async () => { if (!(await askCalendar())) Alert.alert('Calendar is off', 'You can allow it in iPhone Settings, Apps, Inbox.', [{ text: 'Not now' }, { text: 'Open Settings', onPress: () => Linking.openSettings() }]); look(); } });
@@ -156,6 +156,8 @@ export function Today() {
           </View>
           <Pressable onPress={() => openAsk()} accessibilityRole="button" accessibilityLabel="Add something" hitSlop={10} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: t.surface, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="add" size={24} color={t.accent} /></Pressable>
         </View>}
+        {!!data && <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 14, marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>{moreB.map(([label, icon, go]) => (
+          <Press key={label} deep={0.95} onPress={() => { Haptics.selectionAsync().catch(() => {}); go(); }} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 7, height: 38, paddingHorizontal: 13, borderRadius: 19, backgroundColor: t.surface }}><Ionicons name={icon} size={17} color={t.soft} /><Text style={{ color: t.ink, fontSize: 14, fontWeight: '600' }}>{label}</Text></Press>))}</ScrollView>}
         {phase === 'wait' && <Card style={{ marginTop: 10 }}><Note t={t} text="The assistant on your server is getting ready. This can take about 15 minutes after an update. Your chats work as always. Pull down to try again." /></Card>}
         {!!data && !data.settings.claude.ok && <Card style={{ marginTop: 10 }}><Note t={t} text={`Claude is not answering: ${data.settings.claude.error}. Open Settings at the top right to fix it.`} /></Card>}
         {!!data && dayHead(day, 0)}
@@ -166,8 +168,6 @@ export function Today() {
   </>, day2 = <>
         {week.slice(1).filter(x => x.list.length).map(x => <View key={x.d}>{dayHead(x.d, x.list.length)}{deeds(x.list)}</View>)}
         {!!data && <Text style={{ color: t.soft, fontSize: 14, lineHeight: 20, textAlign: 'center', marginTop: 18 }}>That is your week. Each thing sits on the day you have to act on it.</Text>}
-        {!!data && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 20 }}>{moreB.map(([label, icon, go]) => (
-          <Press key={label} deep={0.95} onPress={() => { Haptics.selectionAsync().catch(() => {}); go(); }} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: t.surface }}><Ionicons name={icon} size={18} color={t.soft} /><Text style={{ color: t.ink, fontSize: 15, fontWeight: '600' }}>{label}</Text></Press>))}</View>}
   </>, ideas = <>
         {(guess || !!data?.suggestions.length) && <Title>An idea</Title>}
         {guess && <Card style={{ padding: 16, gap: 12, marginBottom: 10 }}>
