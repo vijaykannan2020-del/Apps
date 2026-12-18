@@ -16,7 +16,7 @@ import { deskRaw, deskRoutes, readDesk } from './desk.mjs';
 import { watchApi } from './watch.mjs';
 import { clip, httpErr, hash, local, parseWhen, validTz, clock } from './util.mjs';
 
-export const VERSION = 20;
+export const VERSION = 21;
 const SYNAPSE = process.env.SYNAPSE_URL || 'http://synapse:8008', PUSH = process.env.PUSH_URL || 'http://pushgw:8081/alert';
 
 const tokens = new Map();

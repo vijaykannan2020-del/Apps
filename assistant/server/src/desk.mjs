@@ -69,7 +69,7 @@ export async function deskRaw(store, req, res, p, q, owner, done) {
 
 /** The owner's calls, added to the assistant's own list. */
 export const deskRoutes = (store, kick) => ({
-  'GET /desk': () => deskView(store),
+  'GET /desk': async () => ({ ...deskView(store), whisper: await fetch(WHISPER + '/health', { signal: AbortSignal.timeout(3e3) }).then(r => r.json()).catch(() => null) }),
   'GET /desk/one': (b, q) => deskOne(store, q.get('id')),
   'POST /desk/forget': b => { store.setSecrets({ watches: (store.secrets().watches || []).filter(w => w.id !== b.id) }); return deskView(store); },
   'POST /desk/retry': b => { const r = (store.db.desk || []).find(x => x.id === b.id); if (!r) throw httpErr(404, 'That is already gone.'); Object.assign(r, { status: 'queued', tries: 0, wait: 0, error: '' }); store.save(); kick(); return deskView(store); },

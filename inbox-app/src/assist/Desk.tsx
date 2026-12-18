@@ -16,7 +16,7 @@ import { useAssist } from './store';
 
 const P = '/assistant/api/desk';
 export type Rec = { id: string; at: number; ms: number; from: 'watch' | 'phone'; status: 'queued' | 'reading' | 'done' | 'failed'; error: string; title: string; summary: string; tasks: string[] };
-type View_ = { watches: { id: string; name: string; at: number }[]; recordings: Rec[] };
+type View_ = { whisper?: { model: string; loaded: boolean } | null; watches: { id: string; name: string; at: number }[]; recordings: Rec[] };
 type One = Rec & { turns: { who: string; s: number; text: string }[] };
 
 const clock = (n: number) => new Date(n).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -88,6 +88,7 @@ export function DeskPage({ tab }: { tab?: boolean } = {}) {
       {tab && <Head title="Recordings" sub="From your watch and this phone" />}
       <Recorder onSent={load} />
       {!!err && <Card><Note t={t} text={err} /></Card>}
+      {v && !v.whisper?.loaded && <Card><Note t={t} text={v.whisper ? 'Speech to text is getting ready on your server (first time: downloading Whisper, a few minutes). Recordings wait and then go through.' : 'Speech to text is not running on your server yet. Recordings wait until it is.'} /></Card>}
       {v && !list.length && <Text style={{ color: t.soft, fontSize: 16, lineHeight: 23, marginTop: 12, marginHorizontal: 4 }}>No recordings yet. Each one shows here as a short summary, and what you need to do lands on Today.</Text>}
       {list.map((r, i) => {
         const day = dayName(r.at), head = i === 0 || dayName(list[i - 1].at) !== day;
