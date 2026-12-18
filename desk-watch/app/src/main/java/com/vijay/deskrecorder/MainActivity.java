@@ -22,6 +22,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class MainActivity extends Activity {
+    static final String EXTRA_TOGGLE = "toggle";
     private RecorderView view;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private boolean wasPaired = true;
@@ -43,6 +44,7 @@ public class MainActivity extends Activity {
         view = new RecorderView(this);
         setContentView(view);
         askPermissions();
+        fromTile(getIntent());
     }
 
     @Override protected void onResume() {
@@ -51,6 +53,13 @@ public class MainActivity extends Activity {
         Pairing.start(this);
         // Try any recordings that were waiting for Wi-Fi.
         if (!RecordService.recording && Store.ready(this).length > 0) RecordService.send(this, RecordService.ACTION_SYNC);
+    }
+
+    @Override protected void onNewIntent(android.content.Intent i) { super.onNewIntent(i); fromTile(i); }
+
+    /** Opened from the Tile: start (or stop) right away. */
+    private void fromTile(android.content.Intent i) {
+        if (i != null && i.getBooleanExtra(EXTRA_TOGGLE, false)) { i.removeExtra(EXTRA_TOGGLE); toggle(); }
     }
 
     @Override protected void onPause() { super.onPause(); handler.removeCallbacks(tick); }

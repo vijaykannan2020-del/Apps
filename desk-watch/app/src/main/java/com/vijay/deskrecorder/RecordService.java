@@ -92,6 +92,7 @@ public class RecordService extends Service {
             startedAt = System.currentTimeMillis();
             recording = true;
             status = "";
+            RecordTile.refresh(this);
         } catch (Exception e) {
             status = "Mic error";
             cleanupRecorder();
@@ -111,6 +112,7 @@ public class RecordService extends Service {
                 current.renameTo(new File(current.getParentFile(), done));
             }
         }
+        RecordTile.refresh(this);
         // Mic is off now; keep running only as an uploader.
         goForeground(false);
         syncThenMaybeStop();
