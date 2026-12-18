@@ -1,5 +1,5 @@
 // Recordings: what the Galaxy Watch on the desk (or this phone) heard, as a short summary. What you must do from it goes to Today
-// like anything from an email or a chat. The server does the listening (Sarvam) and the reading (Claude).
+// like anything from an email or a chat. The server does the listening (Whisper, on your server) and the reading (Claude).
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -16,7 +16,7 @@ import { useAssist } from './store';
 
 const P = '/assistant/api/desk';
 export type Rec = { id: string; at: number; ms: number; from: 'watch' | 'phone'; status: 'queued' | 'reading' | 'done' | 'failed'; error: string; title: string; summary: string; tasks: string[] };
-type View_ = { sarvam: boolean; watches: { id: string; name: string; at: number }[]; recordings: Rec[] };
+type View_ = { watches: { id: string; name: string; at: number }[]; recordings: Rec[] };
 type One = Rec & { turns: { who: string; s: number; text: string }[] };
 
 const clock = (n: number) => new Date(n).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -79,7 +79,7 @@ function Status({ r }: { r: Rec }) {
 
 export function DeskPage({ tab }: { tab?: boolean } = {}) {
   const t = useTheme(), ins = useSafeAreaInsets(), { v, setV, err, busy, load } = useDesk();
-  const [code, setCode] = useState(''), [key, setKey] = useState(''), [saving, setSaving] = useState('');
+  const [code, setCode] = useState(''), [saving, setSaving] = useState('');
   const list = v?.recordings || [];
   async function send(what: string, path: string, body: object) { setSaving(what); try { setV(await api('POST', P + path, body)); return true; } catch (e: any) { Alert.alert('Not done', errOf(e)); return false; } finally { setSaving(''); } }
   return (
@@ -88,7 +88,6 @@ export function DeskPage({ tab }: { tab?: boolean } = {}) {
       {tab && <Head title="Recordings" sub="From your watch and this phone" />}
       <Recorder onSent={load} />
       {!!err && <Card><Note t={t} text={err} /></Card>}
-      {v && !v.sarvam && <Card><Note t={t} text="Add your Sarvam key below once. Until then recordings wait on your server." /></Card>}
       {v && !list.length && <Text style={{ color: t.soft, fontSize: 16, lineHeight: 23, marginTop: 12, marginHorizontal: 4 }}>No recordings yet. Each one shows here as a short summary, and what you need to do lands on Today.</Text>}
       {list.map((r, i) => {
         const day = dayName(r.at), head = i === 0 || dayName(list[i - 1].at) !== day;
@@ -122,16 +121,7 @@ export function DeskPage({ tab }: { tab?: boolean } = {}) {
           <Btn main label="Connect" busy={saving === 'code'} onPress={async () => { if (code.length !== 6) return; if (await send('code', '/claim', { code, name: 'Galaxy Watch' })) { setCode(''); Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}); } }} />
         </View>
       </Card>
-      <Card style={{ padding: 16, gap: 12 }}>
-        <Text style={{ color: t.ink, fontSize: 16, fontWeight: '600' }}>Sarvam (English and Tamil)</Text>
-        <Text style={{ color: t.soft, fontSize: 14, lineHeight: 20 }}>{v?.sarvam ? 'Connected. Recordings are turned into English, with who said what.' : 'Make a free account at dashboard.sarvam.ai, copy your API key and paste it here. It is kept on your server only.'}</Text>
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          <TextInput value={key} onChangeText={setKey} placeholder={v?.sarvam ? 'Paste a new key to change it' : 'Sarvam API key'} placeholderTextColor={t.soft} secureTextEntry autoCapitalize="none" autoCorrect={false}
-            style={{ flex: 1, backgroundColor: t.fill, color: t.ink, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 11, fontSize: 15 }} />
-          <Btn main label="Save" busy={saving === 'key'} onPress={async () => { if (key.trim() && (await send('key', '/key', { key: key.trim() }))) setKey(''); }} />
-        </View>
-      </Card>
-      <Text style={{ color: t.soft, fontSize: 13, lineHeight: 18, marginHorizontal: 4 }}>Recordings and their text stay on your own server. Ask people before you record a meeting.</Text>
+      <Text style={{ color: t.soft, fontSize: 13, lineHeight: 18, marginHorizontal: 4 }}>Speech to text (Whisper) runs on your own server, so recordings never leave it. Ask people before you record a meeting.</Text>
     </ScrollView>
   );
 }

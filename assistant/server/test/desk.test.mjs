@@ -6,7 +6,7 @@ import path from 'node:path';
 import { Store } from '../src/store.mjs';
 import { Feed } from '../src/feed.mjs';
 import { makeApp } from '../src/server.mjs';
-import { readDesk, turnsFrom } from '../src/desk.mjs';
+import { readDesk, turnsFromWhisper } from '../src/desk.mjs';
 
 const dir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'desk-'));
 const auth = async req => { if (req.headers.authorization !== 'Bearer owner') throw Object.assign(new Error('Sign in first.'), { status: 401 }); return '@me:x'; };
@@ -29,11 +29,8 @@ test('watch pairs, uploads; the recording becomes a summary and tasks', async ()
     assert.equal((await j('GET', '/desk', null, key)).c, 401, 'the watch key only uploads');
     const up = await j('POST', '/desk/upload', null, key, Buffer.alloc(900, 1)); assert.equal(up.c, 200);
 
-    await readDesk(s); assert.equal(s.db.desk[0].status, 'failed', 'waits for the Sarvam key');
-    assert.equal((await j('POST', '/desk/key', { key: 'sk_test_1234567890' })).j.sarvam, true);
-    assert.equal(s.db.desk[0].status, 'queued');
     globalThis.__fakeClaude = async () => ({ title: 'H-1B batch review', summary: 'Went through the March batch.', items: [{ quote: 'Speaker 1: I will send the LCA by Friday', need: 'do', title: 'Send the LCA', kind: 'todo', area: 'work', due: '2099-12-18' }] });
-    let alerted = ''; await readDesk(s, async t => { alerted = t; }, { transcribe: async (f, k) => { assert.equal(k, 'sk_test_1234567890'); return [{ who: 'Speaker 1', s: 0, text: 'I will send the LCA by Friday.' }]; } });
+    let alerted = ''; await readDesk(s, async t => { alerted = t; }, { transcribe: async () => [{ who: 'Recording', s: 0, text: 'I will send the LCA by Friday.' }] });
     delete globalThis.__fakeClaude;
     const rec = s.db.desk[0]; assert.equal(rec.status, 'done'); assert.equal(rec.from, 'watch'); assert.equal(rec.tasks.length, 1); assert.equal(alerted, 'Recording: H-1B batch review');
     const t = s.db.tasks.find(x => x.id === rec.tasks[0]); assert.equal(t.title, 'Send the LCA'); assert.equal(t.source.type, 'desk');
@@ -44,9 +41,9 @@ test('watch pairs, uploads; the recording becomes a summary and tasks', async ()
   } finally { s.flush(); a.server.close(); a.server.closeAllConnections(); }
 });
 
-test('speaker turns from Sarvam', () => {
-  assert.deepEqual(turnsFrom({ diarized_transcript: { entries: [{ speaker_id: 'speaker_1', transcript: 'Hi', start_time_seconds: 0 }, { speaker_id: 'speaker_1', transcript: 'there', start_time_seconds: 1 }, { speaker_id: 'speaker_2', transcript: 'Yes', start_time_seconds: 3 }] } }),
-    [{ who: 'Speaker 1', s: 0, text: 'Hi there' }, { who: 'Speaker 2', s: 3, text: 'Yes' }]);
+test('Whisper pieces become paragraphs', () => {
+  assert.deepEqual(turnsFromWhisper({ segments: [{ start: 0, text: ' Hello' }, { start: 3, text: 'there.' }, { start: 75, text: 'Next point.' }, { start: 80, text: ' ' }] }),
+    [{ who: 'Recording', s: 0, text: 'Hello there.' }, { who: 'Recording', s: 75, text: 'Next point.' }]);
 });
 
 test('a followed match: its score goes to the Lock Screen', async () => {

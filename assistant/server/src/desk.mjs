@@ -1,11 +1,9 @@
-// Desk recordings: from the Galaxy Watch on the desk, or recorded in the app. Sarvam turns English, Tamil or mixed speech
-// into an English transcript with speakers; then the assistant reads it like a chat: a summary card, and tasks for what you must do.
+// Desk recordings: from a watch or recorded in the app. Whisper on your own server turns English, Tamil or mixed speech
+// into English text (the audio never leaves the server); then the assistant reads it like a chat: a summary card, and tasks for what you must do.
 // The watch never signs in: it shows a code, you type it in the app, and it gets its own key that can only upload.
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { spawn } from 'node:child_process';
 import { clip, httpErr, local, rid } from './util.mjs';
 import { think } from './claude.mjs';
 import { context, THING, HOW, PLAN } from './brain.mjs';
@@ -15,7 +13,7 @@ const dirOf = store => { const d = path.join(store.dir, 'desk'); fs.mkdirSync(d,
 const pairs = new Map(), SYNAPSE = process.env.SYNAPSE_URL || 'http://synapse:8008';
 async function readBody(req) { let n = 0; const a = []; for await (const c of req) { n += c.length; if (n > 1e4) throw httpErr(413, 'Too much.'); a.push(c); } try { return a.length ? JSON.parse(Buffer.concat(a)) : {}; } catch { throw httpErr(400, 'Bad request.'); } }
 
-export const deskView = store => ({ sarvam: !!store.secrets().sarvamKey, watches: (store.secrets().watches || []).map(w => ({ id: w.id, name: w.name, at: w.at })),
+export const deskView = store => ({ watches: (store.secrets().watches || []).map(w => ({ id: w.id, name: w.name, at: w.at })),
   recordings: (store.db.desk || []).slice(0, 100).map(r => ({ id: r.id, at: r.at, ms: r.ms, from: r.from, status: r.status, error: r.error || '', title: r.title || '', summary: r.summary || '', tasks: Array.isArray(r.tasks) ? r.tasks : [] })) });
 /** One recording with what was said, for its page. */
 export function deskOne(store, id) { const r = (store.db.desk || []).find(x => x.id === id); if (!r) throw httpErr(404, 'That is already gone.'); return { ...deskView(store).recordings.find(x => x.id === id), turns: (r.turns || []).map(t => ({ who: t.who, s: t.s, text: t.text })) }; }
@@ -74,60 +72,40 @@ export const deskRoutes = (store, kick) => ({
   'GET /desk': () => deskView(store),
   'GET /desk/one': (b, q) => deskOne(store, q.get('id')),
   'POST /desk/forget': b => { store.setSecrets({ watches: (store.secrets().watches || []).filter(w => w.id !== b.id) }); return deskView(store); },
-  'POST /desk/key': b => {
-    const k = String(b.key || '').trim(); if (k && !/^[\w-]{10,200}$/.test(k)) throw httpErr(400, 'That does not look like a Sarvam key.');
-    store.setSecrets({ sarvamKey: k || null }); for (const r of store.db.desk || []) if (r.status === 'failed' && r.setup) Object.assign(r, { status: 'queued', tries: 0, setup: false, error: '' });
-    store.save(); kick(); return deskView(store);
-  },
   'POST /desk/retry': b => { const r = (store.db.desk || []).find(x => x.id === b.id); if (!r) throw httpErr(404, 'That is already gone.'); Object.assign(r, { status: 'queued', tries: 0, wait: 0, error: '' }); store.save(); kick(); return deskView(store); },
   'POST /desk/delete': b => { const r = (store.db.desk || []).find(x => x.id === b.id); if (r) { fs.rmSync(path.join(dirOf(store), r.id + '.m4a'), { force: true }); store.db.desk = store.db.desk.filter(x => x !== r); store.save(); } return deskView(store); },
 });
 
-function run(cmd, args, ms) {
-  return new Promise((res, rej) => {
-    const p = spawn(cmd, args, { stdio: ['ignore', 'ignore', 'pipe'] }); let e = ''; const t = setTimeout(() => p.kill('SIGKILL'), ms);
-    p.stderr.on('data', d => { if (e.length < 2000) e += d; }); p.on('error', x => { clearTimeout(t); rej(new Error(`${cmd}: ${x.code}`)); });
-    p.on('close', c => { clearTimeout(t); c === 0 ? res() : rej(new Error(clip(e || `${cmd} failed`, 200))); });
-  });
+const WHISPER = process.env.WHISPER_URL || 'http://whisper-asr:9000';
+/** English text of the recording, from Whisper on your own server (any language in, English out). Exported so tests can stand in. */
+export async function transcribe(file) {
+  const r = await fetch(WHISPER + '/transcribe', { method: 'POST', headers: { 'Content-Type': 'audio/mp4' }, body: fs.readFileSync(file), signal: AbortSignal.timeout(4 * 3600e3) })
+    .catch(() => { throw httpErr(503, 'Speech to text is starting on your server. It will try again shortly.'); });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(clip(j.error || `Speech to text failed (${r.status})`, 200));
+  return turnsFromWhisper(j);
 }
-/** English turns with speakers. Exported so tests can stand in for Sarvam. */
-export async function transcribe(file, key) {
-  const { SarvamAIClient } = await import('sarvamai');
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'desk-')), wav = path.join(tmp, 'audio.wav'), out = path.join(tmp, 'out');
-  try {
-    await run('ffmpeg', ['-y', '-loglevel', 'error', '-i', file, '-ac', '1', '-ar', '16000', wav], 10 * 6e4);
-    const job = await new SarvamAIClient({ apiSubscriptionKey: key }).speechToTextJob.createJob({ model: 'saaras:v4', mode: 'translate', languageCode: 'unknown', withDiarization: true });
-    await job.uploadFiles([wav], 600); await job.start(); await job.waitUntilComplete(5, 3 * 3600);
-    const r = await job.getFileResults(); if (!r.successful?.length) throw new Error(r.failed?.[0]?.error_message || 'Sarvam could not read this recording.');
-    fs.mkdirSync(out); await job.downloadOutputs(out);
-    const f = fs.readdirSync(out).find(x => x.endsWith('.json')); if (!f) throw new Error('Sarvam sent no transcript.');
-    return turnsFrom(JSON.parse(fs.readFileSync(path.join(out, f), 'utf8')));
-  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
-}
-export function turnsFrom(data) {
-  const names = new Map(), turns = [];
-  for (const e of data?.diarized_transcript?.entries || []) {
-    const text = String(e.transcript || '').trim(); if (!text) continue; const id = String(e.speaker_id ?? '?');
-    if (!names.has(id)) names.set(id, `Speaker ${names.size + 1}`); const who = names.get(id), last = turns.at(-1);
-    if (last && last.who === who) last.text += ' ' + text; else turns.push({ who, s: +e.start_time_seconds || 0, text });
+/** Whisper gives short pieces: join them into paragraphs of about a minute. It does not tell speakers apart. */
+export function turnsFromWhisper(j) {
+  const turns = [];
+  for (const s of j?.segments || []) {
+    const text = String(s.text || '').trim(); if (!text) continue; const last = turns.at(-1);
+    if (last && s.start - last.s < 60 && last.text.length < 700) last.text += ' ' + text; else turns.push({ who: 'Recording', s: +s.start || 0, text });
   }
-  if (!turns.length && String(data?.transcript || '').trim()) turns.push({ who: 'Speaker 1', s: 0, text: String(data.transcript).trim() });
   return turns;
 }
-
 /** Read waiting recordings: summary card + tasks. One at a time; a failure waits and tries again. */
 export async function readDesk(store, alert = async () => {}, steps = { transcribe }) {
   const r = (store.db.desk || []).find(x => x.status === 'queued' && !(x.wait > Date.now())); if (!r) return null;
   const set = p => { Object.assign(r, p); store.save(); };
   try {
     if (!r.turns) {
-      const key = store.secrets().sarvamKey; if (!key) { set({ status: 'failed', setup: true, error: 'Add your Sarvam key in Your assistant > Desk recorder.' }); return r; }
-      set({ status: 'reading' }); set({ turns: await steps.transcribe(path.join(dirOf(store), r.id + '.m4a'), key) });
+      set({ status: 'reading' }); set({ turns: await steps.transcribe(path.join(dirOf(store), r.id + '.m4a')) });
     }
     if (!r.turns.length) { set({ status: 'done', title: 'Nothing heard', summary: 'No speech was picked up in this recording.' }); return r; }
     set({ status: 'reading' });
     const l = local(r.at, store.tz), when = `${l.wd} ${l.date} ${l.time}`;
-    const x = await think(store, { auto: false, data: `${context(store, 21)}\n\n=====\n\nRECORDING made at the reader's desk, ${when}, ${Math.round(r.ms / 6e4) || 'under 1'} min. Speaker labels are automatic; the reader is usually the one who speaks most or first.\n${r.turns.map(t => `${t.who}: ${t.text}`).join('\n').slice(0, 300000)}`,
+    const x = await think(store, { auto: false, data: `${context(store, 21)}\n\n=====\n\nRECORDING made at the reader's desk, ${when}, ${Math.round(r.ms / 6e4) || 'under 1'} min. It does not say who is speaking; the reader is usually the one recording.\n${r.turns.map(t => `${t.who}: ${t.text}`).join('\n').slice(0, 300000)}`,
       task: `You are reading a recording from the reader's desk: their own spoken notes or a meeting. It was spoken in English, Tamil or both and is translated to English.
 Write a short note of it, and find only what the reader must do, attend or remember: what they said they will do, what someone needs from them, and plans with a day or time. Work out relative words ("tomorrow", "Friday") from when it was recorded. Leave out what other people will do themselves and anything already in the open tasks or the calendar. Never invent names, dates or facts.
 Answer {"title":"4 to 8 words","summary":"2 to 4 plain sentences: what it was about, what was decided","items":[{"quote":"the words this rests on, at most 25 words",...and the fields of ${THING}}]}. At most 5 items; often fewer. ${HOW}\n${PLAN}` });
@@ -141,8 +119,8 @@ Answer {"title":"4 to 8 words","summary":"2 to 4 plain sentences: what it was ab
     set({ status: 'done', title, summary, error: '', tasks: ids });
     await alert(`Recording: ${title}`, n ? `${n} ${n === 1 ? 'thing' : 'things'} for you on Today` : clip(summary, 120));
   } catch (e) {
-    const tries = (r.tries || 0) + 1, wait = e.status === 429 ? 30 * 6e4 : tries * 5 * 6e4;
-    set({ tries, error: clip(e.message, 200), status: tries >= 4 && e.status !== 429 ? 'failed' : 'queued', wait: Date.now() + wait });
+    const tries = (r.tries || 0) + (e.status === 503 ? 0 : 1), wait = e.status === 429 ? 30 * 6e4 : e.status === 503 ? 2 * 6e4 : tries * 5 * 6e4; // 503: Whisper still starting, keep waiting
+    set({ tries, error: clip(e.message, 200), status: tries >= 4 ? 'failed' : 'queued', wait: Date.now() + wait });
   }
   return r;
 }

@@ -21,6 +21,21 @@ services:
     logging:
       options: { max-size: 5m, max-file: "2" }
 
+  # Speech to text for desk recordings (Whisper, on this server: audio never leaves it).
+  whisper:
+    build: ./whisper
+    restart: unless-stopped
+    environment:
+      WHISPER_MODEL: ${WHISPER_MODEL:-medium}
+    volumes:
+      - ./whisper-models:/models
+    networks:
+      inbox:
+        aliases: [whisper-asr]
+    mem_limit: 3g
+    logging:
+      options: { max-size: 5m, max-file: "2" }
+
 networks:
   inbox:
     external: true
