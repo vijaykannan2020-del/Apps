@@ -44,7 +44,7 @@ public class MainActivity extends Activity {
         view = new RecorderView(this);
         setContentView(view);
         askPermissions();
-        fromTile(getIntent());
+        if (b == null) fromTile(getIntent()); // a re-created screen (e.g. on the charger) must not toggle again
     }
 
     @Override protected void onResume() {
@@ -73,7 +73,12 @@ public class MainActivity extends Activity {
         if (!need.isEmpty()) requestPermissions(need.toArray(new String[0]), 1);
     }
 
+    private long lastToggle = 0;
+
     void toggle() {
+        long now = System.currentTimeMillis();
+        if (now - lastToggle < 1500) return; // one tap, one toggle
+        lastToggle = now;
         if (!Pairing.paired(this) && !RecordService.recording) { Pairing.start(this); return; }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             askPermissions();
