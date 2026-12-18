@@ -2,7 +2,7 @@
 // "Tell me" as the separate round button beside it. The assistant belongs to the server's owner: anyone else signed in to
 // Inbox keeps the chat screen they had.
 import { ReactNode, useEffect, useState } from 'react';
-import { View, Text, Pressable, Platform } from 'react-native';
+import { AppState, View, Text, Pressable, Platform } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, ZoomIn, ZoomOut } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -70,7 +70,7 @@ export function Home() {
   if (!seen.includes(tab)) setSeen([...seen, tab]); // a tab you have opened stays as you left it
   useAssistSync(phase === 'ok');
   useEffect(() => onShowChats(() => setHomeTab('chats')), []);
-  useEffect(() => { syncWatch(); }, []); // Inbox on Apple Watch signs in through the phone
+  useEffect(() => { syncWatch(); const sub = AppState.addEventListener('change', st => { if (st === 'active') syncWatch(); }); return () => sub.remove(); }, []); // Inbox on Apple Watch signs in through the phone, every time Inbox comes back
   if (phase === 'no') return <Beside list={<Deck wide={wide} />} />;
   const waiting = waitingRooms('all').length, late = (data?.tasks || []).filter(isLate).length, badge = (k: HomeTab) => { const n = k === 'chats' ? waiting : k === 'today' ? late : 0; return n ? (n > 99 ? '99+' : String(n)) : undefined; };
   if (Platform.OS === 'ios') return (
