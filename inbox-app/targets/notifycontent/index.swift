@@ -28,16 +28,6 @@ private func loadSession() -> Session? {
   return Session(server: server, token: token)
 }
 
-/// Inbox's text size setting (1 = normal), saved by the app
-private func textScale() -> CGFloat {
-  let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "inbox.reply", kSecAttrAccount as String: "scale",
-                          kSecAttrAccessGroup as String: keychainGroup, kSecReturnData as String: true, kSecMatchLimit as String: kSecMatchLimitOne]
-  var out: CFTypeRef?
-  guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let data = out as? Data,
-        let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: String], let v = Double(json["scale"] ?? "") else { return 1 }
-  return CGFloat(min(max(v, 0.8), 1.6))
-}
-
 private func pathPart(_ s: String) -> String {
   var allowed = CharacterSet.urlPathAllowed
   allowed.remove(charactersIn: "/?#[]@!$&'()*+,;=:")
@@ -103,11 +93,6 @@ class NotificationViewController: UIViewController, UNNotificationContentExtensi
   private var room: String?
   private var lastEvent: String?
   private var shownIds = Set<String>()
-  private let scale = textScale()
-  /// Same as the chat screen: 17pt text, 22pt lines, times your text size
-  private var bodyFont: UIFont { .systemFont(ofSize: 17 * scale) }
-  private var senderFont: UIFont { .systemFont(ofSize: 13 * scale, weight: .semibold) }
-  private var bubbleTexts: [(String, String?)] = []
 
   override var canBecomeFirstResponder: Bool { true }
   override var inputAccessoryView: UIView? { bar }
@@ -185,19 +170,12 @@ class NotificationViewController: UIViewController, UNNotificationContentExtensi
     // This chat's other notifications still on screen = its latest messages, oldest first
     let thread = content.threadIdentifier
     let current = notification
-    // This message right away, so the size is right before the keyboard opens; older ones follow below
-    shownIds.insert(current.request.identifier)
-    let firstSender = (who?["group"] as? String).flatMap { g in (who?["name"] as? String).flatMap { $0 != g ? $0 : nil } }
-    addBubble((who?["text"] as? String) ?? content.body, sender: firstSender, mine: false)
-    fit()
     UNUserNotificationCenter.current().getDeliveredNotifications { [weak self] delivered in
       var list = thread.isEmpty ? [] : delivered.filter { $0.request.content.threadIdentifier == thread }
       if !list.contains(where: { $0.request.identifier == current.request.identifier }) { list.append(current) }
       list.sort { $0.date < $1.date }
       DispatchQueue.main.async {
         guard let self = self else { return }
-        // older messages go above the current one
-        var insertAt = 1
         for n in list.suffix(8) where !self.shownIds.contains(n.request.identifier) {
           self.shownIds.insert(n.request.identifier)
           let c = n.request.content
@@ -205,8 +183,7 @@ class NotificationViewController: UIViewController, UNNotificationContentExtensi
           let text = (w?["text"] as? String) ?? c.body
           // sender's name only in real groups
           let sender = (w?["group"] as? String).flatMap { g in (w?["name"] as? String).flatMap { $0 != g ? $0 : nil } }
-          self.addBubble(text, sender: sender, mine: false, at: insertAt)
-          insertAt += 1
+          self.addBubble(text, sender: sender, mine: false)
         }
         self.fit()
       }
@@ -219,7 +196,7 @@ class NotificationViewController: UIViewController, UNNotificationContentExtensi
   }
 
   @discardableResult
-  private func addBubble(_ text: String, sender: String?, mine: Bool, at index: Int? = nil) -> UILabel {
+  private func addBubble(_ text: String, sender: String?, mine: Bool) -> UILabel {
     let row = UIView()
     let bubble = UIView()
     bubble.translatesAutoresizingMaskIntoConstraints = false
@@ -232,15 +209,15 @@ class NotificationViewController: UIViewController, UNNotificationContentExtensi
     if let sender = sender {
       let s = UILabel()
       s.text = sender
-      s.font = senderFont
+      s.font = .systemFont(ofSize: 14, weight: .semibold)
       s.textColor = lime
       inner.addArrangedSubview(s)
     }
     let label = UILabel()
     let para = NSMutableParagraphStyle()
-    para.minimumLineHeight = 22 * scale
-    para.maximumLineHeight = 22 * scale
-    label.attributedText = NSAttributedString(string: text, attributes: [.font: bodyFont, .paragraphStyle: para])
+    para.minimumLineHeight = 22
+    para.maximumLineHeight = 22
+    label.attributedText = NSAttributedString(string: text, attributes: [.font: UIFont.systemFont(ofSize: 17), .paragraphStyle: para])
     label.numberOfLines = 0
     label.textColor = .label
     inner.addArrangedSubview(label)
@@ -261,26 +238,13 @@ class NotificationViewController: UIViewController, UNNotificationContentExtensi
       bubble.widthAnchor.constraint(lessThanOrEqualTo: row.widthAnchor, multiplier: 0.8),
       mine ? bubble.trailingAnchor.constraint(equalTo: row.trailingAnchor) : bubble.leadingAnchor.constraint(equalTo: row.leadingAnchor),
     ])
-    if let i = index, i < stack.arrangedSubviews.count { stack.insertArrangedSubview(row, at: i) } else { stack.addArrangedSubview(row) }
-    bubbleTexts.append((text, sender))
+    stack.addArrangedSubview(row)
     return meta
   }
 
   private func fit() {
     // Measure the real laid-out height (header + bubbles) so nothing is cut off
-    // Worked out from the text itself (layout isn't ready yet when this runs), so every line is shown
-    let width = max(view.bounds.width, 300)
-    let textWidth = (width - 24) * 0.8 - 24
-    var h: CGFloat = 12 + 40 + 10 + 12
-    for (text, sender) in bubbleTexts {
-      let lines = ceil((text as NSString).boundingRect(with: CGSize(width: textWidth, height: .greatestFiniteMagnitude), options: [.usesLineFragmentOrigin, .usesFontLeading],
-                                                       attributes: [.font: bodyFont], context: nil).height / bodyFont.lineHeight)
-      h += max(lines, 1) * 22 * scale + 16 + 6
-      if sender != nil { h += senderFont.lineHeight + 2 }
-    }
-    h += CGFloat(bubbleTexts.count > 0 ? 18 : 0)  // room for "Sent ✓" under your own replies
     view.layoutIfNeeded()
-    preferredContentSize = CGSize(width: width, height: min(max(h, 150), 420))
     DispatchQueue.main.async { [weak self] in
       guard let self = self else { return }
       let bottom = self.scroll.contentSize.height - self.scroll.bounds.height

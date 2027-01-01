@@ -58,3 +58,4 @@
 - build 25: quick reply view header moved inside the message list (layout back to build 23's, which loaded)
 - v77 / build 26: quick reply text matches chat size (17pt × Inbox text size, via keychain 'scale'); height worked out from text so messages aren't cut off
 - v78: Reply button always on message notifications (fallback if quick reply view doesn't open)
+- build 27: quick reply view = build 25 code + 17pt chat text; no preferredContentSize changes (builds 24/26 that resized didn't open); fixed 0.75 height ratio, scrolls
