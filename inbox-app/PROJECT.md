@@ -56,3 +56,4 @@
 - v76 / build 23: WhatsApp-style quick reply — notification content extension targets/notifycontent (press & hold → chat's latest messages + keyboard open, send several); sign-in shared via keychain group 95A592GEVD.com.vijaykannan.myinbox.shared; in-app banner pull-down/long-press reply
 - build 24 / pushgw: quick reply view gets photo+name+app header and correct height; 1:1 chats named 'X (WA)' no longer treated as groups
 - build 25: quick reply view header moved inside the message list (layout back to build 23's, which loaded)
+- v77 / build 26: quick reply text matches chat size (17pt × Inbox text size, via keychain 'scale'); height worked out from text so messages aren't cut off

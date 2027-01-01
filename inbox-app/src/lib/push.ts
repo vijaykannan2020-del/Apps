@@ -67,7 +67,10 @@ export function updateBadge() {
 // Reply and Mark as read on message notifications. The native part (build 22+) sends them even before the app has
 // started; on older builds the app sends them itself.
 const Reply: any = Platform.OS === 'ios' ? requireOptionalNativeModule('InboxReply') : null;
-export function saveReplySession() { try { if (Reply && S.token && S.userId) Reply.setSession(S.server, S.token, S.userId); } catch {} }
+export function saveReplySession() {
+  try { if (Reply && S.token && S.userId) Reply.setSession(S.server, S.token, S.userId); } catch {}
+  try { Reply?.setTextScale?.(S.prefs.fontScale || 1); } catch {}
+}
 async function setCategories() {
   const quick = !!Reply?.hasQuickReply?.();
   await Notifications.setNotificationCategoryAsync('msg', [
@@ -131,5 +134,5 @@ export function startPush() {
   };
   Notifications.getLastNotificationResponseAsync().then(r => go(r, true)).catch(() => {});
   Notifications.addNotificationResponseReceivedListener(r => go(r));
-  AppState.addEventListener('change', s => { if (s !== 'active') updateBadge(); else Notifications.dismissAllNotificationsAsync().catch(() => {}); });
+  AppState.addEventListener('change', s => { if (s !== 'active') updateBadge(); else { Notifications.dismissAllNotificationsAsync().catch(() => {}); saveReplySession(); } });
 }

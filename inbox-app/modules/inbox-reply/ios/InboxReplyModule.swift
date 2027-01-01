@@ -11,13 +11,13 @@ private let kServer = "inbox.reply.server", kToken = "inbox.reply.token", kUser 
 /// Shared with the quick-reply view (targets/notifycontent) so it can send without the app.
 private let keychainGroup = "95A592GEVD.com.vijaykannan.myinbox.shared"
 
-private func keychainQuery() -> [String: Any] {
-  [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "inbox.reply", kSecAttrAccount as String: "session", kSecAttrAccessGroup as String: keychainGroup]
+private func keychainQuery(_ account: String = "session") -> [String: Any] {
+  [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "inbox.reply", kSecAttrAccount as String: account, kSecAttrAccessGroup as String: keychainGroup]
 }
-private func keychainSave(_ json: [String: String]) {
+private func keychainSave(_ json: [String: String], account: String = "session") {
   guard let data = try? JSONSerialization.data(withJSONObject: json) else { return }
-  SecItemDelete(keychainQuery() as CFDictionary)
-  var add = keychainQuery()
+  SecItemDelete(keychainQuery(account) as CFDictionary)
+  var add = keychainQuery(account)
   add[kSecValueData as String] = data
   add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
   SecItemAdd(add as CFDictionary, nil)
@@ -95,6 +95,8 @@ public class InboxReplyModule: Module {
     }
     // This build has the WhatsApp-style quick reply view (press and hold a notification → keyboard already open)
     Function("hasQuickReply") { () -> Bool in true }
+    // Inbox's text size (Accounts → Text size), so the quick reply view matches the chat screen
+    Function("setTextScale") { (scale: Double) in keychainSave(["scale": String(scale)], account: "scale") }
     Function("wasHandled") { (id: String) -> Bool in ReplyHandler.shared.handled.contains(id) }
   }
 }
