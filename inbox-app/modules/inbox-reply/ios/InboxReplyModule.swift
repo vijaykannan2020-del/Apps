@@ -3,10 +3,25 @@
 import ExpoModulesCore
 import ExpoNotifications
 import Foundation
+import Security
 import UIKit
 import UserNotifications
 
 private let kServer = "inbox.reply.server", kToken = "inbox.reply.token", kUser = "inbox.reply.user"
+/// Shared with the quick-reply view (targets/notifycontent) so it can send without the app.
+private let keychainGroup = "95A592GEVD.com.vijaykannan.myinbox.shared"
+
+private func keychainQuery() -> [String: Any] {
+  [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "inbox.reply", kSecAttrAccount as String: "session", kSecAttrAccessGroup as String: keychainGroup]
+}
+private func keychainSave(_ json: [String: String]) {
+  guard let data = try? JSONSerialization.data(withJSONObject: json) else { return }
+  SecItemDelete(keychainQuery() as CFDictionary)
+  var add = keychainQuery()
+  add[kSecValueData as String] = data
+  add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+  SecItemAdd(add as CFDictionary, nil)
+}
 
 final class ReplyHandler: NotificationDelegate {
   static let shared = ReplyHandler()
@@ -37,8 +52,7 @@ final class ReplyHandler: NotificationDelegate {
     let enc: (String) -> String = { $0.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(CharacterSet(charactersIn: "/?#[]@!$&'()*+,;=:"))) ?? $0 }
 
     if action == "reply", let text = (response as? UNTextInputNotificationResponse)?.userText.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty {
-      var content: [String: Any] = ["msgtype": "m.text", "body": text]
-      if let event = event { content["m.relates_to"] = ["m.in_reply_to": ["event_id": event]] }
+      let content: [String: Any] = ["msgtype": "m.text", "body": text]
       let txn = "nr\(Int(Date().timeIntervalSince1970 * 1000))"
       call(server + "/_matrix/client/v3/rooms/\(enc(room))/send/m.room.message/\(txn)", "PUT", token, content, group)
     }
@@ -72,11 +86,15 @@ public class InboxReplyModule: Module {
     Function("setSession") { (server: String, token: String, user: String) in
       let d = UserDefaults.standard
       d.set(server, forKey: kServer); d.set(token, forKey: kToken); d.set(user, forKey: kUser)
+      keychainSave(["server": server, "token": token, "user": user])
     }
     Function("clearSession") { () in
       let d = UserDefaults.standard
       d.removeObject(forKey: kServer); d.removeObject(forKey: kToken); d.removeObject(forKey: kUser)
+      SecItemDelete(keychainQuery() as CFDictionary)
     }
+    // This build has the WhatsApp-style quick reply view (press and hold a notification → keyboard already open)
+    Function("hasQuickReply") { () -> Bool in true }
     Function("wasHandled") { (id: String) -> Bool in ReplyHandler.shared.handled.contains(id) }
   }
 }

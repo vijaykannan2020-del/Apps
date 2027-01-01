@@ -69,8 +69,9 @@ export function updateBadge() {
 const Reply: any = Platform.OS === 'ios' ? requireOptionalNativeModule('InboxReply') : null;
 export function saveReplySession() { try { if (Reply && S.token && S.userId) Reply.setSession(S.server, S.token, S.userId); } catch {} }
 async function setCategories() {
+  const quick = !!Reply?.hasQuickReply?.();
   await Notifications.setNotificationCategoryAsync('msg', [
-    { identifier: 'reply', buttonTitle: 'Reply', textInput: { submitButtonTitle: 'Send', placeholder: 'Message' }, options: { opensAppToForeground: false } },
+    ...(quick ? [] : [{ identifier: 'reply', buttonTitle: 'Reply', textInput: { submitButtonTitle: 'Send', placeholder: 'Message' }, options: { opensAppToForeground: false } }]),
     { identifier: 'read', buttonTitle: 'Mark as read', options: { opensAppToForeground: false } },
   ]);
   await Notifications.setNotificationCategoryAsync('call', [{ identifier: 'open', buttonTitle: 'Answer in Inbox', options: { opensAppToForeground: true } }]);
@@ -105,7 +106,6 @@ export function startPush() {
       (async () => {
         if (!native && r.actionIdentifier === 'reply' && r.userText?.trim() && await waitFor(() => !!S.token)) {
           const content: any = { msgtype: 'm.text', body: r.userText.trim() };
-          if (ev) content['m.relates_to'] = { 'm.in_reply_to': { event_id: ev } };
           await api('PUT', `/_matrix/client/v3/rooms/${encodeURIComponent(room)}/send/m.room.message/nr${Date.now()}`, content).catch(() => {});
         }
         if (!native && ev && S.token) api('POST', `/_matrix/client/v3/rooms/${encodeURIComponent(room)}/read_markers`, { 'm.fully_read': ev, 'm.read': ev }).catch(() => {});

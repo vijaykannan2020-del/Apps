@@ -26,7 +26,13 @@
         "NSLocalNetworkUsageDescription": "Inbox uses your local network to connect calls directly when you and the other person are on the same Wi-Fi, for the best call quality.",
         "NSSupportsLiveActivities": true
       },
-      "appleTeamId": "95A592GEVD"
+      "appleTeamId": "95A592GEVD",
+      "entitlements": {
+        "keychain-access-groups": [
+          "95A592GEVD.com.vijaykannan.myinbox",
+          "95A592GEVD.com.vijaykannan.myinbox.shared"
+        ]
+      }
     },
     "android": {
       "package": "com.vijaykannan.myinbox",
@@ -61,7 +67,7 @@
       [
         "expo-calendar",
         {
-          "calendarPermission": "Inbox shows your day and spots free time. Work calendars are shared with your own server only as “Busy”.",
+          "calendarPermission": "Inbox shows your day and spots free time. Work calendars are shared with your own server only as \u201cBusy\u201d.",
           "remindersPermission": "Inbox does not read your reminders today. If a later version offers it, it will ask you first."
         }
       ],
@@ -69,7 +75,7 @@
         "expo-location",
         {
           "locationWhenInUsePermission": "Inbox learns the places you go to, such as home, office and school, so it can remind you in time.",
-          "locationAlwaysAndWhenInUsePermission": "With “Always”, Inbox notices when you leave or arrive even when it is closed. Your positions stay on this phone.",
+          "locationAlwaysAndWhenInUsePermission": "With \u201cAlways\u201d, Inbox notices when you leave or arrive even when it is closed. Your positions stay on this phone.",
           "isIosBackgroundLocationEnabled": true,
           "motionUsagePermission": false
         }
@@ -107,6 +113,15 @@
                   "targetName": "watchcontrol",
                   "bundleIdentifier": "com.vijaykannan.myinbox.watchkitapp.control",
                   "entitlements": {}
+                },
+                {
+                  "targetName": "notifycontent",
+                  "bundleIdentifier": "com.vijaykannan.myinbox.notifycontent",
+                  "entitlements": {
+                    "keychain-access-groups": [
+                      "95A592GEVD.com.vijaykannan.myinbox.shared"
+                    ]
+                  }
                 }
               ]
             }

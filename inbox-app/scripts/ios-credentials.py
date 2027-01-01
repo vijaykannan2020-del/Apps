@@ -29,7 +29,8 @@ NSE = BUNDLE + '.NotificationService'   # notification extension (profile photos
 SCORE = BUNDLE + '.score'                # Live Activity extension (cricket score on the Lock Screen)
 WATCH = BUNDLE + '.watchkitapp'          # Inbox on Apple Watch
 WCTL = WATCH + '.control'               # its Record control / watch-face button
-TARGETS = {'Inbox': ('profile.mobileprovision', BUNDLE), 'NotificationService': ('nse.mobileprovision', NSE), 'score': ('score.mobileprovision', SCORE), 'watch': ('watch.mobileprovision', WATCH), 'watchcontrol': ('watchcontrol.mobileprovision', WCTL)}
+NCX = BUNDLE + '.notifycontent'         # quick reply view (press and hold a notification)
+TARGETS = {'Inbox': ('profile.mobileprovision', BUNDLE), 'NotificationService': ('nse.mobileprovision', NSE), 'score': ('score.mobileprovision', SCORE), 'watch': ('watch.mobileprovision', WATCH), 'watchcontrol': ('watchcontrol.mobileprovision', WCTL), 'notifycontent': ('notifycontent.mobileprovision', NCX)}
 
 def write_credentials_json(pw):
     cert = {'path': f'{OUT}/dist.p12', 'password': pw}
@@ -67,7 +68,7 @@ def has_comm():
 COMM = has_comm()
 print(f"INBOX_COMM={'1' if COMM else '0'}")
 print('Communication Notifications:', 'on ✓' if COMM else 'off (tick it on developer.apple.com → Identifiers → Inbox to get photos in notifications)')
-VERSION = 'v6-comm' if COMM else 'v6'  # changes when targets/capabilities change → new profiles, same certificate
+VERSION = 'v7-comm' if COMM else 'v7'  # changes when targets/capabilities change → new profiles, same certificate
 
 cert_id = pw = None
 if os.path.exists(ENC):
@@ -95,6 +96,7 @@ nse_id = bundle_id(NSE, 'Inbox Notifications')
 score_id = bundle_id(SCORE, 'Inbox Score')
 watch_id = bundle_id(WATCH, 'Inbox Watch')
 wctl_id = bundle_id(WCTL, 'Inbox Watch Record')
+ncx_id = bundle_id(NCX, 'Inbox Quick Reply')
 capability(main_id, 'PUSH_NOTIFICATIONS')
 
 # 2. Distribution certificate (only when there's no usable saved one)
@@ -111,7 +113,7 @@ if not cert_id:
 
 # 3. App Store provisioning profiles (one per target; made after the capabilities so they include them)
 for target, (fname, ident) in TARGETS.items():
-    bid = {BUNDLE: main_id, NSE: nse_id, SCORE: score_id, WATCH: watch_id, WCTL: wctl_id}[ident]
+    bid = {BUNDLE: main_id, NSE: nse_id, SCORE: score_id, WATCH: watch_id, WCTL: wctl_id, NCX: ncx_id}[ident]
     prof = api('POST', '/v1/profiles', {'data': {'type': 'profiles', 'attributes': {'name': f'{target} App Store {int(time.time())}', 'profileType': 'IOS_APP_STORE'},
         'relationships': {'bundleId': {'data': {'type': 'bundleIds', 'id': bid}}, 'certificates': {'data': [{'type': 'certificates', 'id': cert_id}]}}}})['data']
     open(f'{OUT}/{fname}', 'wb').write(base64.b64decode(prof['attributes']['profileContent']))
