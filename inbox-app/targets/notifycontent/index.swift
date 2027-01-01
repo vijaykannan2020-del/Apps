@@ -118,24 +118,21 @@ class NotificationViewController: UIViewController, UNNotificationContentExtensi
     let names = UIStackView(arrangedSubviews: [nameLabel, appLabel])
     names.axis = .vertical
     names.spacing = 1
-    header.translatesAutoresizingMaskIntoConstraints = false
     header.axis = .horizontal
     header.alignment = .center
     header.spacing = 10
     header.addArrangedSubview(photo)
     header.addArrangedSubview(names)
-    view.addSubview(header)
+    photo.widthAnchor.constraint(equalToConstant: 40).isActive = true
+    photo.heightAnchor.constraint(equalToConstant: 40).isActive = true
     view.addSubview(scroll)
     scroll.addSubview(stack)
+    stack.addArrangedSubview(header)
+    stack.setCustomSpacing(10, after: header)
     NSLayoutConstraint.activate([
-      photo.widthAnchor.constraint(equalToConstant: 40),
-      photo.heightAnchor.constraint(equalToConstant: 40),
-      header.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 14),
-      header.trailingAnchor.constraint(lessThanOrEqualTo: view.trailingAnchor, constant: -14),
-      header.topAnchor.constraint(equalTo: view.topAnchor, constant: 12),
       scroll.leadingAnchor.constraint(equalTo: view.leadingAnchor),
       scroll.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-      scroll.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 4),
+      scroll.topAnchor.constraint(equalTo: view.topAnchor),
       scroll.bottomAnchor.constraint(equalTo: view.bottomAnchor),
       stack.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor, constant: 12),
       stack.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor, constant: -12),
@@ -245,11 +242,9 @@ class NotificationViewController: UIViewController, UNNotificationContentExtensi
 
   private func fit() {
     // Measure the real laid-out height (header + bubbles) so nothing is cut off
-    view.setNeedsLayout()
     view.layoutIfNeeded()
-    let width = view.bounds.width > 0 ? view.bounds.width : UIScreen.main.bounds.width
-    let bubbles = stack.systemLayoutSizeFitting(CGSize(width: width - 24, height: 0), withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel).height
-    let h = 12 + 40 + 4 + 12 + bubbles + 12
+    let width = max(view.bounds.width, 300)
+    let h = stack.frame.height + 24
     preferredContentSize = CGSize(width: width, height: min(max(h, 150), 420))
     DispatchQueue.main.async { [weak self] in
       guard let self = self else { return }
