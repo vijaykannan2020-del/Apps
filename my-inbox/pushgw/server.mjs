@@ -138,6 +138,8 @@ function uuidFor(callId) {
 }
 
 const NETS = [['@whatsapp', 'WhatsApp'], ['@instagram', 'Instagram'], ['@messenger', 'Messenger']];
+// How each app is marked on a notification, so WhatsApp, Instagram and Messenger look clearly different
+const TAG = { WhatsApp: '🟢 WhatsApp', Instagram: '📸 Instagram', Messenger: '🔵 Messenger' };
 const netOf = sender => (NETS.find(([p]) => (sender || '').startsWith(p)) || [])[1];
 
 function preview(n) {
@@ -223,11 +225,13 @@ async function notify(body) {
         p = { uuid: uuidFor(String(c.call_id || n.event_id)), room_id: n.room_id, call_id: c.call_id, caller: isGroup ? n.room_name : name, sender: n.sender, video: /m=video/.test((c.offer && c.offer.sdp) || ''), lifetime: c.lifetime || 60000 };
       } else {
         if (callEnd) return;
-        const alert = isCall ? { title: name, body: '📞 Incoming call — tap to answer' } : { title: (isGroup ? n.room_name : name) + (net ? ` · ${net}` : ''), body: (isGroup ? name + ': ' : '') + preview(n) };
+        const tag = net ? TAG[net] : '💬 Inbox';
+        const alert = isCall ? { title: name, subtitle: '📞 ' + (net || 'Inbox') + ' call', body: 'Incoming call — tap to answer' }
+          : { title: isGroup ? n.room_name : name, subtitle: isGroup ? tag + ' · group' : tag, body: (isGroup ? name + ': ' : '') + preview(n) };
         // "who": lets the app's notification extension show it as a message from a person, with their photo
         const [avatar, groupAvatar] = await Promise.all([senderAvatar(n.sender, n.room_id), isGroup ? roomAvatar(n.sender, n.room_id) : null]);
-        const who = isCall ? undefined : { id: n.sender, name, text: preview(n), net: net || '', group: isGroup ? n.room_name : undefined, avatar: avatar || undefined, group_avatar: groupAvatar || undefined };
-        p = { aps: { alert, sound: 'default', badge: (n.counts && n.counts.unread) || 0, 'thread-id': n.room_id, 'mutable-content': 1, 'interruption-level': isCall ? 'time-sensitive' : 'active' }, room_id: n.room_id, event_id: n.event_id, who, body: { room_id: n.room_id, event_id: n.event_id } };
+        const who = isCall ? undefined : { id: n.sender, name, text: preview(n), net: isGroup ? tag + ' · group' : tag, group: isGroup ? n.room_name : undefined, avatar: avatar || undefined, group_avatar: groupAvatar || undefined };
+        p = { aps: { alert, sound: 'default', badge: (n.counts && n.counts.unread) || 0, 'thread-id': n.room_id, category: isCall ? 'call' : 'msg', 'mutable-content': 1, 'interruption-level': isCall ? 'time-sensitive' : 'active' }, room_id: n.room_id, event_id: n.event_id, who, body: { room_id: n.room_id, event_id: n.event_id } };
       }
       const r = await apnsSend(d.pushkey, p, { voip, sandbox, collapse: voip ? undefined : n.event_id });
       if (r.status === 410 || r.reason === 'BadDeviceToken' || r.reason === 'Unregistered' || r.reason === 'DeviceTokenNotForTopic') rejected.push(d.pushkey);
@@ -286,7 +290,7 @@ function saveWatch() { try { fs.writeFileSync(watchFile, JSON.stringify(watch), 
 async function alertUser(user, title, body, net, openLogin = false) {
   for (const [tok, d] of Object.entries(watch.devices)) {
     if (d.user !== user) continue;
-    const r = await apnsSend(tok, { aps: { alert: { title, body }, sound: 'default' }, body: { screen: 'connections', net: openLogin ? net : undefined } }, { sandbox: !!d.sandbox, collapse: 'conn-' + net });
+    const r = await apnsSend(tok, { aps: { alert: { title, subtitle: '⚠️ Connection', body }, sound: 'default', 'thread-id': 'connections', category: 'conn' }, body: { screen: 'connections', net: openLogin ? net : undefined } }, { sandbox: !!d.sandbox, collapse: 'conn-' + net });
     if (r.status === 410 || r.reason === 'BadDeviceToken' || r.reason === 'Unregistered') delete watch.devices[tok];
   }
 }
@@ -519,7 +523,7 @@ http.createServer(async (req, res) => {
     const b = await readJson(req, 8192), title = String(b.title || '').slice(0, 120), text = String(b.body || '').slice(0, 200); let sent = 0;
     if (apns && title) for (const [tok, d] of Object.entries(watch.devices)) {
       if (d.user !== b.user) continue;
-      const r = await apnsSend(tok, { aps: { alert: { title, body: text }, sound: 'default', 'thread-id': 'assistant' }, body: { screen: 'today' } }, { sandbox: !!d.sandbox });
+      const r = await apnsSend(tok, { aps: { alert: { title, subtitle: '⏰ Reminder', body: text }, sound: 'default', 'thread-id': 'assistant', category: 'reminder' }, body: { screen: 'today' } }, { sandbox: !!d.sandbox });
       if (r.status === 200) sent++; else if (r.status === 410 || r.reason === 'BadDeviceToken' || r.reason === 'Unregistered') { delete watch.devices[tok]; saveWatch(); }
     }
     send(res, 200, { sent });

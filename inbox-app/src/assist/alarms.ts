@@ -18,7 +18,7 @@ export async function setAlarm(key: string, title: string, start: number, min: n
   if (min !== null) {
     let p = await Notifications.getPermissionsAsync(); if (!p.granted) p = await Notifications.requestPermissionsAsync({ ios: { allowAlert: true, allowBadge: true, allowSound: true } }); if (!p.granted) return false;
     const at = start - min * 6e4; if (at < Date.now() + 5e3) return false;
-    const id = await Notifications.scheduleNotificationAsync({ content: { title, body: `Starts in ${min} minutes${place ? ' · ' + place : ''}`, sound: 'default', data: { alarm: true, body: { screen: 'today' } } }, trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(at) } });
+    const id = await Notifications.scheduleNotificationAsync({ content: { title, subtitle: '⏰ Reminder', body: `Starts in ${min} minutes${place ? ' · ' + place : ''}`, sound: 'default', categoryIdentifier: 'reminder', data: { alarm: true, body: { screen: 'today' } } }, trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(at) } });
     a[key] = { id, min, at };
   }
   await AsyncStorage.setItem(KEY, JSON.stringify(a)); show(a); return true;

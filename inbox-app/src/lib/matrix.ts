@@ -1,3 +1,4 @@
+import { requireOptionalNativeModule } from 'expo';
 // Connection to your own server (Matrix), ported from the web Inbox.
 // Holds the chat list in memory and tells screens when anything changes.
 import { getItem, setItem, removeItem } from './storage';
@@ -452,6 +453,7 @@ export async function restore() {
 export async function logout(expired = false) {
   const tok = S.token;
   S.token = null; S.userId = null; S.since = null; S.rooms.clear(); S.ready = false;
+  try { (requireOptionalNativeModule('InboxReply') as any)?.clearSession(); } catch {}
   await removeItem('inbox.token'); await removeItem('inbox.user'); AsyncStorage.removeItem(SNAP).catch(() => {});
   if (!expired && tok) fetch(S.server + '/_matrix/client/v3/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + tok } }).catch(() => {});
   changed();

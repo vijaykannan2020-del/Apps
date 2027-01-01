@@ -1,10 +1,11 @@
 // Native iPhone notifications: Apple device token -> Matrix pusher -> your pushgw -> Apple Push.
 import { Platform, AppState } from 'react-native';
+import { requireOptionalNativeModule } from 'expo';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { S, api, visibleRooms, isUnread, isArchived, setupRoom, Net } from '@/lib/matrix';
+import { S, api, visibleRooms, isUnread, isArchived, setupRoom, Net, markRead } from '@/lib/matrix';
 import { openChat, backToList } from '@/lib/layout';
 import { refresh, setHomeTab } from '@/assist/store';
 
@@ -63,10 +64,26 @@ export function updateBadge() {
   Notifications.setBadgeCountAsync(n).catch(() => {});
 }
 
+// Reply and Mark as read on message notifications. The native part (build 22+) sends them even before the app has
+// started; on older builds the app sends them itself.
+const Reply: any = Platform.OS === 'ios' ? requireOptionalNativeModule('InboxReply') : null;
+export function saveReplySession() { try { if (Reply && S.token && S.userId) Reply.setSession(S.server, S.token, S.userId); } catch {} }
+async function setCategories() {
+  await Notifications.setNotificationCategoryAsync('msg', [
+    { identifier: 'reply', buttonTitle: 'Reply', textInput: { submitButtonTitle: 'Send', placeholder: 'Message' }, options: { opensAppToForeground: false } },
+    { identifier: 'read', buttonTitle: 'Mark as read', options: { opensAppToForeground: false } },
+  ]);
+  await Notifications.setNotificationCategoryAsync('call', [{ identifier: 'open', buttonTitle: 'Answer in Inbox', options: { opensAppToForeground: true } }]);
+  await Notifications.setNotificationCategoryAsync('reminder', [{ identifier: 'open', buttonTitle: 'Open Today', options: { opensAppToForeground: true } }]);
+  await Notifications.setNotificationCategoryAsync('conn', [{ identifier: 'open', buttonTitle: 'Fix connection', options: { opensAppToForeground: true } }]);
+}
+const waitFor = async (ok: () => boolean, ms = 15000) => { const t0 = Date.now(); while (!ok() && Date.now() - t0 < ms) await new Promise(r => setTimeout(r, 250)); return ok(); };
+
 let started = false;
 /** Call once after login: re-registers on every launch and opens the chat when a notification is tapped. */
 export function startPush() {
   if (started || !pushCapable) return; started = true;
+  saveReplySession(); setCategories().catch(() => {});
   pushWanted().then(w => { if (w) enableNativePush(true); });
   // The chat id can sit in a few places depending on how iOS hands the push over.
   const roomOf = (r: Notifications.NotificationResponse | null): string | undefined => {
@@ -79,6 +96,24 @@ export function startPush() {
   let lastHandled = '';
   const go = (r: Notifications.NotificationResponse | null, coldStart = false) => {
     const key = r?.notification.request.identifier || '';
+    // Reply / Mark as read: done in place, the chat isn't opened
+    if (r && (r.actionIdentifier === 'reply' || r.actionIdentifier === 'read')) {
+      if (key === lastHandled) return; lastHandled = key;
+      const room = roomOf(r); if (!room) return;
+      const req: any = r.notification.request; const ev = req.content?.data?.event_id || req.trigger?.payload?.event_id;
+      const native = !!Reply?.wasHandled?.(key);
+      (async () => {
+        if (!native && r.actionIdentifier === 'reply' && r.userText?.trim() && await waitFor(() => !!S.token)) {
+          const content: any = { msgtype: 'm.text', body: r.userText.trim() };
+          if (ev) content['m.relates_to'] = { 'm.in_reply_to': { event_id: ev } };
+          await api('PUT', `/_matrix/client/v3/rooms/${encodeURIComponent(room)}/send/m.room.message/nr${Date.now()}`, content).catch(() => {});
+        }
+        if (!native && ev && S.token) api('POST', `/_matrix/client/v3/rooms/${encodeURIComponent(room)}/read_markers`, { 'm.fully_read': ev, 'm.read': ev }).catch(() => {});
+        const rm = S.rooms.get(room); if (rm) markRead(rm);
+        updateBadge();
+      })();
+      return;
+    }
     // "Instagram disconnected" alert: open that app's login chat.
     const req: any = r?.notification.request; const extra: any = req?.content?.data?.body || req?.trigger?.payload?.body || {};
     const conn = extra.screen === 'connections' && extra.net ? setupRoom(extra.net as Net) : null;
