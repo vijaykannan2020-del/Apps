@@ -72,9 +72,9 @@ export function saveReplySession() {
   try { Reply?.setTextScale?.(S.prefs.fontScale || 1); } catch {}
 }
 async function setCategories() {
-  const quick = !!Reply?.hasQuickReply?.();
+  // Reply button always there too — it works even if the quick reply view can't open
   await Notifications.setNotificationCategoryAsync('msg', [
-    ...(quick ? [] : [{ identifier: 'reply', buttonTitle: 'Reply', textInput: { submitButtonTitle: 'Send', placeholder: 'Message' }, options: { opensAppToForeground: false } }]),
+    ...([{ identifier: 'reply', buttonTitle: 'Reply', textInput: { submitButtonTitle: 'Send', placeholder: 'Message' }, options: { opensAppToForeground: false } }]),
     { identifier: 'read', buttonTitle: 'Mark as read', options: { opensAppToForeground: false } },
   ]);
   await Notifications.setNotificationCategoryAsync('call', [{ identifier: 'open', buttonTitle: 'Answer in Inbox', options: { opensAppToForeground: true } }]);
