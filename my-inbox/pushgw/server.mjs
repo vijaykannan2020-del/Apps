@@ -205,7 +205,9 @@ async function notify(body) {
   if (!n.event_id) return rejected;
   const net = netOf(n.sender);
   const name = n.sender_display_name || (n.sender || '').split(':')[0].slice(1);
-  const isGroup = n.room_name && n.room_name !== n.sender_display_name;
+  // A 1:1 chat's room is often named like the person plus the bridge's tag ("Lawerence Jr (WA)") — that's not a group
+  const bare = x => String(x || '').replace(/\s*\((WA|IG|FB|WhatsApp|Instagram|Messenger)\)\s*$/i, '').trim().toLowerCase();
+  const isGroup = !!n.room_name && bare(n.room_name) !== bare(n.sender_display_name);
   const payload = JSON.stringify({
     title: (isGroup ? n.room_name : name) + (net ? ` · ${net}` : ''),
     body: (isGroup ? name + ': ' : '') + preview(n),

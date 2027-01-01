@@ -83,6 +83,10 @@ final class ReplyBar: UIView, UITextFieldDelegate {
 }
 
 class NotificationViewController: UIViewController, UNNotificationContentExtension {
+  private let header = UIStackView()
+  private let photo = UIImageView()
+  private let nameLabel = UILabel()
+  private let appLabel = UILabel()
   private let scroll = UIScrollView()
   private let stack = UIStackView()
   private let bar = ReplyBar(frame: CGRect(x: 0, y: 0, width: 320, height: 54))
@@ -101,12 +105,37 @@ class NotificationViewController: UIViewController, UNNotificationContentExtensi
     stack.translatesAutoresizingMaskIntoConstraints = false
     stack.axis = .vertical
     stack.spacing = 6
+    // Who it's from, like WhatsApp: photo, name, and which app
+    photo.translatesAutoresizingMaskIntoConstraints = false
+    photo.contentMode = .scaleAspectFill
+    photo.clipsToBounds = true
+    photo.layer.cornerRadius = 12
+    photo.backgroundColor = .tertiarySystemFill
+    nameLabel.font = .systemFont(ofSize: 17, weight: .bold)
+    nameLabel.textColor = .label
+    appLabel.font = .systemFont(ofSize: 13, weight: .medium)
+    appLabel.textColor = .secondaryLabel
+    let names = UIStackView(arrangedSubviews: [nameLabel, appLabel])
+    names.axis = .vertical
+    names.spacing = 1
+    header.translatesAutoresizingMaskIntoConstraints = false
+    header.axis = .horizontal
+    header.alignment = .center
+    header.spacing = 10
+    header.addArrangedSubview(photo)
+    header.addArrangedSubview(names)
+    view.addSubview(header)
     view.addSubview(scroll)
     scroll.addSubview(stack)
     NSLayoutConstraint.activate([
+      photo.widthAnchor.constraint(equalToConstant: 40),
+      photo.heightAnchor.constraint(equalToConstant: 40),
+      header.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 14),
+      header.trailingAnchor.constraint(lessThanOrEqualTo: view.trailingAnchor, constant: -14),
+      header.topAnchor.constraint(equalTo: view.topAnchor, constant: 12),
       scroll.leadingAnchor.constraint(equalTo: view.leadingAnchor),
       scroll.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-      scroll.topAnchor.constraint(equalTo: view.topAnchor),
+      scroll.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 4),
       scroll.bottomAnchor.constraint(equalTo: view.bottomAnchor),
       stack.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor, constant: 12),
       stack.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor, constant: -12),
@@ -131,6 +160,15 @@ class NotificationViewController: UIViewController, UNNotificationContentExtensi
     let who = content.userInfo["who"] as? [String: Any]
     let name = (who?["name"] as? String) ?? content.title
     bar.field.placeholder = "Reply to " + (name.split(separator: " ").first.map(String.init) ?? name) + "…"
+    let group = who?["group"] as? String
+    nameLabel.text = group ?? name
+    appLabel.text = (who?["net"] as? String) ?? content.subtitle
+    if let url = URL(string: (who?[group != nil ? "group_avatar" : "avatar"] as? String) ?? (who?["avatar"] as? String) ?? "") {
+      URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in
+        guard let data = data, let img = UIImage(data: data) else { return }
+        DispatchQueue.main.async { self?.photo.image = img }
+      }.resume()
+    }
 
     // This chat's other notifications still on screen = its latest messages, oldest first
     let thread = content.threadIdentifier
@@ -146,7 +184,8 @@ class NotificationViewController: UIViewController, UNNotificationContentExtensi
           let c = n.request.content
           let w = c.userInfo["who"] as? [String: Any]
           let text = (w?["text"] as? String) ?? c.body
-          let sender = (w?["group"] != nil) ? (w?["name"] as? String) : nil
+          // sender's name only in real groups
+          let sender = (w?["group"] as? String).flatMap { g in (w?["name"] as? String).flatMap { $0 != g ? $0 : nil } }
           self.addBubble(text, sender: sender, mine: false)
         }
         self.fit()
@@ -205,9 +244,13 @@ class NotificationViewController: UIViewController, UNNotificationContentExtensi
   }
 
   private func fit() {
+    // Measure the real laid-out height (header + bubbles) so nothing is cut off
+    view.setNeedsLayout()
     view.layoutIfNeeded()
-    let h = stack.systemLayoutSizeFitting(CGSize(width: view.bounds.width - 24, height: UIView.layoutFittingCompressedSize.height)).height + 24
-    preferredContentSize = CGSize(width: view.bounds.width, height: min(max(h, 80), 420))
+    let width = view.bounds.width > 0 ? view.bounds.width : UIScreen.main.bounds.width
+    let bubbles = stack.systemLayoutSizeFitting(CGSize(width: width - 24, height: 0), withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel).height
+    let h = 12 + 40 + 4 + 12 + bubbles + 12
+    preferredContentSize = CGSize(width: width, height: min(max(h, 150), 420))
     DispatchQueue.main.async { [weak self] in
       guard let self = self else { return }
       let bottom = self.scroll.contentSize.height - self.scroll.bounds.height

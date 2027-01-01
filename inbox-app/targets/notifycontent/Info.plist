@@ -11,7 +11,7 @@
           <string>msg</string>
         </array>
         <key>UNNotificationExtensionInitialContentSizeRatio</key>
-        <real>0.45</real>
+        <real>0.6</real>
         <key>UNNotificationExtensionDefaultContentHidden</key>
         <true/>
         <key>UNNotificationExtensionUserInteractionEnabled</key>
